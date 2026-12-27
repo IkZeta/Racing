@@ -127,7 +127,7 @@ func _unhandled_key_input(ev):
 	if phase == "title" and key in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
 		select_runner(-1 if key in [KEY_LEFT, KEY_A] else 1)
 	if key == KEY_M:
-		effects.muted = not effects.muted
+		effects.set_muted(not effects.muted)
 	if key == KEY_ENTER or key == KEY_KP_ENTER:
 		if phase in ["title", "results"]:
 			restart("count")
@@ -137,6 +137,7 @@ func _unhandled_key_input(ev):
 			"racing":
 				presses.clear()
 				phase = "paused"
+				effects.wind.stop()
 			"paused": phase = "racing"
 			"count": restart("title")
 			"title": get_tree().quit()
@@ -189,7 +190,7 @@ func advance(dt, cmd):
 	var before = player.energy
 	race.step(dt, cmd)
 	if cmd.get("attack", false) and player.attack_cd == 0:
-		notify_player("Sin objetivo a 30 m")
+		notify_player("Sin objetivo vulnerable")
 	if cmd.get("jump", false) and player.vertical > 9:
 		effects.sound("jump")
 	if before < 100 and player.energy == 100:
@@ -199,7 +200,10 @@ func advance(dt, cmd):
 		var b = event.target
 		effects.event(event, actors, colors)
 		if a == 0 or b == 0:
-			effects.sound(event.kind)
+			if event.kind == "attack":
+				effects.sound("cast" + str(Race.ELEMENTS[race.racers[a].character]))
+			else:
+				effects.sound(event.kind)
 			match event.kind:
 				"evolve": notify_player("¡Evolución!   Forma %d" % (player.stage + 1))
 				"hit":
@@ -243,5 +247,6 @@ func update_view(dt):
 		camera.position = track.pos(s - 6.0, x * 0.72) + Vector3.UP * (3.25 + offset)
 		camera.look_at(track.pos(s + 5.8, x * 0.78) + Vector3.UP * (0.78 + offset))
 		camera.rotate_object_local(Vector3.BACK, - hero.steer * 0.045)
+	effects.ambience(Track.zone_at(s), hero, dt, phase)
 	effects.sync(race, clock, dt, phase)
 	ui.queue_redraw()

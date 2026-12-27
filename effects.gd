@@ -58,6 +58,8 @@ func build(track, race, scale_factor):
 						box(root, Vector3(1.4, 0.04, 0.36), Color("63ffea"), Vector3(k * 0.58, 0.04, 1.27 - j * 1.2)).rotation.y = - k * 0.46
 
 	var presets = {"tick": [550, 470, 0.12], "go": [760, 1160, 0.34], "pickup": [740, 1550, 0.15], "jump": [200, 590, 0.14], "attack": [1040, 145, 0.23], "hit": [148, 42, 0.31], "evolve": [380, 1670, 0.75], "dash": [108, 430, 0.28], "finish": [310, 1140, 0.6]}
+	presets.merge({"cast0": [330, 1750, 0.22], "cast1": [245, 42, 0.36], "cast2": [870, 240, 0.32], "step": [145, 44, 0.075]})
+	build_wind()
 	for key in presets:
 		var preset = presets[key]
 		var audio: = AudioStreamWAV.new()
@@ -126,3 +128,55 @@ func sync(race, clock, dt, phase):
 			fx.node.scale = Vector3(fx.remaining * 6, fx.remaining * 6, 1)
 		else:
 			fx.node.scale = Vector3.ONE * (0.6 + (0.38 - fx.remaining) * 6)
+
+var wind := AudioStreamPlayer.new()
+var stride := 0.0
+var step_side := false
+
+func build_wind():
+	var audio := AudioStreamWAV.new()
+	audio.mix_rate = 22050
+	audio.format = AudioStreamWAV.FORMAT_16_BITS
+	audio.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	audio.loop_end = audio.mix_rate * 4
+	var data := PackedByteArray()
+	data.resize(audio.loop_end * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 832
+	var low := 0.0
+	for i in audio.loop_end:
+		var t := TAU * i / audio.loop_end
+		low = lerpf(low, rng.randf_range(-1, 1), 0.09)
+		var swell := (0.72 + 0.18 * sin(t) + 0.1 * sin(3 * t))
+		data.encode_s16(i * 2, int(low * 12000 * swell * minf(1, mini(i, audio.loop_end - i) / 300.0)))
+	audio.data = data
+	wind.stream = audio
+	wind.volume_db = -25
+	add_child(wind)
+
+func set_muted(value):
+	muted = value
+	if muted:
+		wind.stop()
+		for player in sfx.values():
+			player.stop()
+
+func ambience(zone, hero, dt, phase):
+	if muted or phase != "racing":
+		wind.stop()
+		stride = 0
+		return
+	if not wind.playing:
+		wind.play()
+	var pitch = {"coast": 0.88, "cherry": 1.4, "cave": 0.54, "volcano": 0.28}[zone]
+	wind.pitch_scale = lerpf(wind.pitch_scale, pitch, minf(dt * 3, 1))
+	wind.volume_db = -16 + minf(hero.speed * 0.3, 10)
+	if hero.height > 0 or hero.stun > 0:
+		return
+	stride += dt * hero.speed
+	if stride >= 4.2:
+		stride = fmod(stride, 4.2)
+		step_side = not step_side
+		sfx.step.pitch_scale = (1.07 if step_side else 0.96) * (1.0 - hero.stage * 0.08)
+		sfx.step.volume_db = -9
+		sound("step")

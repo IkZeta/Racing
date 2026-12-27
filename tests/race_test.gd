@@ -10,6 +10,9 @@ func _init():
 		assert(r.racers[1].stun > 0.0)
 		assert(r._ai(1,100.0).throttle == 1.0)
 	var race = Race.new(7)
+	race.step(1.0/60.0, {}, {1: {"throttle": 0.0}})
+	assert(race.racers[1].speed == 0 and race.racers[2].speed > 0)
+	race = Race.new(7)
 	for tick in range(8000):
 		race.step(1.0/60.0, race._ai(0, race.racers[0].distance))
 	for r in race.racers:

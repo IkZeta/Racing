@@ -64,7 +64,7 @@ func rank_of(index: int) -> int:
 	return rank
 
 
-func step(dt: float, command: Dictionary) -> void :
+func step(dt: float, command: Dictionary, peer_commands: Dictionary = {}) -> void :
 	events.clear()
 
 	while dt > 1e-07:
@@ -75,7 +75,11 @@ func step(dt: float, command: Dictionary) -> void :
 		for racer in racers:
 			lead = maxf(lead, racer.distance)
 		for i in range(1, racers.size()):
-			inputs.append(_ai(i, lead) if racers[i].finish == 0.0 else {})
+			# Authoritative caller maps validated remote commands to racer slots.
+			if peer_commands.has(i):
+				inputs.append(peer_commands[i])
+			else:
+				inputs.append(_ai(i, lead) if racers[i].finish == 0.0 else {})
 		for i in range(racers.size()):
 			if racers[i].finish == 0.0:
 				_act(i, tick, inputs[i])
