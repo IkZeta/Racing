@@ -7,7 +7,15 @@ const PALETTES: = [
 	["16cec0", "086d86", "8fffe1", "ffbc22", "ff692a"], 
 	["ff6541", "a32b4e", "ffb139", "ffe749", "ff8b21"], 
 	["409bff", "343aa5", "77faff", "ff788e", "cc2467"], 
-	["b379ff", "5037a3", "ffbbff", "60ffda", "0eabcf"]
+	["b379ff", "5037a3", "ffbbff", "60ffda", "0eabcf"],
+	["73ce56", "236446", "c4ff72", "ffbc44", "f55839"],
+	["ffd43b", "7c3e45", "fff483", "34e4ff", "1273bf"],
+	["ff719e", "922957", "ffd6ba", "52ffee", "326eb5"],
+	["abdbfd", "4459a1", "f0ffff", "f68faf", "9a51bb"],
+	["c88659", "663847", "ffda84", "6ae5d7", "106478"],
+	["646193", "242240", "b3adff", "f75988", "921641"],
+	["f499ef", "913f9a", "ffd7f1", "91ed74", "148c78"],
+	["e89938", "713a26", "ffde82", "a6f6ff", "267baa"]
 ]
 
 var _kind: int
@@ -127,7 +135,7 @@ func build(index: int) -> void :
 	_build_tail()
 	for sign_x in [-1.0, 1.0]:
 		_build_side(sign_x)
-	pose(0.0, 0.0, false, 0.0, false, false, false)
+	pose(0.0, 0.0, false, 0.0, 0, false, false)
 
 func _build_head() -> void :
 	_head = _joint(_rig, Vector3(0, 0.854, - 0.045))
@@ -156,24 +164,63 @@ func _build_head() -> void :
 		_leaf(Vector3(0.071 * s, - 0.104, 0), Vector3(0.235 * s, 0.383 - 0.141 * absf(s), 0.114), 0.096, 0.074, _silk, MILK)
 	_finish(_crown)
 
+# Each silhouette stays readable from behind, even at race camera distance.
+func _crest(s: float) -> void:
+	var root := Vector3.ZERO
+	match _kind:
+		4: # Branched shoots
+			_leaf(root, Vector3(0.15*s, 0.54, 0.12), 0.064, 0.06, _dark, _silk)
+			_leaf(Vector3(0.06*s, 0.2, 0.05), Vector3(0.46*s, 0.39, 0.23), 0.106, 0.059, _fur, _light)
+		5: # Forked antennae
+			var tip := Vector3(0.31*s, 0.49, 0.12)
+			_leaf(root, tip, 0.043, 0.044, _dark, _dark)
+			_oval(tip, Vector3.ONE*0.088, _silk)
+			_leaf(root, Vector3(0.48*s, 0.05, 0.17), 0.1, 0.085, _dark, _light)
+		6: # Axolotl gills
+			for i in 3:
+				_leaf(Vector3(0, -0.17, 0), Vector3((0.42+0.07*(i%2))*s, 0.31-i*0.26, 0.13), 0.085, 0.065, _dark, _light)
+		7: # Round cloud ears
+			_oval(Vector3(0.14*s, 0.12, 0), Vector3(0.24, 0.23, 0.125), _fur)
+			_oval(Vector3(0.14*s, 0.12, -0.063), Vector3(0.18, 0.17, 0.09), _silk)
+		8: # Curled horns
+			var bend := Vector3(0.36*s, 0.07, 0.08)
+			_leaf(Vector3(-0.15*s, 0.03, 0), bend, 0.19, 0.16, _dark, _silk, 0.07)
+			_leaf(Vector3(0.24*s, 0.16, 0.08), Vector3(0.23*s, -0.26, -0.22), 0.11, 0.114, _dark, _light, 0.092)
+		9: # Broad bat ears
+			_leaf(Vector3(0,-0.23,0), Vector3(0.46*s,0.5,0.14), 0.24,0.1,_dark,_light)
+			_leaf(Vector3.ZERO, Vector3(0.36*s,0.4,0.01), 0.145,0.064,_silk,_trim)
+		10: # Petal fan
+			for i in 4:
+				var angle := i*0.58
+				_leaf(root, Vector3(0.47*s*sin(angle),0.49*cos(angle),0.16),0.138,0.071,_fur,_light)
+			_oval(Vector3(0.12*s,0.12,0.17),Vector3.ONE*0.113,_silk)
+		11: # Stag beetle pincers
+			var bend := Vector3(0.1*s,0.35,0)
+			_leaf(root,bend,0.116,0.087,_dark,_dark)
+			_leaf(Vector3(0.11*s,0.23,0),Vector3(-0.17*s,0.54,0),0.086,0.075,_dark,_light)
+			_leaf(bend,Vector3(-0.12*s,0.31,0),0.048,0.045,_dark,_light)
+
 func _build_side(s: float) -> void :
 	var ear: = _joint(_head, Vector3(0.278 * s, 0.241, 0.006))
 	_ears.append(ear)
 	_begin()
-	var end: = Vector3(0.332 * s, 0.609, 0.254)
-	var width: = 0.156
-	if _kind == 1:
-		end = Vector3(0.282 * s, 0.418, 0.041)
-		width = 0.198
-	elif _kind == 2:
-		end = Vector3(0.536 * s, 0.181, 0.272)
-		_leaf(Vector3(0, - 0.1, 0), Vector3(0.453 * s, - 0.034, 0.261), 0.122, 0.086, _dark, _light)
-	elif _kind == 3:
-		end = Vector3(0.384 * s, 0.408, 0.2)
-		_leaf(Vector3.ZERO, Vector3(0.175 * s, 0.601, 0.247), 0.126, 0.076, _dark, _light)
-	_leaf(Vector3(0, - 0.159, 0), end, width, 0.116, _fur, _dark, - 0.047)
-	_leaf(Vector3(0, - 0.03, - 0.108), end * 0.81 + Vector3.FORWARD * 0.089, width * 0.59, 0.043, MILK, _silk, - 0.037)
-	_leaf(Vector3(0.019 * s, 0.03, 0.079), end * 0.64 + Vector3.BACK * 0.071, width * 0.54, 0.047, _light, MILK, - 0.035)
+	if _kind >= 4:
+		_crest(s)
+	else:
+		var end: = Vector3(0.332 * s, 0.609, 0.254)
+		var width: = 0.156
+		if _kind == 1:
+			end = Vector3(0.282 * s, 0.418, 0.041)
+			width = 0.198
+		elif _kind == 2:
+			end = Vector3(0.536 * s, 0.181, 0.272)
+			_leaf(Vector3(0, - 0.1, 0), Vector3(0.453 * s, - 0.034, 0.261), 0.122, 0.086, _dark, _light)
+		elif _kind == 3:
+			end = Vector3(0.384 * s, 0.408, 0.2)
+			_leaf(Vector3.ZERO, Vector3(0.175 * s, 0.601, 0.247), 0.126, 0.076, _dark, _light)
+		_leaf(Vector3(0, - 0.159, 0), end, width, 0.116, _fur, _dark, - 0.047)
+		_leaf(Vector3(0, - 0.03, - 0.108), end * 0.81 + Vector3.FORWARD * 0.089, width * 0.59, 0.043, MILK, _silk, - 0.037)
+		_leaf(Vector3(0.019 * s, 0.03, 0.079), end * 0.64 + Vector3.BACK * 0.071, width * 0.54, 0.047, _light, MILK, - 0.035)
 	_finish(ear)
 
 	var arm: = _joint(_rig, Vector3(0.316 * s, 0.414, 0))
@@ -219,6 +266,28 @@ func _build_tail() -> void :
 	elif _kind == 3:
 		_oval(Vector3(0, 0.134, 0.319), Vector3(0.237, 0.234, 0.253), MILK, 18)
 		_leaf(Vector3(0, 0.121, 0.443), Vector3(0, 0.477, 0.813), 0.19, 0.152, _light, MILK)
+	elif _kind == 4 or _kind == 10:
+		var count := 3 if _kind == 4 else 5
+		for i in count:
+			var angle := (float(i)/(count-1)-0.5)*1.8
+			_leaf(Vector3.ZERO, Vector3(0.55*sin(angle),0.48*cos(angle),0.72),0.143,0.091,_dark,_light,0.065)
+	elif _kind == 5 or _kind == 9:
+		var tip := Vector3(0,0.29,0.88)
+		_leaf(Vector3.ZERO,tip,0.069,0.065,_dark,_dark,0.108)
+		if _kind == 5:
+			_oval(tip,Vector3.ONE*0.152,_silk)
+		else:
+			_leaf(Vector3(0,0.23,0.67),Vector3(0,0.41,1.14),0.2,0.119,_silk,_trim)
+	elif _kind == 6:
+		_leaf(Vector3.ZERO,Vector3(0,0.3,1.07),0.114,0.297,_fur,_light,0.095)
+	elif _kind == 7 or _kind == 8:
+		_oval(Vector3(0,0.12,0.32), Vector3.ONE*0.231,_light)
+		if _kind == 7:
+			for side in [-1,1]:
+				_oval(Vector3(0.17*side,0.07,0.38),Vector3.ONE*0.155,MILK)
+	elif _kind == 11:
+		for side in [-1,1]:
+			_oval(Vector3(0.153*side,0.18,0.165),Vector3(0.176,0.317,0.175),_dark)
 	else:
 		_leaf(Vector3(0, - 0.052, - 0.057), Vector3(0, 0.495, 1.048), 0.221, 0.218, _dark, MILK, 0.137)
 		if _kind == 1:
@@ -234,7 +303,7 @@ func _build_tail() -> void :
 	_leaf(Vector3( - 0.066, 0, - 0.131), Vector3(0.255, - 0.035, 0.535), 0.105, 0.037, _silk, _trim, 0.053)
 	_finish(_tip)
 
-func pose(time: float, speed: float, airborne: bool, steer: float, evolved: bool, 
+func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		boosting: bool, stunned: bool) -> void :
 	var dt: = clampf(time - _previous_time, 0.0, 0.1)
 	_previous_time = time
@@ -257,7 +326,11 @@ func pose(time: float, speed: float, airborne: bool, steer: float, evolved: bool
 	_tail.rotation = Vector3(0.165 * bounce + 0.097 * breath, 0.46 * swing - 0.55 - 0.286 * steer, 0.081 * swing)
 	_ribbon.rotation = Vector3(0.62 * (1.0 - run) + 0.107 * sin(time * 13.0), 0.109 * breath - 0.53 * steer, 0.19 * swing)
 	_tip.rotation.x = 0.289 * sin(time * 14.0 - 1.6)
-	_crown.visible = evolved
+	_crown.visible = stage >= 1
+	_crown.scale = Vector3.ONE * (0.65 if stage == 1 else 0.82)
+	_rig.scale = Vector3(1.0 + 0.034 * stage, 1.0 + 0.028 * stage, 1.0 + 0.022 * stage)
+	_rig.position.y *= _rig.scale.y
+	_tail.scale = Vector3.ONE * (1.0 + 0.05 * stage)
 	for i in 2:
 		var s: = -1.0 if i == 0 else 1.0
 		var stride: = s * swing
@@ -272,6 +345,7 @@ func pose(time: float, speed: float, airborne: bool, steer: float, evolved: bool
 			_knees[i].rotation.x = - 0.756
 		elif boosting:
 			_arms[i].rotation.x = - 0.93 + 0.118 * stride
-		_wings[i].visible = evolved
-		if evolved:
+		_wings[i].visible = stage >= 1
+		_wings[i].scale = Vector3.ONE * (0.29 if stage == 1 else 0.54)
+		if stage >= 1:
 			_wings[i].rotation = Vector3(0.12, - 0.137 * s, s * (0.226 * sin(11.0 * time) + 0.041 * bounce))
