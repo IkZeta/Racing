@@ -7,9 +7,9 @@ const SUN = Color("ffdf45")
 const AQUA = Color("55ffe2")
 const GLASS = Color("0d1b3ae8")
 const WHITE = Color.WHITE
-const NAMES = ["Nilo", "Brasa", "Cala", "Ocaso"]
-const TYPES = ["VIENTO", "FUEGO", "AGUA", "VIENTO"]
-const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff")]
+const NAMES = ["Nilo", "Brasa", "Cala", "Ocaso", "Brote", "Chispa", "Coral", "Nube", "Risco", "Sombra", "Loto", "Cobre"]
+const TYPES = ["VIENTO", "FUEGO", "AGUA"]
+const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff"), Color("91ef75"), Color("ffd43b"), Color("ff91ba"), Color("abdbfd"), Color("f2b586"), Color("b4a7ff"), Color("f499ef"), Color("ffad54")]
 var game
 
 func text_at(x, y, value, px, color = WHITE, font = BOLD, border = 0):
@@ -38,7 +38,7 @@ func title():
 	plate(86, 261, 405, 6, SUN, 7)
 	plate(469, 261, 42, 6, AQUA, 6)
 	text_at(68, 332, "Costa del Faro", 33, WHITE, SPEED, 4)
-	text_at(70, 367, "2 vueltas     •     1,6 km     •     4 corredores", 19)
+	text_at(70, 367, "3 vueltas     •     2,4 km     •     12 corredores", 19)
 	var pulse = sin(game.clock * 3.0) * 3
 	plate(63, 431 + pulse, 388, 72, INK, 16)
 	plate(63, 425 + pulse, 388, 72, SUN, 16)
@@ -48,10 +48,13 @@ func title():
 	text_at(68, 562, "W   Acelerar       A / D   Moverse       S   Frenar", 18)
 	text_at(68, 599, "ESPACIO   Saltar       SHIFT   Impulso", 18)
 	text_at(68, 636, "F   Atacar       E   Evolucionar       ESC   Pausa", 18)
-	plate(925, 595, 292, 64)
-	plate(928, 595, 10, 64, AQUA)
-	text_at(961, 638, "NILO", 30, WHITE, SPEED)
-	text_at(1065, 634, "/   VIENTO", 18, AQUA)
+	var id = game.selected
+	plate(798, 570, 430, 110)
+	center(836, 635, "‹", 44, SUN)
+	center(1189, 635, "›", 44, SUN)
+	center(1013, 606, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 25, WHITE)
+	center(1013, 636, TYPES[game.Race.ELEMENTS[id]] + "   •   " + game.Race.SKILLS[id], 17, COLORS[id], BOLD)
+	center(1013, 663, "A / D    Cambiar corredor", 15, WHITE, BOLD)
 
 func timer(t):
 	var cs = int(t * 100)
@@ -77,28 +80,28 @@ func dashboard():
 	if p.boost > 0:
 		wind_lines()
 	plate(30, 26, 142, 88)
-	text_at(49, 92, "%d.º" % sim.rank_of(0), 54, SUN, SPEED)
-	text_at(128, 91, "/4", 18)
+	text_at(49, 87, "%d.º" % sim.rank_of(0), 38, SUN, SPEED)
+	text_at(128, 91, "/12", 18)
 	plate(176, 26, 180, 40)
-	center(266, 54, "VUELTA   %d / 2" % (2 if p.distance >= 800 else 1), 20)
+	center(266, 54, "VUELTA   %d / 3" % mini(3, 1 + floori(p.distance / sim.LENGTH)), 20)
 	plate(169, 71, 180, 43)
 	center(259, 101, timer(sim.elapsed), 21, AQUA)
 	plate(1034, 26, 212, 59)
 	center(1140, 66, "%d km/h" % roundi(p.speed * 3.6), 30, WHITE)
 	draw_line(Vector2(443, 48), Vector2(837, 48), GLASS, 10)
-	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / 1600.0, 0, 1), 48), SUN, 6)
-	for i in [3, 2, 1, 0]:
-		var pt = Vector2(443 + 394 * clampf(sim.racers[i].distance / 1600.0, 0, 1), 48)
+	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / sim.FINISH, 0, 1), 48), SUN, 6)
+	for i in range(sim.racers.size() - 1, -1, -1):
+		var pt = Vector2(443 + 394 * clampf(sim.racers[i].distance / sim.FINISH, 0, 1), 48)
 		draw_circle(pt, 10 if i == 0 else 8, INK)
-		draw_circle(pt, 7 if i == 0 else 5, COLORS[i])
+		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
 	plate(31, 616, 311, 70)
 	var ready_now = p.energy >= 100
-	var caption = "E   EVOLUCIONAR" if ready_now else "EVOLUCIÓN    %d %%" % int(p.energy)
-	if p.evolved:
-		caption = "NILO   /   EVOLUCIONADO"
+	var caption = "E   EVOLUCIONAR" if ready_now else "FORMA %d   /   %d %%" % [p.stage + 1, int(p.energy)]
+	if p.stage == 2:
+		caption = NAMES[p.character].to_upper() + "   /   FORMA FINAL"
 	text_at(60, 650, caption, 18, SUN if ready_now else WHITE, SPEED)
 	plate(56, 663, 253, 9, Color("3c5279"), 3)
-	var pct = 1.0 if p.evolved else clampf(p.energy / 100.0, 0, 1)
+	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
 	if pct > 0.02:
 		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
 	ability(662, "ESP", "SALTO", 0, WHITE)
@@ -116,17 +119,17 @@ func results():
 	center(640, 163, "¡META!", 64, SUN, SPEED)
 	center(640, 205, "COSTA DEL FARO    /    CLASIFICACIÓN", 17)
 	var sim = game.race
-	for i in 4:
+	for i in sim.racers.size():
 		var r = sim.racers[i]
 		var rank = sim.rank_of(i)
-		var y = 214 + rank * 66
+		var y = 219 + rank * 28
 		if i == 0:
-			plate(408, y - 38, 470, 55, Color("235172"))
-		text_at(431, y, str(rank) + ".º", 26, COLORS[i], SPEED)
-		text_at(495, y, NAMES[i], 23)
-		text_at(604, y, TYPES[i], 15, COLORS[i])
+			plate(408, y - 21, 470, 27, Color("235172"))
+		text_at(431, y, str(rank) + ".º", 19, game.colors[i], SPEED)
+		text_at(495, y, NAMES[r.character], 18)
+		text_at(604, y, TYPES[sim.ELEMENTS[r.character]], 15, game.colors[i])
 		text_at(730, y, timer(r.finish) if r.finish > 0 else "En pista", 19)
-	center(640, 560, "ENTER   Repetir       ESC   Inicio", 21, AQUA, BOLD)
+	center(640, 605, "ENTER   Repetir       ESC   Inicio", 21, AQUA, BOLD)
 
 func _draw():
 	if game.phase == "title":

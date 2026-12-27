@@ -11,6 +11,9 @@ var track = Track.new()
 var camera: = Camera3D.new()
 var ui = Hud.new()
 var effects = Effects.new()
+var selected := 0
+var roster := []
+var colors := []
 var actors: = []
 var shadows: = []
 var phase: = "title"
@@ -25,12 +28,14 @@ func _ready():
 	setup_world()
 	add_child(track)
 	track.build()
-	for i in 4:
+	for i in race.racers.size():
 		var actor = Runner.new()
 		add_child(actor)
 		actor.build(i)
 		actor.scale = Vector3.ONE * RUNNER_SCALE
+		roster.append(actor)
 		actors.append(actor)
+		colors.append(Hud.COLORS[i])
 		var shadow: = MeshInstance3D.new()
 		var disc: = CylinderMesh.new()
 		disc.height = 0.008
@@ -89,7 +94,11 @@ func setup_world():
 	add_child(sun)
 
 func restart(state):
-	race = Race.new()
+	race = Race.new(selected)
+	for i in actors.size():
+		var id = race.racers[i].character
+		actors[i] = roster[id]
+		colors[i] = Hud.COLORS[id]
 	phase = state
 	presses.clear()
 	effects.clear_fx()
@@ -99,15 +108,24 @@ func restart(state):
 		effects.sound("tick")
 	update_view(0.0)
 
+func select_runner(direction):
+	selected = wrapi(selected + direction, 0, roster.size())
+	restart("title")
+	effects.sound("tick")
+
 func _input(ev):
 	if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		if Rect2(63, 425, 388, 72).has_point(ev.position):
+		if Rect2(798, 570, 430, 110).has_point(ev.position):
+			select_runner(-1 if ev.position.x < 1013 else 1)
+		elif Rect2(63, 425, 388, 72).has_point(ev.position):
 			restart("count")
 
 func _unhandled_key_input(ev):
 	if not ev.pressed or ev.echo:
 		return
 	var key = ev.keycode
+	if phase == "title" and key in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
+		select_runner(-1 if key in [KEY_LEFT, KEY_A] else 1)
 	if key == KEY_M:
 		effects.muted = not effects.muted
 	if key == KEY_ENTER or key == KEY_KP_ENTER:
@@ -179,28 +197,28 @@ func advance(dt, cmd):
 	for event in race.events:
 		var a = event.source
 		var b = event.target
-		effects.event(event, actors, Hud.COLORS)
+		effects.event(event, actors, colors)
 		if a == 0 or b == 0:
 			effects.sound(event.kind)
 			match event.kind:
-				"evolve": notify_player("¡Evolución de viento!")
+				"evolve": notify_player("¡Evolución!   Forma %d" % (player.stage + 1))
 				"hit":
 					if b == 0:
-						notify_player("¡Salta las rocas!" if a == 0 else "Golpe de " + Hud.NAMES[a])
+						notify_player("¡Salta las rocas!" if a == 0 else "Golpe de " + Hud.NAMES[race.racers[a].character])
 					else:
-						notify_player("¡Impacto en " + Hud.NAMES[b] + "!")
+						notify_player("¡Impacto en " + Hud.NAMES[race.racers[b].character] + "!")
 				"finish": phase = "results"
 
 func update_view(dt):
 	var hero = race.racers[0]
-	for i in 4:
+	for i in race.racers.size():
 		var actor = actors[i]
 		var r = race.racers[i]
 		var gap = r.distance - hero.distance
 		var occluding = gap <= 0 and absf(r.lane - hero.lane * 0.9) < 1.45
 		actor.visible = i == 0 or (phase != "title" and r.finish == 0 and gap > -4 and gap < 155 and not occluding)
 		shadows[i].visible = actor.visible
-		if not actor.visible and (phase == "title" or absf(gap) > 50):
+		if not actor.visible and phase == "title":
 			continue
 		var pt = track.pos(r.distance, r.lane)
 		var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
@@ -209,7 +227,9 @@ func update_view(dt):
 		actor.position = pt + Vector3.UP * (r.height + 0.02)
 		actor.look_at(actor.position + front)
 		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
-		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, r.evolved, r.boost > 0, r.stun > 0)
+		if not actor.visible:
+			continue
+		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, r.stage, r.boost > 0, r.stun > 0)
 	var s = hero.distance
 	var x = hero.lane
 	if phase == "title":
