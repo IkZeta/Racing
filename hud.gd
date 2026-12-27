@@ -1,0 +1,141 @@
+extends Control
+
+const BOLD = preload("res://fonts/OpenSans-Bold.ttf")
+const SPEED = preload("res://fonts/OpenSans-ExtraBoldItalic.ttf")
+const INK = Color("101e43")
+const SUN = Color("ffdf45")
+const AQUA = Color("55ffe2")
+const GLASS = Color("0d1b3ae8")
+const WHITE = Color.WHITE
+const NAMES = ["Nilo", "Brasa", "Cala", "Ocaso"]
+const TYPES = ["VIENTO", "FUEGO", "AGUA", "VIENTO"]
+const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff")]
+var game
+
+func text_at(x, y, value, px, color = WHITE, font = BOLD, border = 0):
+	var p = Vector2(x, y)
+	if border:
+		draw_string_outline(font, p, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, border, INK)
+	draw_string(font, p, value, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+
+func center(x, y, value, px, color = WHITE, font = SPEED, border = 0):
+	var w = font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	text_at(x - w / 2, y, value, px, color, font, border)
+
+func plate(x, y, w, h, color = GLASS, tilt = 9):
+	draw_colored_polygon(PackedVector2Array([Vector2(x + tilt, y), Vector2(x + w, y), Vector2(x + w - tilt, y + h), Vector2(x, y + h)]), color)
+
+func title():
+	for x in range(0, 780, 4):
+		var a = 0.84 * (1.0 - smoothstep(310.0, 775.0, float(x)))
+		draw_rect(Rect2(x, 0, 4, 720), Color(0.018, 0.06, 0.19, a))
+	plate(62, 92, 48, 7, AQUA, 4)
+	text_at(122, 103, "COPA DEL ALBA     /     01", 19)
+	for i in 3:
+		plate(57 + i * 6, 181 + i * 18, 78 - i * 14, 10, SUN, 6)
+	text_at(93, 251, "RÁFAGA", 117, INK, SPEED, 10)
+	text_at(93, 244, "RÁFAGA", 117, WHITE, SPEED, 10)
+	plate(86, 261, 405, 6, SUN, 7)
+	plate(469, 261, 42, 6, AQUA, 6)
+	text_at(68, 332, "Costa del Faro", 33, WHITE, SPEED, 4)
+	text_at(70, 367, "2 vueltas     •     1,6 km     •     4 corredores", 19)
+	var pulse = sin(game.clock * 3.0) * 3
+	plate(63, 431 + pulse, 388, 72, INK, 16)
+	plate(63, 425 + pulse, 388, 72, SUN, 16)
+	text_at(91, 471 + pulse, "CORRER", 32, INK, SPEED)
+	plate(303, 441 + pulse, 117, 39, INK, 7)
+	center(361, 467 + pulse, "ENTER  ›", 19, WHITE)
+	text_at(68, 562, "W   Acelerar       A / D   Moverse       S   Frenar", 18)
+	text_at(68, 599, "ESPACIO   Saltar       SHIFT   Impulso", 18)
+	text_at(68, 636, "F   Atacar       E   Evolucionar       ESC   Pausa", 18)
+	plate(925, 595, 292, 64)
+	plate(928, 595, 10, 64, AQUA)
+	text_at(961, 638, "NILO", 30, WHITE, SPEED)
+	text_at(1065, 634, "/   VIENTO", 18, AQUA)
+
+func timer(t):
+	var cs = int(t * 100)
+	return "%02d:%02d.%02d" % [floori(cs / 6000.0), floori(cs / 100.0) % 60, cs % 100]
+
+func ability(x, key, label, seconds, color):
+	plate(x, 632, 187, 54)
+	plate(x + 10, 641, 58, 36, color if seconds <= 0 else Color("8ba3ba"), 6)
+	center(x + 39, 665, key, 15, INK, BOLD)
+	center(x + 121, 666, label if seconds <= 0 else "%.1f s" % seconds, 17, WHITE, SPEED)
+
+func wind_lines():
+	for k in 38:
+		var angle = 2.4 * k
+		var v = Vector2(cos(angle) * 1.8, sin(angle))
+		var t = fmod(game.clock * 1.9 + k * 0.732, 1.0)
+		var a = Vector2(640, 340) + v * (214.0 + 240 * t)
+		draw_line(a, a + v * (60 * t + 15), Color(0.82, 1, 1, 0.64 * t), 2.5 * t + 0.5, true)
+
+func dashboard():
+	var sim = game.race
+	var p = sim.racers[0]
+	if p.boost > 0:
+		wind_lines()
+	plate(30, 26, 142, 88)
+	text_at(49, 92, "%d.º" % sim.rank_of(0), 54, SUN, SPEED)
+	text_at(128, 91, "/4", 18)
+	plate(176, 26, 180, 40)
+	center(266, 54, "VUELTA   %d / 2" % (2 if p.distance >= 800 else 1), 20)
+	plate(169, 71, 180, 43)
+	center(259, 101, timer(sim.elapsed), 21, AQUA)
+	plate(1034, 26, 212, 59)
+	center(1140, 66, "%d km/h" % roundi(p.speed * 3.6), 30, WHITE)
+	draw_line(Vector2(443, 48), Vector2(837, 48), GLASS, 10)
+	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / 1600.0, 0, 1), 48), SUN, 6)
+	for i in [3, 2, 1, 0]:
+		var pt = Vector2(443 + 394 * clampf(sim.racers[i].distance / 1600.0, 0, 1), 48)
+		draw_circle(pt, 10 if i == 0 else 8, INK)
+		draw_circle(pt, 7 if i == 0 else 5, COLORS[i])
+	plate(31, 616, 311, 70)
+	var ready_now = p.energy >= 100
+	var caption = "E   EVOLUCIONAR" if ready_now else "EVOLUCIÓN    %d %%" % int(p.energy)
+	if p.evolved:
+		caption = "NILO   /   EVOLUCIONADO"
+	text_at(60, 650, caption, 18, SUN if ready_now else WHITE, SPEED)
+	plate(56, 663, 253, 9, Color("3c5279"), 3)
+	var pct = 1.0 if p.evolved else clampf(p.energy / 100.0, 0, 1)
+	if pct > 0.02:
+		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
+	ability(662, "ESP", "SALTO", 0, WHITE)
+	ability(861, "SHIFT", "IMPULSO", p.dash_cd, SUN)
+	ability(1060, "F", "RÁFAGA", p.attack_cd, AQUA)
+	if game.message_left > 0:
+		center(640, 147, game.message, 28, WHITE, SPEED, 8)
+	if game.phase == "count":
+		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
+		center(640, 400, "Mantén W para acelerar", 25, WHITE, BOLD, 7)
+
+func results():
+	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
+	plate(332, 80, 616, 556, GLASS, 40)
+	center(640, 163, "¡META!", 64, SUN, SPEED)
+	center(640, 205, "COSTA DEL FARO    /    CLASIFICACIÓN", 17)
+	var sim = game.race
+	for i in 4:
+		var r = sim.racers[i]
+		var rank = sim.rank_of(i)
+		var y = 214 + rank * 66
+		if i == 0:
+			plate(408, y - 38, 470, 55, Color("235172"))
+		text_at(431, y, str(rank) + ".º", 26, COLORS[i], SPEED)
+		text_at(495, y, NAMES[i], 23)
+		text_at(604, y, TYPES[i], 15, COLORS[i])
+		text_at(730, y, timer(r.finish) if r.finish > 0 else "En pista", 19)
+	center(640, 560, "ENTER   Repetir       ESC   Inicio", 21, AQUA, BOLD)
+
+func _draw():
+	if game.phase == "title":
+		title()
+	elif game.phase == "results":
+		results()
+	elif game.phase == "paused":
+		draw_rect(Rect2(0, 0, 1280, 720), Color("0c183997"))
+		center(640, 310, "PAUSA", 70, SUN, SPEED, 9)
+		center(640, 387, "ESC   Continuar       R   Reiniciar       Q   Inicio", 24, WHITE, BOLD, 6)
+	else:
+		dashboard()

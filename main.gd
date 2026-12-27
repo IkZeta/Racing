@@ -1,0 +1,227 @@
+extends Node3D
+
+const RUNNER_SCALE: = 0.7
+const Race = preload("res://race.gd")
+const Track = preload("res://track.gd")
+const Runner = preload("res://runner.gd")
+const Hud = preload("res://hud.gd")
+const Effects = preload("res://effects.gd")
+var race = Race.new()
+var track = Track.new()
+var camera: = Camera3D.new()
+var ui = Hud.new()
+var effects = Effects.new()
+var actors: = []
+var shadows: = []
+var phase: = "title"
+var pending: = 0.0
+var clock: = 0.0
+var message: = ""
+var message_left: = 0.0
+var presses: = {}
+var input_keys: = {KEY_SPACE: "jump", KEY_SHIFT: "dash", KEY_F: "attack", KEY_E: "evolve"}
+
+func _ready():
+	setup_world()
+	add_child(track)
+	track.build()
+	for i in 4:
+		var actor = Runner.new()
+		add_child(actor)
+		actor.build(i)
+		actor.scale = Vector3.ONE * RUNNER_SCALE
+		actors.append(actor)
+		var shadow: = MeshInstance3D.new()
+		var disc: = CylinderMesh.new()
+		disc.height = 0.008
+		disc.top_radius = 0.56 * RUNNER_SCALE
+		disc.bottom_radius = 0.56 * RUNNER_SCALE
+		var m: = StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color("1b103355")
+		shadow.mesh = disc
+		shadow.material_override = m
+		add_child(shadow)
+		shadows.append(shadow)
+	add_child(effects)
+	effects.build(track, race, RUNNER_SCALE)
+	add_child(camera)
+	camera.far = 750
+	camera.current = true
+	var overlay: = CanvasLayer.new()
+	add_child(overlay)
+	ui.game = self
+	overlay.add_child(ui)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	update_view(0.0)
+
+func setup_world():
+	var world: = WorldEnvironment.new()
+	var env: = Environment.new()
+	var sky: = Sky.new()
+	var mat: = ProceduralSkyMaterial.new()
+	mat.sky_top_color = Color("0d6ed8")
+	mat.sky_horizon_color = Color("94e6ff")
+	mat.sky_curve = 0.32
+	mat.ground_horizon_color = mat.sky_horizon_color
+	mat.ground_bottom_color = Color("34b3cf")
+	sky.sky_material = mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("cfddff")
+	env.ambient_light_energy = 0.65
+	env.ambient_light_sky_contribution = 0
+	env.fog_enabled = true
+	env.fog_light_color = Color("a8ddff")
+	env.fog_density = 0.00165
+	env.fog_sky_affect = 0.0
+	world.environment = env
+	add_child(world)
+	var sun: = DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-49, -35, 0)
+	sun.light_color = Color("fff0d6")
+	sun.light_energy = 0.61
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 74
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	add_child(sun)
+
+func restart(state):
+	race = Race.new()
+	phase = state
+	presses.clear()
+	effects.clear_fx()
+	pending = 3.0
+	message_left = 0.0
+	if phase == "count":
+		effects.sound("tick")
+	update_view(0.0)
+
+func _input(ev):
+	if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		if Rect2(63, 425, 388, 72).has_point(ev.position):
+			restart("count")
+
+func _unhandled_key_input(ev):
+	if not ev.pressed or ev.echo:
+		return
+	var key = ev.keycode
+	if key == KEY_M:
+		effects.muted = not effects.muted
+	if key == KEY_ENTER or key == KEY_KP_ENTER:
+		if phase in ["title", "results"]:
+			restart("count")
+	if key == KEY_ESCAPE:
+		match phase:
+			"results": restart("title")
+			"racing":
+				presses.clear()
+				phase = "paused"
+			"paused": phase = "racing"
+			"count": restart("title")
+			"title": get_tree().quit()
+	if phase == "paused" and key == KEY_Q:
+		restart("title")
+	if key == KEY_R and phase in ["racing", "paused", "results"]:
+		restart("count")
+	if phase == "racing" and input_keys.has(key):
+		presses[input_keys[key]] = true
+	ui.queue_redraw()
+
+func command():
+	var action = presses.duplicate()
+	presses.clear()
+	var right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	var left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	var run = Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
+	var brake = Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
+	action.steer = float(right) - float(left)
+	action.throttle = 1.0 if run and not brake else 0.0
+	return action
+
+func notify_player(msg):
+	message = msg
+	message_left = 1.1
+
+func _physics_process(dt):
+	if phase == "paused":
+		return
+	clock += dt
+	message_left -= dt
+	if phase == "count":
+		var old = ceili(pending)
+		pending -= dt
+		if pending <= 0.001:
+			phase = "racing"
+			notify_player("¡YA!")
+			effects.sound("go")
+		elif ceili(pending) < old:
+			effects.sound("tick")
+	elif phase == "racing":
+		advance(dt, command())
+	elif phase == "results":
+		if race.elapsed - race.racers[0].finish < 40.0:
+			race.step(dt, {})
+	update_view(dt)
+
+func advance(dt, cmd):
+	var player = race.racers[0]
+	var before = player.energy
+	race.step(dt, cmd)
+	if cmd.get("attack", false) and player.attack_cd == 0:
+		notify_player("Sin objetivo a 30 m")
+	if cmd.get("jump", false) and player.vertical > 9:
+		effects.sound("jump")
+	if before < 100 and player.energy == 100:
+		notify_player("¡Listo!   E   Evolucionar")
+	for event in race.events:
+		var a = event.source
+		var b = event.target
+		effects.event(event, actors, Hud.COLORS)
+		if a == 0 or b == 0:
+			effects.sound(event.kind)
+			match event.kind:
+				"evolve": notify_player("¡Evolución de viento!")
+				"hit":
+					if b == 0:
+						notify_player("¡Salta las rocas!" if a == 0 else "Golpe de " + Hud.NAMES[a])
+					else:
+						notify_player("¡Impacto en " + Hud.NAMES[b] + "!")
+				"finish": phase = "results"
+
+func update_view(dt):
+	var hero = race.racers[0]
+	for i in 4:
+		var actor = actors[i]
+		var r = race.racers[i]
+		var gap = r.distance - hero.distance
+		var occluding = gap <= 0 and absf(r.lane - hero.lane * 0.9) < 1.45
+		actor.visible = i == 0 or (phase != "title" and r.finish == 0 and gap > -4 and gap < 155 and not occluding)
+		shadows[i].visible = actor.visible
+		if not actor.visible and (phase == "title" or absf(gap) > 50):
+			continue
+		var pt = track.pos(r.distance, r.lane)
+		var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
+		shadows[i].position = pt + Vector3.UP * 0.04
+		shadows[i].look_at(shadows[i].position + front)
+		actor.position = pt + Vector3.UP * (r.height + 0.02)
+		actor.look_at(actor.position + front)
+		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
+		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, r.evolved, r.boost > 0, r.stun > 0)
+	var s = hero.distance
+	var x = hero.lane
+	if phase == "title":
+		camera.fov = 44
+		camera.position = track.pos(3.55, 1.52 + sin(clock * 0.35) * 0.22) + Vector3.UP * 1.16
+		camera.look_at(track.pos(0, 1.1) + Vector3.UP * 0.78)
+	else:
+		var target = 77 if hero.boost > 0 else 62 + hero.speed * 0.22
+		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-6.0 * dt)) if dt else 62
+		var offset = hero.height * 0.46
+		camera.position = track.pos(s - 6.0, x * 0.72) + Vector3.UP * (3.25 + offset)
+		camera.look_at(track.pos(s + 5.8, x * 0.78) + Vector3.UP * (0.78 + offset))
+		camera.rotate_object_local(Vector3.BACK, - hero.steer * 0.045)
+	effects.sync(race, clock, dt, phase)
+	ui.queue_redraw()
