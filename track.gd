@@ -19,6 +19,16 @@ var _c: = PackedColorArray()
 var _clouds: MeshInstance3D
 var _material: = StandardMaterial3D.new()
 
+static func zone_at(s: float) -> String:
+	var distance := fposmod(s, LENGTH)
+	if distance < 200 or distance >= 720:
+		return "coast"
+	if distance < 380:
+		return "cherry"
+	if distance < 560:
+		return "cave"
+	return "volcano"
+
 func _init() -> void :
 	_path.bake_interval = 0.4
 	for i in range(801):
@@ -111,17 +121,30 @@ func _stripe(s: float, d: float, l: float, r: float, col: Color, h: = 0.0) -> vo
 
 func _road() -> void :
 	for i in range(0, LENGTH, 2):
+		var zone := zone_at(i)
+		var verge := MEADOW
+		var road := Color("434f68")
+		match zone:
+			"cherry":
+				verge = Color("ef9cb6")
+				road = Color("644e68")
+			"cave":
+				verge = Color("463878")
+				road = Color("292b54")
+			"volcano":
+				verge = Color("613745")
+				road = Color("453338")
 		var p: = pos(i)
 		var q: = pos(i + 2)
 		var u: = _right(i)
 		var v: = _right(i + 2)
-		_quad(p - 6 * u, p + 6 * u, q + 6 * v, q - 6 * v, Color("434f68"))
+		_quad(p - 6 * u, p + 6 * u, q + 6 * v, q - 6 * v, road)
 		for side in [-1, 1]:
 			var a: Vector3 = side * u
 			var b: Vector3 = side * v
 			_quad(p + 6 * a, p + 6.6 * a, q + 6.6 * b, q + 6 * b, WHITE if i % 4 == 0 else CORAL)
-			_quad(p + 6.6 * a, p + 11 * a, q + 11 * b, q + 6.6 * b, MEADOW)
-			_quad(p + 11 * a, p + 15 * a - UP * 0.8, q + 15 * b - UP * 0.8, q + 11 * b, Color("78bc48"))
+			_quad(p + 6.6 * a, p + 11 * a, q + 11 * b, q + 6.6 * b, verge)
+			_quad(p + 11 * a, p + 15 * a - UP * 0.8, q + 15 * b - UP * 0.8, q + 11 * b, verge.darkened(0.18))
 			_stripe(i, 2, side * 5.58, side * 5.75, WHITE, 0.015)
 			if i % 6 == 2:
 				_stripe(i, 2, side * 2.85, side * 2.95, Color("bcc8ce"), 0.014)
@@ -212,10 +235,21 @@ func _mill(p: Vector3, face: Vector3) -> void :
 
 func _land() -> void :
 	for i in range(0, LENGTH, 7):
+		var zone := zone_at(i)
+		if zone == "cherry":
+			for side in [-1, 1]:
+				_tree(pos(i, side * _rand(9, 11)), _rand(8, 13), true)
+				for j in 18:
+					var petal := pos(i + _rand(0, 7), side * _rand(1, 8)) + UP * _rand(0.12, 6)
+					var axis := Vector3.RIGHT.rotated(UP, _rand(0, TAU)) * 0.09
+					_tri(petal - axis, petal + axis, petal + UP * 0.12, Color("ffd8ec"), _right(i).cross(UP))
+			continue
+		if zone != "coast":
+			continue
 		if i % 56 < 40:
-			_tree(pos(i, - _rand(10.3, 12.7)), _rand(4.0, 8.0), i > 235 and i < 370)
-		if (i > 120 and i < 205) or (i > 415 and i < 580):
-			_tree(pos(i, 11.8), _rand(4, 7), i > 410)
+			_tree(pos(i, -_rand(10.3, 12.7)), _rand(4.0, 8.0))
+		if i > 120 and i < 200:
+			_tree(pos(i, 11.8), _rand(4, 7))
 		for side in [-1, 1]:
 			var p: = pos(i + _rand(0, 4), side * _rand(8.5, 10.8))
 			_puff(p, Vector3(1.7, 1.3, 1.9) * _rand(0.5, 1.5), Color("589d39"))
@@ -231,15 +265,74 @@ func _land() -> void :
 		_puff(p - UP * 4, Vector3(17, _rand(9, 24), 17), Color("559c68"), 8)
 		if i % 3 == 0:
 			_puff(p + UP * 2, Vector3(15, 9, 15), Color("97c942"), 7)
-	for i in [138, 175, 386, 647]:
+	for i in [138, 175]:
 		_mill(pos(i, -18), _right(i))
-	for i in [68, 316, 552, 735]:
+	for i in [68, 735]:
 		var p: = pos(i, 32)
 		p.y = -8
 		_pole(p, p + UP * 9, 17, 11, Color("987768"), 9)
 		_pole(p + UP * 9, p + UP * 10, 11, 10, MEADOW, 9)
 		_tower(p + 10 * UP)
 		_tree(p + Vector3(5, 10, 3), 5.0)
+
+# Bake the tunnel in cross sections so the roof follows both slope and bend.
+func _cave() -> void:
+	var previous: Array[Vector3] = []
+	for s in range(380, 561, 5):
+		var ring: Array[Vector3] = []
+		var center := pos(s)
+		var right := _right(s)
+		for j in 9:
+			var angle := PI * j / 8.0
+			var offset := right * cos(angle) * 11.5 + UP * sin(angle) * 12.5
+			var point := center + offset * _rand(0.94, 1.08) - UP
+			ring.append(point)
+			if not previous.is_empty() and j > 0:
+				var rock := Color("342953").lerp(Color("51448a"), _rand(0, 1))
+				_quad(previous[j - 1], previous[j], point, ring[j - 1], rock, -offset)
+		previous = ring
+		if s % 10 == 0:
+			_puff(center + UP * 13, Vector3(12, 4, 8), Color("48426b"), 8)
+			for side in [-1, 1]:
+				_puff(center + right * 13 * side + UP * 3, Vector3(5, 10, 7), Color("544673"), 7)
+	_finish("CrystalTunnel")
+	for s in range(380, 560, 6):
+		for side in [-1, 1]:
+			var base := pos(s, side * 8.9) - UP * 0.3
+			for i in 3:
+				var axis := UP * _rand(2, 6) + _right(s) * (i - 1) * 1.4
+				var tint: Color = [Color("56e8ff"), Color("aa7cff"), Color("458cf6")][i]
+				_pole(base, base + axis * 0.72, 0.57, 0.42, tint, 5)
+				_pole(base + axis * 0.72, base + axis, 0.42, 0, tint.lightened(0.45), 5)
+			var roof := pos(s, side * 4.5) + UP * 12
+			_pole(roof, roof - UP * _rand(3, 5), 0.9, 0, Color("6dc5ff"), 5)
+	_finish("Prisms")
+
+func _volcanoes() -> void:
+	for s in range(560, 720, 4):
+		for side in [-1, 1]:
+			var base := pos(s, side * _rand(9.8, 12))
+			_pole(base - UP * 2, base + UP * _rand(0.6, 4.0), 2.2, 1.6, Color("392c42"))
+			_stripe(s, 4, side * 7.5, side * 8.9, Color("ff4815"), 0.08)
+			_stripe(s, 4, side * 7.9, side * 8.3, Color("ffc038"), 0.1)
+	for s in [574, 640, 703]:
+		var base := pos(s, 56)
+		base.y = -10
+		var height := _rand(42, 60)
+		var peak := base + UP * height
+		_pole(base, peak, 34, 8, Color("562e40"), 14)
+		_pole(peak, peak + UP * 2, 8.2, 7, Color("ff5917"), 14)
+		for j in 12:
+			var radial := Vector3.RIGHT.rotated(UP, j * TAU / 12)
+			var start := peak + radial * 8
+			var end := base + radial * 34
+			_pole(start, start.lerp(end, _rand(0.3, 0.95)), 1.5, 0.15, Color("ff811f"))
+			var ember := peak + radial * _rand(1, 8) + UP * _rand(3, 18)
+			_puff(ember, Vector3(0.7, 1.4, 0.7), SAND, 4)
+		for j in 5:
+			var smoke := peak + UP * (10 + j * 7) + Vector3.RIGHT * j * j
+			_puff(smoke, Vector3.ONE * (5 + j * 2), Color("60506a").lightened(j * 0.09), 7)
+	_finish("Calderas")
 
 func _sea() -> void :
 	var a: = Vector3(730, -8.6, 730)
@@ -283,6 +376,8 @@ func build() -> void :
 	_finish("Lagoon").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_land()
 	_finish("Groves")
+	_cave()
+	_volcanoes()
 	for i in 48:
 		var angle: = TAU * i / 48
 		var p: = Vector3(cos(angle), 0, sin(angle)) * _rand(145, 355)
