@@ -37,6 +37,8 @@ func _initialize() -> void:
 
 
 func _execute() -> void:
+	# Las pruebas usan los controles originales y no tocan los guardados por el jugador.
+	load("res://controls.gd").path = ""
 	await run()
 	_finish()
 

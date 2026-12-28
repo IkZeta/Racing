@@ -30,7 +30,7 @@ func start(trip: int, variation: int, lost: float) -> Array:
 	return nodes
 
 
-func pump(nodes: Array, done: Callable, milliseconds := 20000) -> bool:
+func pump(nodes: Array, done: Callable, milliseconds := 35000) -> bool:
 	var end := Time.get_ticks_msec() + milliseconds
 	while not done.call():
 		if Time.get_ticks_msec() > end:

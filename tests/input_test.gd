@@ -80,9 +80,9 @@ func run() -> void:
 	check(is_equal_approx(cmd.steer, -0.5) and cmd.throttle == 1.0, "dirección y aceleración")
 	axis(JOY_AXIS_TRIGGER_LEFT, 0.8)
 	check(game.command().throttle == 0, "freno prioritario")
-	for code in game.PAD_ACTIONS:
+	for action in game.Controls.PRESSES:
+		var code: int = game.controls.maps.mando[action][0]
 		button(code)
-		var action = game.PAD_ACTIONS[code]
 		check(game.command().get(action, false), action)
 		button(code)
 		check(not game.command().has(action), "sin repetición de " + action)

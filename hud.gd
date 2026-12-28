@@ -33,6 +33,21 @@ func center(x, y, value, px, color = WHITE, font = SPEED, border = 0):
 func plate(x, y, w, h, color = GLASS, tilt = 9):
 	draw_colored_polygon(PackedVector2Array([Vector2(x + tilt, y), Vector2(x + w, y), Vector2(x + w - tilt, y + h), Vector2(x, y + h)]), color)
 
+# Tamaño de letra que cabe en el ancho dado.
+func fit(value, px, width, font = BOLD) -> int:
+	var w = font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	return px if w <= width else maxi(8, floori(px * width / w))
+
+func key_of(action) -> String:
+	return game.controls.label(action, game.show_pad)
+
+func controls_line(y, pairs):
+	var parts := PackedStringArray()
+	for pair in pairs:
+		parts.append(pair[0] + "   " + pair[1])
+	var line := "       ".join(parts)
+	text_at(68, y, line, fit(line, 18, 690))
+
 func type_label(id, stage):
 	return game.Race.Affinity.label(game.Race.ELEMENTS[id], id, stage)
 
@@ -62,9 +77,10 @@ func title():
 	text_at(91, 471 + pulse, "CORRER", 32, INK, SPEED)
 	plate(303, 441 + pulse, 117, 39, INK, 7)
 	center(361, 467 + pulse, ("A  ›" if game.show_pad else "ENTER  ›"), 19, WHITE)
-	text_at(68, 562, ("RT   Acelerar       Stick   Moverse       LT   Frenar" if game.show_pad else "W   Acelerar       A / D   Moverse       S   Frenar"), 18)
-	text_at(68, 599, ("A   Saltar       RB   Impulso       LB   Bloquear" if game.show_pad else "ESPACIO   Saltar       SHIFT   Impulso       C   Bloquear"), 18)
-	text_at(68, 636, ("X   Atacar       Y   Evolucionar       START   Pausa" if game.show_pad else "F   Atacar       E   Evolucionar       ESC   Pausa"), 18)
+	controls_line(550, [[key_of("run"), "Acelerar"], [game.controls.steer_label(game.show_pad), "Moverse"], [key_of("brake"), "Frenar"]])
+	controls_line(583, [[key_of("jump"), "Saltar"], [key_of("dash"), "Impulso"], [key_of("block"), "Bloquear"]])
+	controls_line(616, [[key_of("attack"), "Atacar"], [key_of("evolve"), "Evolucionar"], ["START" if game.show_pad else "ESC", "Pausa"]])
+	text_at(68, 660, ("BACK" if game.show_pad else "O") + "   Cambiar controles", 18, AQUA)
 	plate(790, 30, 446, 96)
 	text_at(820, 61, "DIFICULTAD", 18, WHITE, SPEED)
 	text_at(1136, 60, "LB / RB" if game.show_pad else "Q / E", 16, AQUA)
@@ -93,7 +109,7 @@ func timer(t):
 func ability(x, key, label, seconds, color):
 	plate(x, 632, 187, 54)
 	plate(x + 10, 641, 58, 36, color if seconds <= 0 else Color("8ba3ba"), 6)
-	center(x + 39, 665, key, 15, INK, BOLD)
+	center(x + 39, 665, key, fit(key, 15, 50), INK, BOLD)
 	center(x + 121, 666, label if seconds <= 0 else "%.1f s" % seconds, 17, WHITE, SPEED)
 
 func wind_lines():
@@ -137,13 +153,13 @@ func incoming_hint(p):
 	var tint := AQUA if clear else Color("ff715b")
 	var name_tag: String = NAMES[game.race.racers[shot.source].character].to_upper()
 	var label := "FUERA DE ALCANCE" if clear else "ATAQUE DE " + name_tag
-	var tip := "Mantén el carril" if clear else ("Stick    Esquivar" if game.show_pad else "A / D    Esquivar")
+	var tip: String = "Mantén el carril" if clear else game.controls.steer_label(game.show_pad) + "    Esquivar"
 	if not clear and p.block_cd <= 0.0:
-		tip += "       LB    Bloquear" if game.show_pad else "       C    Bloquear"
+		tip += "       " + key_of("block") + "    Bloquear"
 	plate(441, 80, 398, 77, GLASS, 13)
 	plate(441, 80, 19, 77, tint, 13)
 	center(640, 111, label, 23, tint)
-	center(640, 139, tip, 17, WHITE, BOLD)
+	center(640, 139, tip, fit(tip, 17, 370), WHITE, BOLD)
 	var left: float = clampf(shot.remaining / game.Race.ATTACK_DELAY, 0.0, 1.0)
 	draw_rect(Rect2(465, 153, 350 * left, 4), tint)
 	# Indicar las salidas posibles incluso en los bordes de la pista.
@@ -185,23 +201,23 @@ func dashboard():
 		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
 	plate(31, 616, 311, 70)
 	var ready_now = p.energy >= 100
-	var caption = ("Y   EVOLUCIONAR" if game.show_pad else "E   EVOLUCIONAR") if ready_now else "%s   /   %d %%" % [FORMS[p.stage], int(p.energy)]
+	var caption = key_of("evolve") + "   EVOLUCIONAR" if ready_now else "%s   /   %d %%" % [FORMS[p.stage], int(p.energy)]
 	if p.stage == 2:
 		caption = NAMES[p.character].to_upper() + "   /   " + FORMS[p.stage]
-	text_at(60, 650, caption, 18, SUN if ready_now else WHITE, SPEED)
+	text_at(60, 650, caption, fit(caption, 18, 262, SPEED), SUN if ready_now else WHITE, SPEED)
 	plate(56, 663, 253, 9, Color("3c5279"), 3)
 	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
 	if pct > 0.02:
 		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
-	ability(463, ("LB" if game.show_pad else "C"), "BLOQUEO", p.block_cd, AQUA)
-	ability(662, ("A" if game.show_pad else "ESP"), "SALTO", 0, WHITE)
+	ability(463, key_of("block"), "BLOQUEO", p.block_cd, AQUA)
+	ability(662, key_of("jump"), "SALTO", 0, WHITE)
 	var dash_label = TRAVEL[game.Race.travel_kind(p.character)] if p.stage else "IMPULSO"
 	if game.Race.can_wire(p) or game.Race.travel_mode(p) == "wire":
 		dash_label = "CABLE"
 		if p.dash_cd <= 0 and p.incoming.is_empty() and game.phase == "racing":
-			center(640, 196, ("RB" if game.show_pad else "SHIFT") + "   /   SUBIR AL CABLE", 19, SUN, SPEED, 6)
-	ability(861, ("RB" if game.show_pad else "SHIFT"), dash_label, p.dash_cd, SUN)
-	ability(1060, ("X" if game.show_pad else "F"), "RÁFAGA", p.attack_cd, AQUA)
+			center(640, 196, key_of("dash") + "   /   SUBIR AL CABLE", 19, SUN, SPEED, 6)
+	ability(861, key_of("dash"), dash_label, p.dash_cd, SUN)
+	ability(1060, key_of("attack"), "RÁFAGA", p.attack_cd, AQUA)
 	if game.phase == "racing" and not game.time_trial:
 		attack_hint()
 	if game.phase == "racing" and not p.incoming.is_empty():
@@ -210,7 +226,7 @@ func dashboard():
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
 	if game.phase == "count":
 		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
-		center(640, 400, ("Mantén RT para acelerar" if game.show_pad else "Mantén W para acelerar"), 25, WHITE, BOLD, 7)
+		center(640, 400, "Mantén %s para acelerar" % key_of("run"), 25, WHITE, BOLD, 7)
 
 func signed(seconds):
 	return ("+" if seconds >= 0 else "−") + "%.2f" % absf(seconds)
@@ -282,6 +298,8 @@ func results():
 func _draw():
 	if game.phase == "title":
 		title()
+		if game.controls_menu.visible:
+			game.controls_menu.paint(self)
 	elif game.phase == "results" and game.time_trial:
 		trial_results()
 	elif game.phase == "results":

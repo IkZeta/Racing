@@ -7,6 +7,8 @@ const Runner = preload("res://runner.gd")
 const Hud = preload("res://hud.gd")
 const Effects = preload("res://effects.gd")
 const Trial = preload("res://trial.gd")
+const Controls = preload("res://controls.gd")
+const ControlsMenu = preload("res://controls_menu.gd")
 const GHOST_OPACITY := 0.62
 var race = Race.new()
 var track = Track.new()
@@ -33,12 +35,8 @@ var clock: = 0.0
 var message: = ""
 var message_left: = 0.0
 var presses: = {}
-var input_keys: = {KEY_SPACE: "jump", KEY_SHIFT: "dash", KEY_F: "attack", KEY_E: "evolve", KEY_C: "block"}
-
-const PAD_ACTIONS := {
-	JOY_BUTTON_A: "jump", JOY_BUTTON_X: "attack", JOY_BUTTON_LEFT_SHOULDER: "block",
-	JOY_BUTTON_Y: "evolve", JOY_BUTTON_RIGHT_SHOULDER: "dash"
-}
+var controls = Controls.new()
+var controls_menu = ControlsMenu.new()
 var resume_phase := "racing"
 var focused := true
 var held := {}
@@ -48,6 +46,8 @@ var stick_latched := false
 var show_pad := false
 
 func _ready():
+	controls.load_saved()
+	controls_menu.game = self
 	show_pad = not Input.get_connected_joypads().is_empty()
 	Input.joy_connection_changed.connect(_pad_connection)
 	setup_world()
@@ -151,11 +151,14 @@ func restart(state):
 	if phase == "title" and state == "count":
 		# Se puede preparar la salida con el acelerador mientras se elige piloto.
 		for key in held.keys():
-			if key not in [KEY_W, KEY_UP]:
+			if key not in controls.maps.teclado.run:
 				held.erase(key)
-		pad_buttons.clear()
-		axes.erase(JOY_AXIS_LEFT_X)
-		axes.erase(JOY_AXIS_TRIGGER_LEFT)
+		for button in pad_buttons.keys():
+			if button not in controls.maps.mando.run:
+				pad_buttons.erase(button)
+		for axis in axes.keys():
+			if Controls.axis_code(axis, axes[axis]) not in controls.maps.mando.run:
+				axes.erase(axis)
 		presses.clear()
 	elif phase != "title" or state != "title":
 		_clear_controls()
@@ -222,6 +225,7 @@ func _pause():
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		focused = false
+		controls_menu.cancel()
 		if phase in ["count", "racing"]:
 			_pause()
 		else:
@@ -230,7 +234,7 @@ func _notification(what):
 		focused = true
 
 func _queue_action(action):
-	if phase == "racing" and race.racers[0].stun <= 0.0:
+	if action in Controls.PRESSES and phase == "racing" and race.racers[0].stun <= 0.0:
 		presses[action] = true
 
 func _pad_button(ev):
@@ -263,19 +267,40 @@ func _pad_button(ev):
 		toggle_trial()
 	elif phase == "title" and button == JOY_BUTTON_Y:
 		preview_form(preview_stage + 1)
-	elif PAD_ACTIONS.has(button):
-		_queue_action(PAD_ACTIONS[button])
+	elif button == JOY_BUTTON_BACK and phase == "title":
+		controls_menu.open(true)
+	else:
+		_queue_action(controls.action_of("mando", button))
 	ui.queue_redraw()
+
+# El menú de controles recibe la entrada en exclusiva mientras está abierto.
+func _menu_input(ev):
+	if ev is InputEventKey or ev is InputEventMouseButton:
+		show_pad = false
+	elif ev is InputEventJoypadButton or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.3):
+		show_pad = true
+	controls_menu.handle(ev, axes)
+	if ev is InputEventJoypadMotion and controls_menu.visible:
+		axes[ev.axis] = ev.axis_value
 
 func _input(ev):
 	if not focused:
+		return
+	if controls_menu.visible:
+		if not ev is InputEventKey:
+			_menu_input(ev)
 		return
 	if ev is InputEventJoypadButton:
 		_pad_button(ev)
 	elif ev is InputEventJoypadMotion and phase != "paused":
 		if absf(ev.axis_value) > 0.3:
 			show_pad = true
+		var before := axes.duplicate()
 		axes[ev.axis] = ev.axis_value
+		# Una acción asignada a un gatillo o a un stick se pulsa al pasar de la mitad.
+		for code in [Controls.axis_code(ev.axis, 1.0), Controls.axis_code(ev.axis, -1.0)]:
+			if Controls.axis_strength(code, before) <= 0.5 and Controls.axis_strength(code, axes) > 0.5:
+				_queue_action(controls.action_of("mando", code))
 		if ev.axis == JOY_AXIS_LEFT_X:
 			if absf(ev.axis_value) < 0.25:
 				stick_latched = false
@@ -296,6 +321,9 @@ func _input(ev):
 func _unhandled_key_input(ev):
 	if not focused or ev.echo:
 		return
+	if controls_menu.visible:
+		_menu_input(ev)
+		return
 	if not ev.pressed:
 		held.erase(ev.keycode)
 		return
@@ -315,6 +343,8 @@ func _unhandled_key_input(ev):
 		mixed = not mixed
 	if phase == "title" and key == KEY_T:
 		toggle_trial()
+	if phase == "title" and key == KEY_O:
+		controls_menu.open(false)
 	if phase == "title" and key == KEY_V:
 		preview_form(preview_stage + 1)
 	if key == KEY_M:
@@ -333,20 +363,17 @@ func _unhandled_key_input(ev):
 		restart("title")
 	if key == KEY_R and phase in ["racing", "paused", "results"]:
 		restart("count")
-	if phase == "racing" and input_keys.has(key):
-		_queue_action(input_keys[key])
+	_queue_action(controls.action_of("teclado", key))
 	ui.queue_redraw()
 
 func command():
 	var action = presses.duplicate()
 	presses.clear()
-	var right = held.has(KEY_D) or held.has(KEY_RIGHT) or pad_buttons.has(JOY_BUTTON_DPAD_RIGHT)
-	var left = held.has(KEY_A) or held.has(KEY_LEFT) or pad_buttons.has(JOY_BUTTON_DPAD_LEFT)
-	var run = held.has(KEY_W) or held.has(KEY_UP)
-	var brake = held.has(KEY_S) or held.has(KEY_DOWN) or axes.get(JOY_AXIS_TRIGGER_LEFT, 0.0) > 0.15
-	var stick: float = axes.get(JOY_AXIS_LEFT_X, 0.0)
-	action.steer = float(right) - float(left) if right or left else signf(stick) * maxf(0, absf(stick) - 0.2) / 0.8
-	action.throttle = 1.0 if run else clampf((axes.get(JOY_AXIS_TRIGGER_RIGHT, 0.0) - 0.05) / 0.95, 0, 1)
+	var right: bool = controls.pressed("right", held, pad_buttons)
+	var left: bool = controls.pressed("left", held, pad_buttons)
+	var brake: bool = controls.pressed("brake", held, pad_buttons) or controls.analog("brake", axes) > 0.1
+	action.steer = float(right) - float(left) if right or left else controls.analog("right", axes) - controls.analog("left", axes)
+	action.throttle = 1.0 if controls.pressed("run", held, pad_buttons) else controls.analog("run", axes)
 	if brake:
 		action.throttle = 0.0
 	return action
@@ -388,7 +415,7 @@ func advance(dt, cmd):
 	if cmd.get("jump", false) and player.vertical > 9:
 		effects.sound("jump")
 	if before < 100 and player.energy == 100:
-		notify_player("¡Listo!   %s   Evolucionar" % ("Y" if show_pad else "E"))
+		notify_player("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
 	var combo := ""
 	for event in race.events:
 		if event.source == 0:
