@@ -15,13 +15,17 @@ Referencia del menú en `roadmap/capturas/dificultad.png`. En `runner.gd`, Brasa
 | Forma | Escala corporal XYZ | Cola | Corona / alas | Ancho × alto × fondo en Godot |
 |---|---|---|---|---|
 | 1 | 1 / 1 / 1 | 1 | Ocultas | 0,957 × 1,569 × 1,320 m |
-| 2 | 1,034 / 1,028 / 1,022 | 1,05 | 0,65 / 0,29 | 0,989 × 1,613 × 1,349 m |
-| 3 | 1,068 / 1,056 / 1,044 | 1,10 | 0,82 / 0,54 | 1,210 × 1,663 × 1,378 m |
+| 2 | 1,105 / 1,068 / 1,057 | 1,11 | 0,66 × 0,74 en Y / 0,32 | 1,073 × 1,707 × 1,374 m |
+| 3 | 1,21 / 1,136 / 1,114 | 1,22 | 0,74 en Y / 0,58 | 1,448 × 1,848 × 1,490 m |
 
 Medidas de los vértices visibles en reposo a tiempo cero con `build(1)`, `pose(0, 0, false, 0, etapa, false, false)` y escala externa 0,7. Incluyen cola y bufanda. Las escalas de la tabla son absolutas respecto a cada pieza original.
 
 ## Exportación y comprobación
 
-1. Trabajar en metros, origen en el suelo entre las patas. Altura de la primera forma en reposo de unos 2,24 m antes del factor externo de 0,7. Aplicar rotación y escala antes de vincular el esqueleto. Exportar GLB con normales, tangentes, UV y pesos, sin luces ni cámara. Probar un atlas de 1024², material opaco y un presupuesto inicial de 12 000 triángulos visibles. El original usa 9296 en la primera forma y 11 456 en las siguientes.
+1. Trabajar en metros, origen en el suelo entre las patas. Altura de la primera forma en reposo de unos 2,24 m antes del factor externo de 0,7. Aplicar rotación y escala antes de vincular el esqueleto. Exportar GLB con normales, tangentes, UV y pesos, sin luces ni cámara. Probar un atlas de 1024², material opaco y un presupuesto inicial de 12 000 triángulos visibles. El original usa 9296 en la primera forma y 11 888 en las siguientes.
 2. En Godot 4.7.2 importar como escena con escala 1 y comprobar Y arriba, mirada hacia −Z. Mantener `RUNNER_SCALE = 0.7` solo en el actor. Conservar las reglas de carrera y probar el desvanecimiento independiente de cada rival.
 3. Comparar frontal, perfil y vista trasera a 1280 × 720 con la cámara de carrera. Proponer un margen de ±5 % en dimensiones por etapa. Comprobar apoyo de las patas, separación de bufanda y cola al correr, plumas legibles al girar y espacio para ver el carril en la forma final. Medir con doce corredores.
+
+## Referencias de crecimiento
+
+Desde la raíz, ejecuta `godot --headless --script roadmap/arte/export_brasa.gd` y después `blender -b --factory-startup --python-exit-code 1 --python roadmap/arte/brasa_blender.py`. En build/brasa se guardan tres GLB estáticos con pivotes, una escena Blender y dos imágenes. Son las formas de T032, pendientes del acabado de pelaje, plumas y animación de T020.

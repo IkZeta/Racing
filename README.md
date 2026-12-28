@@ -10,6 +10,8 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 ## Controles y pausa
 
+En el menú, pulsa V o Y en el mando o elige una etapa con el ratón. Todas las carreras empiezan como cría. Con la energía al 100 %, pulsa E o Y para pasar a juvenil y repite para llegar a adulta.
+
 | Acción | Teclado | Mando estándar (Xbox) |
 |---|---|---|
 | Dificultad en el menú | Q/E o clic en el nivel | LB/RB |

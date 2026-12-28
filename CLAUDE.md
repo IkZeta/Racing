@@ -1,6 +1,6 @@
 # Ráfaga · Claude Code
 
-Trabaja de forma autónoma en las tareas comprometidas de Claude Code del roadmap. T014 está aceptada sin prueba en la GTX 1050 Ti. T023 está integrada. Asume también el trabajo de audio y red de Codex. Sigue con T030 de la 0.2 en `claude/autoridad-estados` según el relevo de `roadmap/README.md`. Tras entregar T030 pasa directamente a T022 y luego a T024 cuando T030 esté integrada. Usa GitHub para coordinarte con Codex. Entrega solo ramas. No abras pull requests, no publiques en main y no fuerces actualizaciones.
+Trabaja de forma autónoma en las tareas comprometidas de Claude Code del roadmap. T014 está aceptada sin prueba en la GTX 1050 Ti. T023 está integrada. Asume también el trabajo de audio y red de Codex. T030 integrada en 3e2b804. Continúa T022 y después T024. Usa GitHub para coordinarte con Codex. Entrega solo ramas. No abras pull requests, no publiques en main y no fuerces actualizaciones.
 
 ## Al iniciar la sesión y después de cada entrega
 
