@@ -111,12 +111,12 @@ func clear_fx():
 		fx.node.queue_free()
 	shots.clear()
 
-func sync(race, clock, dt, phase):
+func sync(race, clock, dt, phase, local_slot := 0):
 	for i in markers.size():
 		var marker = markers[i]
 		var item = race.items[i]
-		var gap = fposmod(item.s - race.racers[0].distance + 8, 800) - 8
-		marker.visible = phase != "title" and gap < 130 and not (item.taken & 1)
+		var gap = fposmod(item.s - race.racers[local_slot].distance + 8, 800) - 8
+		marker.visible = phase != "title" and gap < 130 and not (item.taken & (1 << local_slot))
 		if marker.visible and item.kind == "orb":
 			marker.get_child(1).rotation.y = clock * 2
 			for c in marker.get_children():

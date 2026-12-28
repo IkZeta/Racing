@@ -3,6 +3,8 @@ extends RefCounted
 const Ai = preload("res://ai.gd")
 const LENGTH: = 800.0
 const LAPS := 3
+const TICK := 1.0 / 60.0
+const SNAPSHOT_VERSION := 1
 const FINISH := LENGTH * LAPS
 const EDGE: = 5.3
 const ELEMENTS := [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]
@@ -18,12 +20,14 @@ const ATTACK_DELAY := 0.7
 const DODGE_WIDTH := 1.8
 const BLOCK_COOLDOWN := 5.0
 const DEFENSE_GUARD := 0.8
+const ACTIONS := ["jump", "dash", "attack", "evolve", "block"]
 const TIMERS: = ["boost", "stun", "attack_cd", "dash_cd", "guard", "block_cd"]
 
 var racers: Array = []
 var items: Array = []
 var events: Array = []
 var elapsed: = 0.0
+var tick := 0
 var difficulty := Ai.NORMAL
 var rng_seed := 0
 
@@ -74,31 +78,122 @@ func rank_of(index: int) -> int:
 	return rank
 
 
-func step(dt: float, command: Dictionary, peer_commands: Dictionary = {}) -> void :
+# command es la orden del jugador local, que ocupa el puesto slot.
+func step(dt: float, command: Dictionary, peer_commands: Dictionary = {}, slot: int = 0) -> void :
 	events.clear()
-
+	var orders := peer_commands.duplicate()
+	orders[slot] = command
 	while dt > 1e-07:
-		var tick: = minf(dt, 1.0 / 60.0)
-		dt -= tick
-		var inputs := [command]
-		var lead := 0.0
-		for racer in racers:
-			lead = maxf(lead, racer.distance)
-		for i in range(1, racers.size()):
-			# Authoritative caller maps validated remote commands to racer slots.
-			if peer_commands.has(i):
-				inputs.append(peer_commands[i])
-			else:
-				inputs.append(_ai(i, lead) if racers[i].finish == 0.0 else {})
-		for i in range(racers.size()):
-			if racers[i].finish == 0.0:
-				_act(i, tick, inputs[i])
-		for i in range(racers.size()):
-			if racers[i].finish == 0.0:
-				_move(i, tick, inputs[i])
-				if not racers[i].incoming.is_empty():
-					_resolve_attack(i, tick, inputs[i].get("block", false))
-		elapsed += tick
+		var length: = minf(dt, TICK)
+		dt -= length
+		_tick(length, orders)
+
+
+# Un tick exacto. orders: puesto -> orden. La IA conduce los puestos sin orden.
+func advance_tick(orders: Dictionary) -> void:
+	events.clear()
+	_tick(TICK, orders)
+
+
+func _tick(dt: float, orders: Dictionary) -> void:
+	var inputs := []
+	var lead := 0.0
+	for racer in racers:
+		lead = maxf(lead, racer.distance)
+	for i in range(racers.size()):
+		if racers[i].finish > 0.0:
+			inputs.append({})
+		elif orders.has(i):
+			inputs.append(clean_order(orders[i]))
+		else:
+			inputs.append(_ai(i, lead))
+	for i in range(racers.size()):
+		if racers[i].finish == 0.0:
+			_act(i, dt, inputs[i])
+	for i in range(racers.size()):
+		if racers[i].finish == 0.0:
+			_move(i, dt, inputs[i])
+			if not racers[i].incoming.is_empty():
+				_resolve_attack(i, dt, inputs[i].get("block", false))
+	elapsed += dt
+	tick += 1
+
+
+# Una orden externa solo puede contener ejes finitos y acciones booleanas.
+static func clean_order(raw: Variant) -> Dictionary:
+	var order := {"steer": 0.0, "throttle": 0.0}
+	if not raw is Dictionary:
+		return order
+	for axis in order:
+		var value: Variant = raw.get(axis)
+		if (value is float or value is int) and is_finite(value):
+			order[axis] = clampf(value, -1.0 if axis == "steer" else 0.0, 1.0)
+	for action in ACTIONS:
+		if raw.get(action) is bool:
+			order[action] = raw[action]
+	return order
+
+
+# Todo lo que necesita la simulación para continuar. Los objetos fijos salen de _init
+# y los eventos ya emitidos no se incluyen.
+func snapshot() -> Dictionary:
+	return {"version": SNAPSHOT_VERSION, "tick": tick, "elapsed": elapsed,
+		"difficulty": difficulty, "seed": rng_seed, "racers": racers.duplicate(true),
+		"taken": items.map(func(item): return item.taken)}
+
+
+# Devuelve false y no cambia nada si la instantánea no es válida.
+func restore(data: Variant) -> bool:
+	if not _valid_snapshot(data):
+		return false
+	tick = data.tick
+	elapsed = data.elapsed
+	difficulty = data.difficulty
+	rng_seed = data.seed
+	racers = data.racers.duplicate(true)
+	for i in items.size():
+		items[i].taken = data.taken[i]
+	events.clear()
+	return true
+
+
+func _valid_snapshot(data: Variant) -> bool:
+	if not _same_shape(data, snapshot()) or data.version != SNAPSHOT_VERSION \
+			or data.tick < 0 or data.elapsed < 0.0 \
+			or data.difficulty < Ai.EASY or data.difficulty > Ai.HARD \
+			or data.racers.size() != racers.size() or data.taken.size() != items.size():
+		return false
+	for taken in data.taken:
+		if not taken is int or taken < 0 or taken >= 1 << racers.size():
+			return false
+	return data.racers.all(_valid_racer)
+
+
+func _valid_racer(r: Variant) -> bool:
+	if not _same_shape(r, racers[0]) or r.character < 0 or r.character >= ELEMENTS.size() \
+			or r.stage < 0 or r.stage > 2 or r.distance < 0.0 or r.distance > FINISH \
+			or absf(r.lane) > EDGE or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 \
+			or r.speed < 0.0 or r.height < 0.0 or r.finish < 0.0:
+		return false
+	for key in TIMERS:
+		if r[key] < 0.0:
+			return false
+	var shot: Dictionary = r.incoming
+	return shot.is_empty() or (_same_shape(shot, {"source": 0, "lane": 0.0, "remaining": 0.0}) \
+		and shot.source >= 0 and shot.source < racers.size() and absf(shot.lane) <= EDGE \
+		and shot.remaining > 0.0 and shot.remaining <= ATTACK_DELAY)
+
+
+# Mismas claves y tipos que el modelo, con decimales finitos.
+static func _same_shape(data: Variant, model: Dictionary) -> bool:
+	if not data is Dictionary or data.size() != model.size():
+		return false
+	for key in model:
+		if not data.has(key) or typeof(data[key]) != typeof(model[key]):
+			return false
+		if data[key] is float and not is_finite(data[key]):
+			return false
+	return true
 
 
 func _act(i: int, dt: float, cmd: Dictionary) -> void :

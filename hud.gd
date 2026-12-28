@@ -87,9 +87,9 @@ func wind_lines():
 
 func attack_hint():
 	var sim = game.race
-	var p = sim.racers[0]
-	var limit = int(sim.attack_range(0))
-	var index = sim.attack_target(0)
+	var p = sim.racers[game.local_slot]
+	var limit = int(sim.attack_range(game.local_slot))
+	var index = sim.attack_target(game.local_slot)
 	var label = "Sin objetivo"
 	var color = Color("b4c6d9")
 	if p.stun > 0.0:
@@ -140,11 +140,11 @@ func incoming_hint(p):
 
 func dashboard():
 	var sim = game.race
-	var p = sim.racers[0]
+	var p = sim.racers[game.local_slot]
 	if p.boost > 0:
 		wind_lines()
 	plate(30, 26, 142, 88)
-	text_at(49, 87, "%d.º" % sim.rank_of(0), 38, SUN, SPEED)
+	text_at(49, 87, "%d.º" % sim.rank_of(game.local_slot), 38, SUN, SPEED)
 	text_at(128, 91, "/12", 18)
 	plate(176, 26, 180, 40)
 	center(266, 54, "VUELTA   %d / 3" % mini(3, 1 + floori(p.distance / sim.LENGTH)), 20)
@@ -154,10 +154,14 @@ func dashboard():
 	center(1140, 66, "%d km/h" % roundi(p.speed * 3.6), 30, WHITE)
 	draw_line(Vector2(443, 48), Vector2(837, 48), GLASS, 10)
 	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / sim.FINISH, 0, 1), 48), SUN, 6)
-	for i in range(sim.racers.size() - 1, -1, -1):
+	# El jugador local se dibuja el último para que quede encima.
+	var order = range(sim.racers.size() - 1, -1, -1)
+	order.erase(game.local_slot)
+	order.append(game.local_slot)
+	for i in order:
 		var pt = Vector2(443 + 394 * clampf(sim.racers[i].distance / sim.FINISH, 0, 1), 48)
-		draw_circle(pt, 10 if i == 0 else 8, INK)
-		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
+		draw_circle(pt, 10 if i == game.local_slot else 8, INK)
+		draw_circle(pt, 7 if i == game.local_slot else 5, game.colors[i])
 	plate(31, 616, 311, 70)
 	var ready_now = p.energy >= 100
 	var caption = ("Y   EVOLUCIONAR" if game.show_pad else "E   EVOLUCIONAR") if ready_now else "FORMA %d   /   %d %%" % [p.stage + 1, int(p.energy)]
@@ -192,7 +196,7 @@ func results():
 		var r = sim.racers[i]
 		var rank = sim.rank_of(i)
 		var y = 219 + rank * 28
-		if i == 0:
+		if i == game.local_slot:
 			plate(408, y - 21, 470, 27, Color("235172"))
 		text_at(431, y, str(rank) + ".º", 19, game.colors[i], SPEED)
 		text_at(495, y, NAMES[r.character], 18)

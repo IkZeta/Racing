@@ -12,6 +12,8 @@ var camera: = Camera3D.new()
 var ui = Hud.new()
 var effects = Effects.new()
 var selected := 0
+# Puesto del jugador de este equipo. La red lo asigna antes de restart("count").
+var local_slot := 0
 var difficulty := Race.Ai.NORMAL
 var roster := []
 var colors := []
@@ -111,7 +113,9 @@ func setup_world():
 
 func restart(state):
 	# Entradas directas de pruebas y perfiles conservan la semilla de referencia.
-	race = Race.new(selected, difficulty, randi() if state == "count" else 0)
+	if state == "title":
+		local_slot = 0
+	race = Race.new(selected - local_slot, difficulty, randi() if state == "count" else 0)
 	for i in actors.size():
 		var id = race.racers[i].character
 		actors[i] = roster[id]
@@ -177,7 +181,7 @@ func _notification(what):
 		focused = true
 
 func _queue_action(action):
-	if phase == "racing" and race.racers[0].stun <= 0.0:
+	if phase == "racing" and race.racers[local_slot].stun <= 0.0:
 		presses[action] = true
 
 func _pad_button(ev):
@@ -307,14 +311,14 @@ func _physics_process(dt):
 	elif phase == "racing":
 		advance(dt, command())
 	elif phase == "results":
-		if race.elapsed - race.racers[0].finish < 40.0:
-			race.step(dt, {})
+		if race.elapsed - race.racers[local_slot].finish < 40.0:
+			race.step(dt, {}, {}, local_slot)
 	update_view(dt)
 
 func advance(dt, cmd):
-	var player = race.racers[0]
+	var player = race.racers[local_slot]
 	var before = player.energy
-	race.step(dt, cmd)
+	race.step(dt, cmd, {}, local_slot)
 	if cmd.get("attack", false) and player.attack_cd == 0:
 		notify_player("Sin objetivo vulnerable")
 	if cmd.get("jump", false) and player.vertical > 9:
@@ -325,20 +329,20 @@ func advance(dt, cmd):
 		var a = event.source
 		var b = event.target
 		effects.event(event, actors, colors)
-		if a == 0 or b == 0:
+		if a == local_slot or b == local_slot:
 			if event.kind == "attack":
-				effects.sound("alert" if b == 0 else "cast" + str(Race.ELEMENTS[race.racers[a].character]))
+				effects.sound("alert" if b == local_slot else "cast" + str(Race.ELEMENTS[race.racers[a].character]))
 			else:
 				effects.sound(event.kind)
 			match event.kind:
 				"evolve": notify_player("¡Evolución!   Forma %d" % (player.stage + 1))
 				"hit":
-					if b == 0:
-						notify_player("¡Salta las rocas!" if a == 0 else "Golpe de " + Hud.NAMES[race.racers[a].character])
+					if b == local_slot:
+						notify_player("¡Salta las rocas!" if a == local_slot else "Golpe de " + Hud.NAMES[race.racers[a].character])
 					else:
 						notify_player("¡Impacto en " + Hud.NAMES[race.racers[b].character] + "!")
-				"block": notify_player("¡Bloqueado!" if b == 0 else "Bloqueo de " + Hud.NAMES[race.racers[b].character])
-				"dodge": notify_player("¡Esquivado!" if b == 0 else Hud.NAMES[race.racers[b].character] + " ha esquivado")
+				"block": notify_player("¡Bloqueado!" if b == local_slot else "Bloqueo de " + Hud.NAMES[race.racers[b].character])
+				"dodge": notify_player("¡Esquivado!" if b == local_slot else Hud.NAMES[race.racers[b].character] + " ha esquivado")
 				"finish": phase = "results"
 
 func update_camera(hero, dt):
@@ -365,7 +369,7 @@ func rival_opacity(center: Vector3, player: Vector3) -> float:
 
 
 func update_view(dt):
-	var hero = race.racers[0]
+	var hero = race.racers[local_slot]
 	update_camera(hero, dt)
 	var chest := Vector3.UP * RUNNER_SCALE
 	for i in race.racers.size():
@@ -375,11 +379,11 @@ func update_view(dt):
 		var pt = track.pos(r.distance, r.lane)
 		actor.position = pt + Vector3.UP * (r.height + 0.02)
 		var opacity := 1.0
-		if i != 0:
+		if i != local_slot:
 			if phase == "title" or r.finish > 0 or gap <= -4 or gap >= 155:
 				opacity = 0.0
 			elif gap < 1.2:
-				opacity = rival_opacity(actor.position + chest, actors[0].position + chest)
+				opacity = rival_opacity(actor.position + chest, actors[local_slot].position + chest)
 		actor.set_opacity(opacity)
 		shadows[i].visible = actor.visible
 		if not actor.visible:
@@ -391,5 +395,5 @@ func update_view(dt):
 		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
 		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, r.stage, r.boost > 0, r.stun > 0)
 	effects.ambience(Track.zone_at(hero.distance), hero, dt, phase)
-	effects.sync(race, clock, dt, phase)
+	effects.sync(race, clock, dt, phase, local_slot)
 	ui.queue_redraw()
