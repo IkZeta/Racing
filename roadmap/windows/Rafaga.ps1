@@ -1,5 +1,5 @@
 param([ValidateSet('Install','Stop','Watch','Once')][string]$Mode='Once',
-      [string]$Target = (:USERPROFILE + '\Desktop\Carpeta Principal\Godot\R' + [char]0xe1 + 'fagaProject\Rafaga-Roadmap.html'))
+      [string]$Target = ($env:USERPROFILE + '\Desktop\Carpeta Principal\Godot\R' + [char]0xe1 + 'fagaProject\Rafaga-Roadmap.html'))
 $ErrorActionPreference = 'Stop'
 $source = 'https://raw.githubusercontent.com/IkZeta/Racing/refs/heads/main/roadmap/index.html'
 function Sync-Roadmap {
