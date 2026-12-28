@@ -34,7 +34,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 
 - T014 aceptada por decisión del responsable. Integrada la entrega `13be358`. No hace falta esperar al equipo de referencia. El objetivo de 60 FPS en la GTX 1050 Ti queda sin verificar.
 - T023 integrada en `291a24b`. Las 18 comprobaciones pasaron con Godot 4.7.2. La repetición se comprobó en la misma máquina y versión.
-- T030 integrada en `3e2b804`. Claude Code sigue con T022 y T024 según el reparto anterior. T029 espera a T020.
+- T030 integrada en `3e2b804`. T022 integrada en `39552f4`. Claude Code sigue con T024 según el reparto anterior. T029 espera a T020.
 - Codex desarrolla T032 en `runner.gd`, `main.gd`, `hud.gd` y pruebas de crecimiento y previsualización. El aspecto de cada etapa se puede probar sin modificar la simulación.
 - T018 y T019 completadas. [0.1 RC1 y sus límites](../tests/windows/README.md). La primera prueba de 0.2 incluye [escenarios y defensa activa](capturas/README.md). En T020 se mantiene la escala de la primera versión con [materiales de fantasía para Brasa](arte/Brasa.md).
 - [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
