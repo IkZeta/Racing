@@ -7,6 +7,7 @@ const Runner = preload("res://runner.gd")
 const Hud = preload("res://hud.gd")
 const Effects = preload("res://effects.gd")
 const Trial = preload("res://trial.gd")
+const Tutorial = preload("res://tutorial.gd")
 const Controls = preload("res://controls.gd")
 const ControlsMenu = preload("res://controls_menu.gd")
 const GHOST_OPACITY := 0.62
@@ -24,6 +25,7 @@ var twins := []
 var mixed := false
 var time_trial := false
 var trial = Trial.new()
+var tutorial = Tutorial.new()
 var ghost_actor: Node3D
 const Wake = preload("res://travel_wake.gd")
 var colors := []
@@ -123,6 +125,12 @@ func setup_world():
 	add_child(sun)
 
 func restart(state):
+	if state == "title":
+		tutorial.close()
+	elif tutorial.active:
+		# La práctica empieza sin cuenta atrás y espera a que se acelere.
+		state = "racing"
+	tutorial.finished = false
 	# Entradas directas de pruebas y perfiles conservan la semilla de referencia.
 	race = Race.new(selected, difficulty, randi() if state == "count" else 0)
 	for twin in twins:
@@ -130,21 +138,15 @@ func restart(state):
 		twin.queue_free()
 	twins.clear()
 	ghost_actor = null
-	var solo: bool = time_trial and state != "title"
-	if solo:
+	var solo: bool = time_trial and state != "title" and not tutorial.active
+	if tutorial.active:
+		trial.stop()
+		race = tutorial.start(selected)
+	elif solo:
 		race = trial.start(selected)
 	else:
 		trial.stop()
-	for original in roster:
-		original.hide()
-	for i in actors.size():
-		if mixed and not solo and state != "title" and i >= 6:
-			race.racers[i].character = race.racers[i-6].character
-		var id = race.racers[i].character
-		actors[i] = roster[id]
-		if mixed and not solo and state != "title" and i >= 6:
-			actors[i] = _add_twin(id)
-		colors[i] = Hud.COLORS[id]
+	_seat_actors(mixed and not solo and not tutorial.active and state != "title")
 	if trial.ghost:
 		ghost_actor = _add_twin(selected)
 		ghost_actor.make_ghost(Hud.AQUA)
@@ -172,6 +174,29 @@ func restart(state):
 	if phase == "count":
 		effects.sound("tick")
 	update_view(0.0)
+
+# Asigna un modelo a cada corredor de la carrera actual.
+func _seat_actors(pairs: bool):
+	for original in roster:
+		original.hide()
+	for i in actors.size():
+		if pairs and i >= 6:
+			race.racers[i].character = race.racers[i-6].character
+		var id = race.racers[i].character
+		actors[i] = _add_twin(id) if pairs and i >= 6 else roster[id]
+		colors[i] = Hud.COLORS[id]
+
+func start_tutorial():
+	tutorial.open()
+	restart("racing")
+
+# Cambia de lección sin soltar las teclas que se mantienen pulsadas.
+func _load_lesson():
+	race = tutorial.start(selected)
+	_seat_actors(false)
+	presses.clear()
+	message_left = 0.0
+	effects.clear_fx()
 
 func _add_twin(id: int) -> Node3D:
 	var twin = Runner.new()
@@ -267,6 +292,8 @@ func _pad_button(ev):
 		toggle_trial()
 	elif phase == "title" and button == JOY_BUTTON_Y:
 		preview_form(preview_stage + 1)
+	elif button == JOY_BUTTON_START and phase == "title":
+		start_tutorial()
 	elif button == JOY_BUTTON_BACK and phase == "title":
 		controls_menu.open(true)
 	else:
@@ -343,6 +370,8 @@ func _unhandled_key_input(ev):
 		mixed = not mixed
 	if phase == "title" and key == KEY_T:
 		toggle_trial()
+	if phase == "title" and key == KEY_P:
+		start_tutorial()
 	if phase == "title" and key == KEY_O:
 		controls_menu.open(false)
 	if phase == "title" and key == KEY_V:
@@ -406,7 +435,21 @@ func _physics_process(dt):
 func advance(dt, cmd):
 	var player = race.racers[0]
 	var before = player.energy
-	if time_trial:
+	if tutorial.active:
+		var was: String = tutorial.state
+		match tutorial.advance(race, dt, cmd):
+			"hold":
+				return
+			"load":
+				_load_lesson()
+				return
+			"end":
+				phase = "results"
+				effects.sound("finish")
+				return
+		if tutorial.state == "done" and was != "done":
+			effects.sound("go")
+	elif time_trial:
 		trial.advance(race, cmd)
 	else:
 		race.step(dt, cmd)

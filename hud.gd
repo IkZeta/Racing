@@ -81,6 +81,7 @@ func title():
 	controls_line(583, [[key_of("jump"), "Saltar"], [key_of("dash"), "Impulso"], [key_of("block"), "Bloquear"]])
 	controls_line(616, [[key_of("attack"), "Atacar"], [key_of("evolve"), "Evolucionar"], ["START" if game.show_pad else "ESC", "Pausa"]])
 	text_at(68, 660, ("BACK" if game.show_pad else "O") + "   Cambiar controles", 18, AQUA)
+	text_at(330, 660, ("START" if game.show_pad else "P") + "   Practicar", 18, AQUA)
 	plate(790, 30, 446, 96)
 	text_at(820, 61, "DIFICULTAD", 18, WHITE, SPEED)
 	text_at(1136, 60, "LB / RB" if game.show_pad else "Q / E", 16, AQUA)
@@ -109,7 +110,7 @@ func timer(t):
 func ability(x, key, label, seconds, color):
 	plate(x, 632, 187, 54)
 	plate(x + 10, 641, 58, 36, color if seconds <= 0 else Color("8ba3ba"), 6)
-	center(x + 39, 665, key, fit(key, 15, 50), INK, BOLD)
+	center(x + 39, 665, key, fit(key, 15, 44), INK, BOLD)
 	center(x + 121, 666, label if seconds <= 0 else "%.1f s" % seconds, 17, WHITE, SPEED)
 
 func wind_lines():
@@ -173,24 +174,14 @@ func incoming_hint(p):
 			draw_polyline(chevron, tint, 6, true)
 
 
-func dashboard():
+# Vuelta, tiempo y posición de cada corredor en la carrera.
+func race_progress():
 	var sim = game.race
 	var p = sim.racers[0]
-	if p.boost > 0:
-		wind_lines()
-	plate(30, 26, 142, 88)
-	if game.time_trial:
-		ghost_marker()
-		trial_gap()
-	else:
-		text_at(49, 87, "%d.º" % sim.rank_of(0), 38, SUN, SPEED)
-		text_at(128, 91, "/12", 18)
 	plate(176, 26, 180, 40)
 	center(266, 54, "VUELTA   %d / 3" % mini(3, 1 + floori(p.distance / sim.LENGTH)), 20)
 	plate(169, 71, 180, 43)
 	center(259, 101, timer(sim.elapsed), 21, AQUA)
-	plate(1034, 26, 212, 59)
-	center(1140, 66, "%d km/h" % roundi(p.speed * 3.6), 30, WHITE)
 	draw_line(Vector2(443, 48), Vector2(837, 48), GLASS, 10)
 	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / sim.FINISH, 0, 1), 48), SUN, 6)
 	if game.trial.ghost:
@@ -199,6 +190,62 @@ func dashboard():
 		var pt = Vector2(443 + 394 * clampf(sim.racers[i].distance / sim.FINISH, 0, 1), 48)
 		draw_circle(pt, 10 if i == 0 else 8, INK)
 		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
+
+
+func lesson_panel():
+	var lesson = game.tutorial.lesson()
+	var names := {"steer": game.controls.steer_label(game.show_pad)}
+	for action in game.Controls.ACTIONS:
+		names[action] = key_of(action)
+	plate(30, 128, 396, 148, GLASS, 12)
+	text_at(58, 163, lesson.title, fit(lesson.title, 25, 340, SPEED), SUN, SPEED)
+	var lines: PackedStringArray = lesson.text.format(names).split("\n")
+	for i in lines.size():
+		text_at(54, 193 + i * 25, lines[i], fit(lines[i], 18, 350))
+	var note: String = "Mantén %s para empezar" % key_of("run")
+	var tint := AQUA
+	match game.tutorial.state:
+		"play":
+			note = ("BACK" if game.show_pad else "R") + "   Repetir lección"
+			tint = Color("b4c6d9")
+		"done":
+			note = "¡Conseguido!"
+			tint = SUN
+		"fail":
+			note = game.tutorial.reason
+			tint = Color("ff8b73")
+	text_at(50, 257, note, fit(note, 18, 350), tint)
+
+
+func tutorial_results():
+	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
+	plate(332, 190, 616, 300, GLASS, 30)
+	center(640, 275, "¡PRÁCTICA COMPLETA!", 50, SUN, SPEED)
+	center(640, 335, "Ya conoces las cuatro especialidades.", 22, WHITE, BOLD)
+	center(640, 367, "Cada corredor usa la suya desde la forma juvenil.", 22, WHITE, BOLD)
+	center(640, 445, ("A   Correr       B   Inicio" if game.show_pad else "ENTER   Correr       ESC   Inicio"), 21, AQUA, BOLD)
+
+
+func dashboard():
+	var sim = game.race
+	var p = sim.racers[0]
+	if p.boost > 0:
+		wind_lines()
+	plate(30, 26, 142, 88)
+	if game.tutorial.active:
+		text_at(49, 62, "PRÁCTICA", 18, WHITE, SPEED)
+		text_at(49, 98, "%d / %d" % [game.tutorial.index + 1, game.Tutorial.LESSONS.size()], 30, SUN, SPEED)
+		lesson_panel()
+	elif game.time_trial:
+		ghost_marker()
+		trial_gap()
+	else:
+		text_at(49, 87, "%d.º" % sim.rank_of(0), 38, SUN, SPEED)
+		text_at(128, 91, "/12", 18)
+	if not game.tutorial.active:
+		race_progress()
+	plate(1034, 26, 212, 59)
+	center(1140, 66, "%d km/h" % roundi(p.speed * 3.6), 30, WHITE)
 	plate(31, 616, 311, 70)
 	var ready_now = p.energy >= 100
 	var caption = key_of("evolve") + "   EVOLUCIONAR" if ready_now else "%s   /   %d %%" % [FORMS[p.stage], int(p.energy)]
@@ -218,7 +265,7 @@ func dashboard():
 			center(640, 196, key_of("dash") + "   /   SUBIR AL CABLE", 19, SUN, SPEED, 6)
 	ability(861, key_of("dash"), dash_label, p.dash_cd, SUN)
 	ability(1060, key_of("attack"), "RÁFAGA", p.attack_cd, AQUA)
-	if game.phase == "racing" and not game.time_trial:
+	if game.phase == "racing" and (not game.time_trial or game.tutorial.active):
 		attack_hint()
 	if game.phase == "racing" and not p.incoming.is_empty():
 		incoming_hint(p)
@@ -300,6 +347,8 @@ func _draw():
 		title()
 		if game.controls_menu.visible:
 			game.controls_menu.paint(self)
+	elif game.phase == "results" and game.tutorial.finished:
+		tutorial_results()
 	elif game.phase == "results" and game.time_trial:
 		trial_results()
 	elif game.phase == "results":
