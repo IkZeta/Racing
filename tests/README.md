@@ -18,6 +18,7 @@ Crea `tests/<nombre>_test.gd`, hereda de `res://tests/harness.gd` e implementa `
 
 `tests/replay/replay.gd` graba una carrera con la parrilla, el nivel, la semilla y las órdenes externas de cada paso de 1/60 s. La IA no se graba, se recalcula. `replay()` devuelve por separado:
 
+- `truncated`: faltan órdenes o huellas respecto a los pasos grabados.
 - `order_tick`: primer paso cuya orden no es la grabada, aunque no tenga efecto.
 - `state_tick`: primer paso cuyo estado difiere. Compara la huella exacta de todos los campos de los corredores, incluidos `block_cd` e `incoming`, además de objetos, eventos y tiempo.
 - `snapshot`: campos distintos en la primera instantánea que no coincide. Hay una cada 300 pasos.
@@ -40,7 +41,7 @@ La prueba coloca a Cala en forma final en seis posiciones y guarda capturas PNG 
 `tests/authority_test.gd` prueba la base sin transporte para el prototipo de red:
 
 - `race.tick` numera los pasos de 1/60 s. `advance_tick(órdenes)` avanza uno y deja a la IA los puestos sin orden.
-- `authority.gd` asigna cada par a un puesto. `submit()` rechaza pares sin puesto, ticks pasados, repetidos o con más de 30 de adelanto. Si falta una orden mantiene giro y acelerador 15 ticks, sin repetir acciones.
+- `authority.gd` asigna cada par a un puesto. `submit()` rechaza pares sin puesto, órdenes mal formadas o con valores no finitos, ticks pasados, repetidos o con más de 30 de adelanto. Si falta una orden mantiene giro y acelerador 15 ticks, sin repetir acciones.
 - `snapshot()` y `restore()` guardan y recuperan el estado. Una instantánea con forma, tipos o valores no válidos se rechaza sin cambiar la carrera. Ocupa unos 6,3 kB con `var_to_bytes`, más que un paquete habitual de red, así que conviene reducirla o fragmentarla antes de enviarla a menudo.
 
 La simulación admite al jugador local en cualquier puesto con `step(dt, orden, otras, puesto)`. La vista (`main.gd`, `hud.gd` y `effects.gd`) sigue usando el 0. El cambio para usar otro puesto está preparado y probado en `8ed1dc0`, fuera de esta entrega para no pisar T032.

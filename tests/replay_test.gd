@@ -45,10 +45,12 @@ func run() -> void:
 	check_altered_orders(recordings[Ai.HARD])
 	check_altered_setup(recordings[Ai.HARD])
 	check_fields(recordings[Ai.HARD])
+	check_truncated(recordings[Ai.EASY])
 
 
 func check_same(recording: Dictionary, label: String) -> void:
 	var report := Replay.replay(copy(recording))
+	check(not report.truncated, label + ": grabación completa")
 	check(report.order_tick == -1, label + ": mismas órdenes")
 	check(report.state_tick == -1, label + ": mismo estado en todos los pasos, difiere en %d" % report.state_tick)
 	check(report.snapshots > 10 and report.snapshot.is_empty(),
@@ -136,3 +138,16 @@ func check_fields(recording: Dictionary) -> void:
 		target[key] += 1 if key == "source" else 1e-9
 		check(Replay.digest(altered) != Replay.digest(original), "la huella cubre " + field)
 		check(Replay.changes(original, altered) == ["racers/0/" + field], "la diferencia localiza " + field)
+
+
+func check_truncated(recording: Dictionary) -> void:
+	for lists in [["orders"], ["order_hashes"], ["state_hashes"], ["orders", "order_hashes", "state_hashes"]]:
+		var cut := copy(recording)
+		for list in lists:
+			cut[list].resize(300)
+		var report := Replay.replay(cut)
+		check(report.truncated, "se detecta el corte de %s" % [lists])
+		check(report.state_tick == -1 and report.result != recording.result, "el tramo restante coincide, pero no termina")
+	var last := copy(recording)
+	last.orders.pop_back()
+	check(Replay.replay(last, true).truncated, "se detecta la falta del último paso")

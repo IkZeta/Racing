@@ -26,6 +26,7 @@ static func record(grid: Array, level: int, race_seed: int, pilots: Dictionary) 
 		recording.state_hashes.append(digest(state(race)))
 		if tick % SNAPSHOT_EVERY == 0:
 			recording.snapshots[tick] = state(race)
+	recording.ticks = recording.orders.size()
 	recording.result = result(race)
 	return recording
 
@@ -43,11 +44,14 @@ static func advance(race, orders: Dictionary) -> void:
 
 # order_tick: primer paso cuya orden no es la grabada, aunque no tenga efecto.
 # state_tick: primer paso cuyo estado difiere. -1 si no hay diferencias.
+# truncated: faltan pasos o huellas respecto a los grabados. Se repite lo que quede.
 # snapshot: campos distintos en la primera instantánea que no coincide.
 static func replay(recording: Dictionary, stop_on_change := false) -> Dictionary:
 	var race = start(recording)
-	var report := {"order_tick": -1, "state_tick": -1, "snapshot": [], "snapshots": 0, "result": []}
-	for tick in recording.orders.size():
+	var available: int = [recording.orders.size(), recording.order_hashes.size(),
+		recording.state_hashes.size()].min()
+	var report := {"truncated": available != recording.ticks, "order_tick": -1, "state_tick": -1, "snapshot": [], "snapshots": 0, "result": []}
+	for tick in available:
 		var orders: Dictionary = recording.orders[tick]
 		if report.order_tick == -1 and digest(orders) != recording.order_hashes[tick]:
 			report.order_tick = tick

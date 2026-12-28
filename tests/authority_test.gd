@@ -61,7 +61,9 @@ func check_peers() -> void:
 	check(not authority.join(5, 12) and not authority.join(5, -1), "puesto fuera de la parrilla")
 	check(authority.submit(5, 0, {}) == Authority.UNKNOWN_PEER, "par sin puesto")
 	check(authority.submit(1, 0.0, {}) == Authority.BAD_ORDER, "tick que no es entero")
-	check(authority.submit(1, 0, [1]) == Authority.BAD_ORDER, "orden que no es un diccionario")
+	for order in [null, [1], {"steer": NAN}, {"throttle": INF}, {"steer": "1"}, {"throttle": true},
+			{"jump": 1}, {"stage": 2}, {3: true}]:
+		check(authority.submit(1, 0, order) == Authority.BAD_ORDER, "rechaza la orden %s" % [order])
 	check(authority.submit(1, Authority.MAX_AHEAD + 1, {}) == Authority.TOO_EARLY, "tick demasiado adelantado")
 	check(authority.submit(1, Authority.MAX_AHEAD, {}) == Authority.ACCEPTED, "límite de adelanto")
 	check(authority.submit(1, 0, {"throttle": 1.0}) == Authority.ACCEPTED, "orden válida")
@@ -127,6 +129,7 @@ func check_restore() -> void:
 		var from: int = other.tick
 		for i in range(from, orders.size()):
 			other.advance_tick(orders[i])
+		check(range(12).map(race.rank_of) == range(12).map(other.rank_of), "misma clasificación")
 		check(same(race, other), "la carrera restaurada en el tick %d termina igual" % from)
 		print("instantánea en el tick %d: %d bytes" % [from, bytes.size()])
 	var copy: Dictionary = race.snapshot()

@@ -119,7 +119,22 @@ func _tick(dt: float, orders: Dictionary) -> void:
 	tick += 1
 
 
-# Una orden externa solo puede contener ejes finitos y acciones booleanas.
+# Comprueba la forma de una orden recibida. Los ejes fuera de rango se admiten y se limitan.
+static func valid_order(raw: Variant) -> bool:
+	if not raw is Dictionary:
+		return false
+	for key in raw:
+		var value: Variant = raw[key]
+		if key is String and key in ACTIONS:
+			if not value is bool:
+				return false
+		elif not key is String or key not in ["steer", "throttle"] \
+				or not (value is float or value is int) or not is_finite(value):
+			return false
+	return true
+
+
+# Última defensa de la simulación: solo pasan ejes finitos y acciones booleanas.
 static func clean_order(raw: Variant) -> Dictionary:
 	var order := {"steer": 0.0, "throttle": 0.0}
 	if not raw is Dictionary:

@@ -35,7 +35,7 @@ func leave(peer: int) -> void:
 func submit(peer: int, tick: Variant, order: Variant) -> int:
 	if not peers.has(peer):
 		return UNKNOWN_PEER
-	if not tick is int or not order is Dictionary:
+	if not tick is int or not race.valid_order(order):
 		return BAD_ORDER
 	if tick < race.tick:
 		return LATE
