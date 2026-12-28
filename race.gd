@@ -120,10 +120,10 @@ func _attack(i: int) -> void :
 	for j in range(racers.size()):
 		var rival: Dictionary = racers[j]
 		var gap: float = rival.distance - r.distance
-		if gap > 0.0 and gap <= nearest and rival.finish == 0.0:
+		if gap > 0.0 and gap <= nearest and rival.finish == 0.0 and rival.guard == 0.0:
 			nearest = gap
 			target = j
-	if target == -1 or racers[target].guard > 0.0:
+	if target == -1:
 		return
 	r.attack_cd = 2.8 if r.character == 8 else ATTACK_COOLDOWN
 	_event("attack", i, target)
