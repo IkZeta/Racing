@@ -154,12 +154,15 @@ func build_wind():
 	wind.volume_db = -25
 	add_child(wind)
 
+func stop_audio():
+	wind.stop()
+	for player in sfx.values():
+		player.stop()
+
 func set_muted(value):
 	muted = value
 	if muted:
-		wind.stop()
-		for player in sfx.values():
-			player.stop()
+		stop_audio()
 
 func ambience(zone, hero, dt, phase):
 	if muted or phase != "racing":

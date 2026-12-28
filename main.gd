@@ -116,8 +116,19 @@ func restart(state):
 		var id = race.racers[i].character
 		actors[i] = roster[id]
 		colors[i] = Hud.COLORS[id]
+	if phase == "title" and state == "count":
+		# Se puede preparar la salida con el acelerador mientras se elige piloto.
+		for key in held.keys():
+			if key not in [KEY_W, KEY_UP]:
+				held.erase(key)
+		pad_buttons.clear()
+		axes.erase(JOY_AXIS_LEFT_X)
+		axes.erase(JOY_AXIS_TRIGGER_LEFT)
+		presses.clear()
+	elif phase != "title" or state != "title":
+		_clear_controls()
 	phase = state
-	presses.clear()
+	effects.stop_audio()
 	effects.clear_fx()
 	pending = 3.0
 	message_left = 0.0
@@ -152,7 +163,7 @@ func _pause():
 	resume_phase = phase
 	phase = "paused"
 	_clear_controls()
-	effects.wind.stop()
+	effects.stop_audio()
 	ui.queue_redraw()
 
 func _notification(what):
@@ -173,6 +184,8 @@ func _pad_button(ev):
 	var button = ev.button_index
 	if not ev.pressed:
 		pad_buttons.erase(button)
+		return
+	if phase == "paused" and button not in [JOY_BUTTON_START, JOY_BUTTON_BACK, JOY_BUTTON_B]:
 		return
 	if pad_buttons.has(button):
 		return
