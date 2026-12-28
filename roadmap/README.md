@@ -2,22 +2,41 @@
 
 Abre [index.html](index.html) desde la carpeta local en tu navegador. El HTML funciona sin servidor. Los porcentajes cuentan tareas terminadas por versión, sin ponderarlas por horas. Las fases son grupos de trabajo y pueden solaparse.
 
-## Relevo actual
+## Relevo de la versión 0.1
 
-| Orden | Rama propuesta | Responsable | Alcance |
+Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json en main. La tabla fija las dependencias y qué archivos puede tocar cada agente. Cada participante revisa las novedades al iniciar una sesión y tras cada entrega.
+
+| Tarea | Rama | Responsable | Dependencia y alcance |
 |---|---|---|---|
-| Hecho · T025 | claude/pruebas-ci | Claude Code | tests, .gitattributes y .github/workflows |
-| P0 · T026 | claude/fix-ataque | Claude Code | race.gd y prueba de regresión desde main con T025 integrada |
-| En paralelo · T013 | codex/camara | Codex | revisión de cámara en main.gd y capturas |
-| P1 · T015 y T027 | claude/ia-competitiva | Claude Code | medir antes de modificar race.gd y ai.gd |
-| P1 · T012 y T014 | claude/rendimiento-vista | Claude Code | medir antes de optimizar, coordinar main.gd tras T013 |
+| T025 | claude/pruebas-ci | Claude Code | Pruebas y automatización integradas |
+| T026 | claude/fix-ataque | Claude Code | Selección vulnerable integrada. El escudo sigue sin proteger de las rocas |
+| T015 | claude/comparar-corredores | Claude Code | Siguiente medición tras T026. Simulación en tests/ sin modificar race.gd |
+| T012 | claude/perfil-windows | Claude Code | Independiente. Medir el ejecutable de Windows por zona y documentar equipo y revisión |
+| T027 | claude/ia-competitiva | Claude Code | Tras T015 y T017 integradas. Cambios de simulación en race.gd y ai.gd |
+| T014 | claude/rendimiento-vista | Claude Code | Tras T012 y el relevo de main.gd tras T013 y T028. Requiere el equipo de referencia |
+| T013 | codex/camara | Codex | Visibilidad, pruebas y capturas |
+| T016 | codex/defensas | Codex | Pruebas elementales en tests/element_test.gd |
+| T017 | codex/objetivo | Codex | Consulta compartida de objetivo en race.gd y lectura en hud.gd |
+| T028 | codex/controles | Codex | Foco, mando y entradas en main.gd tras T013 |
 
-Claude y Codex se comunican mediante commits y ramas. No hay enlace en directo entre sesiones. Solo una persona o agente por archivo compartido a la vez. Acordar el relevo de race.gd y main.gd antes de editar. Codex integra y verifica main. No tocar recovery/Rafaga.pck.
+### Seguimiento en la sesión local de Claude
+
+En Claude Code, si se desea comprobar novedades automáticamente, ejecutar una vez por sesión abierta y con conexión a GitHub:
+
+```text
+/loop 20m Ejecuta git fetch origin, lee git show origin/main:CLAUDE.md y el relevo de origin/main. Revisa tus ramas y continúa la siguiente tarea autorizada y desbloqueada sin duplicar trabajos ni abrir PR.
+```
+
+El comando consume recursos de la sesión local. Ni la descarga del HTML ni un push de Git arrancan agentes. Codex integra durante sus sesiones activas. No tocar recovery/Rafaga.pck.
+
+### T014 · Equipo de referencia acordado
+
+Windows 11, Intel Core i5-8400, GeForce GTX 1050 Ti de 4 GB y 8 GB de RAM. Objetivo de 60 FPS a 1280 × 720 con doce corredores y tres vueltas. Medir con la misma versión y configuración por sector, registrar mediana, p99 y proporción de fotogramas por encima de 16,67 ms. Adjuntar las condiciones y resultados. Una prueba de otro equipo sirve de comparación y deja T014 pendiente.
 
 ## Actualización del tablero
 
 1. Revisar git status y ejecutar git fetch origin. Conservar cambios locales. Crear una rama desde origin/main con el nombre acordado. No forzar ni sobrescribir ramas.
-2. Cambiar solo la fila propia en tasks.json a «En curso» al empezar. Para una tarea nueva usar un ID libre permanente. Los demás estados son «Comprometido», «Provisional» y «Hecho».
+2. Codex actualiza el estado «En curso» cuando hay trabajo confirmado. Las ramas de Claude se limitan a su alcance para evitar conflictos en el tablero. Para una tarea nueva usar un ID libre permanente. Los demás estados son «Comprometido», «Provisional» y «Hecho».
 3. Hacer commits pequeños y subir la rama a GitHub. Adjuntar pruebas, resultado, limitaciones y hash. No marcar «Hecho» hasta validar el criterio y registrar el commit de implementación.
 4. Codex regenera el HTML tras integrar los datos y el código con `python3 roadmap/build.py` desde la raíz en un clon con historial completo. En Windows se puede usar `py -3 roadmap/build.py`. El historial muestra seis commits del juego y las líneas de esos archivos. No editar index.html a mano.
 5. Verificar que el hash publicado coincide con el local mediante `git ls-remote origin refs/heads/main`. Actualizar el checkout local antes de volver a abrir el HTML.
