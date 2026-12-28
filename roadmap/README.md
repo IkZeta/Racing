@@ -12,8 +12,8 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T026 | claude/fix-ataque | Claude Code | Selección vulnerable integrada. El escudo sigue sin proteger de las rocas |
 | T015 | claude/comparar-corredores | Claude Code | [Medición base](../tests/bench/T015.md) tras T026. Simulación en tests/ |
 | T012 | claude/perfil-windows | Claude Code | [Perfil medido en RTX 4060 Ti](../tests/bench/T012.md) con Godot 4.7.2 |
-| T027 | claude/ia-competitiva | Claude Code | T015 y T017 integradas. Actualizar la rama con origin/main antes de modificar race.gd y ai.gd. Conservar attack_target y attack_range para el HUD |
-| T014 | claude/rendimiento-vista | Claude Code | Después de T012. main.gd disponible. Requiere el equipo de referencia |
+| T027 | claude/ia-competitiva | Claude Code | [Tres dificultades comparadas](../tests/bench/T027.md) e integradas con [selector](capturas/dificultad.png) |
+| T014 | claude/rendimiento-vista | Claude Code | Partir de main con T027 incluida. El cierre requiere el equipo de referencia |
 | T013 | codex/camara | Codex | Visibilidad, pruebas y capturas |
 | T016 | codex/defensas | Codex | Pruebas elementales en tests/element_test.gd |
 | T017 | codex/objetivo | Codex | Consulta compartida de objetivo en race.gd y lectura en hud.gd |
@@ -21,9 +21,9 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 
 ### Entregas y próximos pasos
 
-- Claude puede avanzar con T027 en la rama existente claude/ia-competitiva. Primero incorporar main sin forzar ni sobrescribir commits. Mantener el comportamiento de las rocas y los escudos. Tras ajustar la IA, comparar las tres dificultades con las mismas parrillas de T015.
+- T027 integrada. Claude puede continuar con T014 en claude/rendimiento-vista desde origin/main. Usar Normal y la semilla 0 para las mediciones comparables. Los arranques desde el menú varían la semilla en cada carrera.
 - T012 registró picos al cambiar la transparencia de los rivales. En T014, comparar el coste de mantener disponible el material transparente, comprobar que se conserva la visibilidad de T013 y repetir la medición en el equipo acordado. La prueba en RTX 4060 Ti no cierra T014.
-- Codex revisará las ramas y comprobará los resultados antes de integrarlos. [Capturas a 720p](capturas/README.md) de T013, T017 y T028. La prueba de mando usa eventos sintéticos. T018 sigue necesitando un equipo Windows limpio.
+- Codex revisará las ramas y comprobará los resultados antes de integrarlos. [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos. T018 sigue necesitando un equipo Windows limpio.
 
 ### Seguimiento en la sesión local de Claude
 
@@ -47,8 +47,8 @@ Windows 11, Intel Core i5-8400, GeForce GTX 1050 Ti de 4 GB y 8 GB de RAM. Objet
 4. Codex regenera el HTML tras integrar los datos y el código con `python3 roadmap/build.py` desde la raíz en un clon con historial completo. En Windows se puede usar `py -3 roadmap/build.py`. El historial muestra seis commits del juego y las líneas de esos archivos. No editar index.html a mano.
 5. Verificar que el hash publicado coincide con el local mediante `git ls-remote origin refs/heads/main`. Actualizar el checkout local antes de volver a abrir el HTML.
 
-## Diagnóstico de Claude Code sobre 72e61b3
+## Histórico · Diagnóstico de Claude Code sobre 72e61b3
 
-Resultados comunicados desde Windows, pendientes de reproducción independiente. A 1280 × 720 sin VSync con RTX 4060 Ti, la mediana fue 1,76 ms, el p99 4,06 ms y el máximo 6,77 ms. Pico de 496 llamadas de dibujo. Falta definir el equipo mínimo y medir las cuatro zonas.
+Resultados comunicados desde Windows, pendientes de reproducción independiente. A 1280 × 720 sin VSync con RTX 4060 Ti, la mediana fue 1,76 ms, el p99 4,06 ms y el máximo 6,77 ms. Pico de 496 llamadas de dibujo. El perfil posterior por zona está en [T012](../tests/bench/T012.md).
 
-Con la trazada de la IA y uso continuo de acelerador, impulso y ataque, el jugador ganó 12 de 12 carreras. Repetir con posiciones rotativas y semillas comparables. Los resultados por personaje son orientativos. Probar que el escudo del primer rival no impida elegir un segundo objetivo vulnerable. Conservar por ahora el comportamiento actual de las rocas hasta decidir si el escudo debe proteger frente a ellas.
+Con la trazada de la IA y uso continuo de acelerador, impulso y ataque, el jugador ganó 12 de 12 carreras. T015 y T027 repitieron la comparación con posiciones rotativas y semillas reproducibles. T026 comprobó que un primer rival con escudo permite elegir un segundo objetivo vulnerable. El escudo sigue sin proteger contra las rocas.
