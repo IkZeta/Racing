@@ -1,0 +1,20 @@
+# Texto siempre en LF, también en Windows, para evitar cambios fantasma.
+* text=auto eol=lf
+
+# Binarios: Git nunca debe convertirlos.
+*.pck binary
+*.ttf binary
+*.otf binary
+*.blend binary
+*.glb binary
+*.png binary
+*.jpg binary
+*.webp binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.exe binary
+*.zip binary
+
+# Los lanzadores de Windows se guardan en LF y se extraen con CRLF.
+*.cmd text eol=crlf
