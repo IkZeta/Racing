@@ -43,4 +43,4 @@ La prueba coloca a Cala en forma final en seis posiciones y guarda capturas PNG 
 - `authority.gd` asigna cada par a un puesto. `submit()` rechaza pares sin puesto, ticks pasados, repetidos o con más de 30 de adelanto. Si falta una orden mantiene giro y acelerador 15 ticks, sin repetir acciones.
 - `snapshot()` y `restore()` guardan y recuperan el estado. Una instantánea con forma, tipos o valores no válidos se rechaza sin cambiar la carrera. Ocupa unos 6,3 kB con `var_to_bytes`, más que un paquete habitual de red, así que conviene reducirla o fragmentarla antes de enviarla a menudo.
 
-`tests/local_slot_test.gd` corre con el jugador en el puesto 4. Para usar otro puesto, asigna `local_slot` antes de `restart("count")`. El título siempre vuelve al 0.
+La simulación admite al jugador local en cualquier puesto con `step(dt, orden, otras, puesto)`. La vista (`main.gd`, `hud.gd` y `effects.gd`) sigue usando el 0. El cambio para usar otro puesto está preparado y probado en `8ed1dc0`, fuera de esta entrega para no pisar T032.
