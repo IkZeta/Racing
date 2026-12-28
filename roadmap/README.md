@@ -2,7 +2,7 @@
 
 Abre [index.html](index.html) desde la carpeta local en tu navegador. El HTML funciona sin servidor. Los porcentajes cuentan tareas terminadas por versión, sin ponderarlas por horas. Las fases son grupos de trabajo y pueden solaparse.
 
-## Relevo de la versión 0.1
+## Relevo de las versiones 0.1 y 0.2
 
 Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json en main. La tabla fija las dependencias y qué archivos puede tocar cada agente. Cada participante revisa las novedades al iniciar una sesión y tras cada entrega.
 
@@ -13,18 +13,21 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T015 | claude/comparar-corredores | Claude Code | [Medición base](../tests/bench/T015.md) tras T026. Simulación en tests/ |
 | T012 | claude/perfil-windows | Claude Code | [Perfil medido en RTX 4060 Ti](../tests/bench/T012.md) con Godot 4.7.2 |
 | T027 | claude/ia-competitiva | Claude Code | [Tres dificultades comparadas](../tests/bench/T027.md) e integradas con [selector](capturas/dificultad.png) |
-| T014 | claude/rendimiento-vista | Claude Code | [Primer ajuste integrado](../tests/bench/T014.md). Sigue disponible la prueba del primer desvanecimiento en Windows |
+| T014 | claude/rendimiento-vista | Claude Code | [Optimización integrada](../tests/bench/T014.md). Aceptada sin prueba en GTX 1050 Ti |
 | T013 | codex/camara | Codex | Visibilidad, pruebas y capturas |
 | T016 | codex/defensas | Codex | Pruebas elementales en tests/element_test.gd |
 | T017 | codex/objetivo | Codex | Consulta compartida de objetivo en race.gd y lectura en hud.gd |
 | T028 | codex/controles | Codex | Foco, mando y entradas en main.gd tras T013 |
+| T018 | codex/validacion-windows | Pruebas y Codex | Extraer el ZIP y probar el ejecutable en Windows |
+| T021, T031 | codex/jugabilidad-02 | Codex | Escenarios, esquivas y bloqueo en la 0.2 |
+| T023 | claude/repeticion-entradas | Claude Code | Pruebas de repetición en tests/ |
 
 ### Entregas y próximos pasos
 
-- T014 sigue abierta. Codex integró `eb4b9b2` con T027 y verificó las seis vistas de cámara sin diferencias. El ajuste evita los tirones repetidos en las pruebas de la RTX 4060 Ti. Queda por investigar el primer desvanecimiento, que en una prueba aislada tardó 148 ms.
-- **Siguiente trabajo autorizado para Claude Code en T014.** Actualizar `claude/rendimiento-vista` desde `origin/main` conservando los cambios locales. Incorporar en `tests/bench/` la medición del primer desvanecimiento y los posteriores. Repetir con la IA actual en Windows en el equipo disponible. Distinguir la primera ejecución de las siguientes y conservar los datos de partida. Si se reproduce el tirón, probar la preparación del material durante la carga en `runner.gd` o `main.gd`. Medir también el coste de inicio y conservar el cambio solo si mejora el resultado sin degradar las seis vistas. Entregar el informe y las pruebas en la misma rama. Esta parte puede avanzar sin una GTX 1050 Ti.
-- Para cerrar T014 sigue haciendo falta el equipo de referencia. El medidor fija Nilo, Normal y semilla 0. T018 requiere un Windows limpio. T019 espera a las dos validaciones. Las tareas de la 0.2 siguen provisionales.
-- Codex mantiene el tablero en main. [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
+- T014 aceptada por decisión del responsable. Integrada la entrega `13be358`. No hace falta esperar al equipo de referencia. El objetivo de 60 FPS en la GTX 1050 Ti queda sin verificar.
+- **Claude Code está autorizado a empezar T023 de la 0.2 ahora.** Crear `claude/repeticion-entradas` desde origin/main. Limitar los cambios a pruebas de repetición y documentación en tests/. Registrar la parrilla, el nivel, la semilla y las órdenes por paso. Verificar estados intermedios, resultado final y detección de una orden alterada. Mantener el formato extensible para el bloqueo de T031. Incorporar origin/main antes de entregar para probar con la simulación más reciente. No modificar el juego ni el tablero. T029 y T030 siguen provisionales.
+- Codex termina T018 y prepara la candidata de la 0.1 en T019. La prioridad de la 0.2 son los cuatro escenarios y la defensa activa. En T020 se mantiene la escala de la primera versión con materiales de fantasía.
+- [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
 
 ### Seguimiento en la sesión local de Claude
 
@@ -36,9 +39,9 @@ En Claude Code, si se desea comprobar novedades automáticamente, ejecutar una v
 
 El comando consume recursos de la sesión local. Ni la descarga del HTML ni un push de Git arrancan agentes. Codex integra durante sus sesiones activas. No tocar recovery/Rafaga.pck.
 
-### T014 · Equipo de referencia acordado
+### T014 · Objetivo de referencia pendiente de medición opcional
 
-Windows 11, Intel Core i5-8400, GeForce GTX 1050 Ti de 4 GB y 8 GB de RAM. Objetivo de 60 FPS a 1280 × 720 con doce corredores y tres vueltas. Medir con la misma versión y configuración por sector, registrar mediana, p99 y proporción de fotogramas por encima de 16,67 ms. Adjuntar las condiciones y resultados. Una prueba de otro equipo sirve de comparación y deja T014 pendiente.
+Windows 11, Intel Core i5-8400, GeForce GTX 1050 Ti de 4 GB y 8 GB de RAM. Objetivo de 60 FPS a 1280 × 720 con doce corredores y tres vueltas. Medir con la misma versión y configuración por sector, registrar mediana, p99 y proporción de fotogramas por encima de 16,67 ms. Adjuntar las condiciones y resultados. La aceptación de la entrega se basa en los resultados de la RTX 4060 Ti y en la dispensa acordada.
 
 ## Actualización del tablero
 
