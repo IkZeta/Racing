@@ -24,6 +24,12 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T030 | claude/autoridad-estados | Claude Code | Autoridad de la simulación y restauración en memoria tras T023 |
 | T032 | codex/crecimiento | Codex | Modelos, menú y pruebas de las tres etapas |
 
+### Trabajo transferido de Codex a Claude Code
+
+- Tras subir T030, sin esperar revisión, implementar T022 en `claude/pisadas-superficies` desde origin/main. Cambiar effects.gd y pruebas de audio en tests/. Diferenciar las pisadas de los cuatro sectores con síntesis propia, conservar silenciamiento y pausa y comprobar la mezcla. Evitar tocar menú o personajes.
+- Cuando T030 esté integrada, implementar T024 en `claude/prototipo-enet` desde origin/main. Prototipo aislado en net/ y tests/, servidor local y dos clientes, latencia simulada, tres vueltas y clasificación coherente. Sin conexiones públicas ni cambios del menú. Documentar ejecución y límites.
+- No esperar entre entregas independientes. Codex integra y publica versiones de Windows.
+
 ### Entregas y próximos pasos
 
 - T014 aceptada por decisión del responsable. Integrada la entrega `13be358`. No hace falta esperar al equipo de referencia. El objetivo de 60 FPS en la GTX 1050 Ti queda sin verificar.
