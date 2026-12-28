@@ -12,6 +12,7 @@ var camera: = Camera3D.new()
 var ui = Hud.new()
 var effects = Effects.new()
 var selected := 0
+var preview_stage := 0
 var difficulty := Race.Ai.NORMAL
 var roster := []
 var colors := []
@@ -128,6 +129,8 @@ func restart(state):
 	elif phase != "title" or state != "title":
 		_clear_controls()
 	phase = state
+	if phase != "title":
+		preview_stage = 0
 	effects.stop_audio()
 	effects.clear_fx()
 	pending = 3.0
@@ -144,6 +147,12 @@ func select_difficulty(level: int):
 func select_runner(direction):
 	selected = wrapi(selected + direction, 0, roster.size())
 	restart("title")
+	effects.sound("tick")
+
+func preview_form(stage: int):
+	# Solo cambia la pose del menú. Cada carrera empieza con la cría.
+	preview_stage = wrapi(stage, 0, Hud.FORMS.size())
+	update_view(0.0)
 	effects.sound("tick")
 
 func _clear_controls():
@@ -206,6 +215,8 @@ func _pad_button(ev):
 		select_runner(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
 	elif phase == "title" and button in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		select_difficulty(difficulty + (-1 if button == JOY_BUTTON_LEFT_SHOULDER else 1))
+	elif phase == "title" and button == JOY_BUTTON_Y:
+		preview_form(preview_stage + 1)
 	elif PAD_ACTIONS.has(button):
 		_queue_action(PAD_ACTIONS[button])
 	ui.queue_redraw()
@@ -229,8 +240,10 @@ func _input(ev):
 		show_pad = false
 		if Hud.LEVELS_RECT.has_point(ev.position):
 			select_difficulty(floori((ev.position.x - Hud.LEVELS_RECT.position.x) / Hud.LEVEL_WIDTH))
-		elif Rect2(798, 570, 430, 110).has_point(ev.position):
-			select_runner(-1 if ev.position.x < 1013 else 1)
+		elif Hud.FORMS_RECT.has_point(ev.position):
+			preview_form(floori((ev.position.x - Hud.FORMS_RECT.position.x) / Hud.FORM_WIDTH))
+		elif Hud.RUNNER_RECT.has_point(ev.position):
+			select_runner(-1 if ev.position.x < Hud.RUNNER_RECT.get_center().x else 1)
 		elif Rect2(63, 425, 388, 72).has_point(ev.position):
 			restart("count")
 
@@ -252,6 +265,8 @@ func _unhandled_key_input(ev):
 		select_runner(-1 if key in [KEY_LEFT, KEY_A] else 1)
 	if phase == "title" and key in [KEY_Q, KEY_E]:
 		select_difficulty(difficulty + (-1 if key == KEY_Q else 1))
+	if phase == "title" and key == KEY_V:
+		preview_form(preview_stage + 1)
 	if key == KEY_M:
 		effects.set_muted(not effects.muted)
 	if key == KEY_ENTER or key == KEY_KP_ENTER:
@@ -331,7 +346,7 @@ func advance(dt, cmd):
 			else:
 				effects.sound(event.kind)
 			match event.kind:
-				"evolve": notify_player("¡Evolución!   Forma %d" % (player.stage + 1))
+				"evolve": notify_player("¡Evolución!   " + Hud.FORMS[player.stage])
 				"hit":
 					if b == 0:
 						notify_player("¡Salta las rocas!" if a == 0 else "Golpe de " + Hud.NAMES[race.racers[a].character])
@@ -345,9 +360,10 @@ func update_camera(hero, dt):
 	var s = hero.distance
 	var x = hero.lane
 	if phase == "title":
-		camera.fov = 44
+		# Mismo encuadre para comparar el crecimiento sin ocultar patas ni crestas.
+		camera.fov = 59
 		camera.position = track.pos(3.55, 1.52 + sin(clock * 0.35) * 0.22) + Vector3.UP * 1.16
-		camera.look_at(track.pos(0, 1.1) + Vector3.UP * 0.78)
+		camera.look_at(track.pos(0, 1.94) + Vector3.UP * 0.88)
 	else:
 		var target = 77 if hero.boost > 0 else 62 + hero.speed * 0.22
 		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-6.0 * dt)) if dt else 62
@@ -389,7 +405,8 @@ func update_view(dt):
 		shadows[i].look_at(shadows[i].position + front)
 		actor.look_at(actor.position + front)
 		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
-		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, r.stage, r.boost > 0, r.stun > 0)
+		var stage = preview_stage if phase == "title" and i == 0 else r.stage
+		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
 	effects.ambience(Track.zone_at(hero.distance), hero, dt, phase)
 	effects.sync(race, clock, dt, phase)
 	ui.queue_redraw()

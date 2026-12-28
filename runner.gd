@@ -168,8 +168,35 @@ func _build_head() -> void :
 	_finish(_head)
 	_crown = _joint(_head, Vector3(0, 0.515, 0))
 	_begin()
-	for s in [-1.0, 0.0, 1.0]:
-		_leaf(Vector3(0.071 * s, - 0.104, 0), Vector3(0.235 * s, 0.383 - 0.141 * absf(s), 0.114), 0.096, 0.074, _silk, MILK)
+	# El adorno adulto prolonga el rasgo que ya distingue a la cría.
+	for s in [-1.0, 1.0]:
+		var base := Vector3(0.09 * s, -0.22, 0)
+		match _kind:
+			0: # penacho barrido
+				for i in 3:
+					_leaf(base, Vector3((0.52 - i * 0.18) * s, 0.12 + i * 0.12, 0.56), 0.094, 0.067, _dark, _light)
+			1: # melena de fuego
+				for i in 3:
+					_leaf(Vector3(0.29 * s, -0.61, 0.08), Vector3((0.77 - i * 0.11) * s, -0.56 + i * 0.34, 0.38), 0.16, 0.12, _fur, _silk, -0.07)
+			2, 6: # aletas y branquias
+				for i in 3:
+					_leaf(base, Vector3((0.34 + 0.21 * i) * s, 0.32 - 0.24 * i, 0.37), 0.115, 0.07, _dark, _light if _kind == 2 else _silk)
+			3, 9:
+				_leaf(base, Vector3(0.45 * s, 0.41, 0.4), 0.12, 0.09, _dark, _silk, 0.16)
+				_oval(Vector3(0, -0.2, -0.36), Vector3(0.084, 0.135, 0.06), _silk)
+			4, 8, 11: # astas, cuernos y pinzas
+				var tip := Vector3([0.63, 0.79, 0.21][[4, 8, 11].find(_kind)] * s, 0.46, 0.12)
+				_leaf(base, tip, 0.15 if _kind == 8 else 0.085, 0.09, _dark, _light, 0.12)
+				_leaf(base.lerp(tip, 0.42), tip + Vector3(-0.27 * s, -0.09, 0.06), 0.082, 0.066, _dark, _silk)
+			5:
+				_leaf(base, Vector3(0.22 * s, 0.36, 0.12), 0.096, 0.06, _dark, _silk)
+				_oval(Vector3(0.22 * s, 0.36, 0.12), Vector3.ONE * 0.088, _light)
+			7:
+				_oval(Vector3(0.16 * s, -0.05, 0), Vector3.ONE * 0.22, MILK)
+				_oval(Vector3(0, 0.09, 0), Vector3.ONE * 0.21, _light)
+			10:
+				for i in 3:
+					_leaf(base, Vector3((0.1 + 0.21 * i) * s, 0.42 - 0.11 * i, 0.09), 0.145, 0.076, _fur, MILK)
 	_finish(_crown)
 
 # Each silhouette stays readable from behind, even at race camera distance.
@@ -355,11 +382,20 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	_ribbon.rotation = Vector3(0.62 * (1.0 - run) + 0.107 * sin(time * 13.0), 0.109 * breath - 0.53 * steer, 0.19 * swing)
 	_tip.rotation.x = 0.289 * sin(time * 14.0 - 1.6)
 	_crown.visible = stage >= 1
-	_crown.scale = Vector3.ONE * (0.65 if stage == 1 else 0.82)
-	_rig.scale = Vector3(1.0 + 0.034 * stage, 1.0 + 0.028 * stage, 1.0 + 0.022 * stage)
-	_rig.position.y *= _rig.scale.y
-	_tail.scale = Vector3.ONE * (1.0 + 0.05 * stage)
+	_crown.scale = Vector3(1, 0.74, 1) * (0.66 if stage == 1 else 1.0)
+	# Patas más largas y pecho más desarrollado. Mantener el apoyo de los pies.
+	var stocky := _kind in [1, 7, 8, 11]
+	var leg := 1.0 + stage * (0.105 if stocky else 0.135)
+	_rig.scale = Vector3(1.0 + stage * (0.105 if stocky else 0.064), 1.0 + stage * 0.068, 1.0 + stage * 0.057)
+	_rig.position.y *= _rig.scale.y * leg
+	_head.scale = Vector3.ONE * (1.0 - 0.052 * stage)
+	_head.position.y = 0.854 + 0.025 * stage
+	_tail.scale = Vector3.ONE * (1.0 + 0.11 * stage)
+	_rig.rotation.x -= stage * rush * 0.038
 	for i in 2:
+		_hips[i].scale.y = leg
+		_arms[i].scale.y = 1.0 + stage * 0.13
+		_ears[i].scale = Vector3.ONE * (1.0 + 0.085 * stage)
 		var s: = -1.0 if i == 0 else 1.0
 		var stride: = s * swing
 		_ears[i].rotation.x = 0.339 * rush + 0.094 * bounce + 0.055 * sin(time * 4.8 + s)
@@ -374,6 +410,6 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		elif boosting:
 			_arms[i].rotation.x = - 0.93 + 0.118 * stride
 		_wings[i].visible = stage >= 1
-		_wings[i].scale = Vector3.ONE * (0.29 if stage == 1 else 0.54)
+		_wings[i].scale = Vector3.ONE * (0.32 if stage == 1 else 0.58)
 		if stage >= 1:
 			_wings[i].rotation = Vector3(0.12, - 0.137 * s, s * (0.226 * sin(11.0 * time) + 0.041 * bounce))

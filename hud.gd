@@ -13,6 +13,10 @@ const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff"), Color("
 const LEVELS := ["FÁCIL", "NORMAL", "DIFÍCIL"]
 const LEVELS_RECT := Rect2(803, 74, 420, 42)
 const LEVEL_WIDTH := LEVELS_RECT.size.x / 3.0
+const FORMS := ["CRÍA", "JUVENIL", "ADULTA"]
+const RUNNER_RECT := Rect2(790, 555, 446, 93)
+const FORMS_RECT := Rect2(803, 648, 420, 40)
+const FORM_WIDTH := FORMS_RECT.size.x / 3.0
 var game
 
 func text_at(x, y, value, px, color = WHITE, font = BOLD, border = 0):
@@ -60,12 +64,17 @@ func title():
 		plate(x, LEVELS_RECT.position.y, LEVEL_WIDTH, LEVELS_RECT.size.y, SUN if active else INK)
 		center(x + LEVEL_WIDTH * 0.5, 102, LEVELS[i], 18, INK if active else WHITE)
 	var id = game.selected
-	plate(798, 570, 430, 110)
-	center(836, 635, "‹", 44, SUN)
-	center(1189, 635, "›", 44, SUN)
-	center(1013, 606, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 25, WHITE)
-	center(1013, 636, TYPES[game.Race.ELEMENTS[id]] + "   •   " + game.Race.SKILLS[id], 17, COLORS[id], BOLD)
-	center(1013, 663, ("Stick    Cambiar corredor" if game.show_pad else "A / D    Cambiar corredor"), 15, WHITE, BOLD)
+	plate(RUNNER_RECT.position.x, RUNNER_RECT.position.y, RUNNER_RECT.size.x, RUNNER_RECT.size.y + FORMS_RECT.size.y + 10)
+	center(836, 615, "‹", 44, SUN)
+	center(1189, 615, "›", 44, SUN)
+	center(1013, 586, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 25)
+	center(1013, 613, TYPES[game.Race.ELEMENTS[id]] + "   •   " + game.Race.SKILLS[id], 17, COLORS[id], BOLD)
+	center(1013, 637, "Stick   Corredor      Y   Ver etapas" if game.show_pad else "A / D   Corredor      V   Ver etapas", 16, WHITE, BOLD)
+	for i in FORMS.size():
+		var x := FORMS_RECT.position.x + i * FORM_WIDTH
+		var active = i == game.preview_stage
+		plate(x, FORMS_RECT.position.y, FORM_WIDTH, FORMS_RECT.size.y, AQUA if active else INK)
+		center(x + FORM_WIDTH * 0.5, 675, FORMS[i], 18, INK if active else WHITE)
 
 func timer(t):
 	var cs = int(t * 100)
@@ -160,9 +169,9 @@ func dashboard():
 		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
 	plate(31, 616, 311, 70)
 	var ready_now = p.energy >= 100
-	var caption = ("Y   EVOLUCIONAR" if game.show_pad else "E   EVOLUCIONAR") if ready_now else "FORMA %d   /   %d %%" % [p.stage + 1, int(p.energy)]
+	var caption = ("Y   EVOLUCIONAR" if game.show_pad else "E   EVOLUCIONAR") if ready_now else "%s   /   %d %%" % [FORMS[p.stage], int(p.energy)]
 	if p.stage == 2:
-		caption = NAMES[p.character].to_upper() + "   /   FORMA FINAL"
+		caption = NAMES[p.character].to_upper() + "   /   " + FORMS[p.stage]
 	text_at(60, 650, caption, 18, SUN if ready_now else WHITE, SPEED)
 	plate(56, 663, 253, 9, Color("3c5279"), 3)
 	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
