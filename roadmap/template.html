@@ -36,7 +36,7 @@ function render(){
  let n=0;
  $('board').innerHTML=phases.map((p,i)=>{
  const all=byPhase(p), rows=all.filter(t=>(!filter||filter===t.status)&&(!owner||owner===t.owner));if(!rows.length)return '';n+=rows.length;
- return '<div class="phase '+(done(all)===all.length?'done':p===focus?.phase?'next':'')+'"><small>Fase '+(i+1)+'<b>'+done(all)+' / '+all.length+'</b></small><h2>'+esc(p)+'</h2><progress value="'+done(all)+'" max="'+all.length+'"></progress>'+unique(rows.map(t=>t.category)).map(c=>{
+ return '<div class="phase '+(done(all)===all.length?'done':p===focus?.phase?'next':'')+'"><small>Fase '+(i+1)+'<b>'+done(all)+' / '+all.length+' · '+Math.round(100*done(all)/all.length)+'%</b></small><h2>'+esc(p)+'</h2><progress value="'+done(all)+'" max="'+all.length+'"></progress>'+unique(rows.map(t=>t.category)).map(c=>{
  const group=rows.filter(t=>t.category===c);
  return '<details '+(expand||filter||owner||group.includes(focus)?'open':'')+'><summary>'+esc(c)+'<small>'+done(group)+' / '+group.length+'</small></summary>'+group.map(t=>'<button class="task" data-id="'+esc(t.id)+'">'+badge(t)+'<div>'+esc(t.id+' · '+t.title)+'</div><small>'+esc(t.owner)+'</small></button>').join('')+'</details>'
  }).join('')+'</div>'
