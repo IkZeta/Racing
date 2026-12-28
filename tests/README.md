@@ -14,6 +14,16 @@ Una prueba suelta: `godot --headless --script tests/race_test.gd`.
 
 Crea `tests/<nombre>_test.gd`, hereda de `res://tests/harness.gd` e implementa `run()`. Usa `check(condición, mensaje)`, que registra el fallo y continúa. Un `assert`, un error de script o del motor, o superar `time_limit` (45 s) también terminan con código 1. Los avisos no cuentan como fallo. Un bucle infinito que no ceda fotogramas lo corta `run.sh` a los 60 s.
 
+## Repetición de entradas
+
+`tests/replay/replay.gd` graba una carrera con la parrilla, el nivel, la semilla y las órdenes externas de cada paso de 1/60 s. La IA no se graba, se recalcula. `replay()` devuelve por separado:
+
+- `order_tick`: primer paso cuya orden no es la grabada, aunque no tenga efecto.
+- `state_tick`: primer paso cuyo estado difiere. Compara la huella exacta de todos los campos de los corredores, incluidos `block_cd` e `incoming`, además de objetos, eventos y tiempo.
+- `snapshot`: campos distintos en la primera instantánea que no coincide. Hay una cada 300 pasos.
+
+`tests/replay_test.gd` repite una carrera completa por nivel con dos puestos externos que usan `block`. También altera bloqueos, giro, semilla, nivel y parrilla para comprobar que se detectan. No hay grabaciones guardadas en el repositorio: cada prueba graba y repite con la misma versión y en el mismo equipo. La igualdad entre plataformas o versiones no está comprobada.
+
 ## Comprobación gráfica opcional
 
 Con una pantalla disponible, ejecuta desde la raíz en Bash
