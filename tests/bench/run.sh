@@ -2,12 +2,13 @@
 # Simula carreras en varios procesos y escribe las tablas en Markdown.
 # Uso: GODOT=/ruta/a/godot tests/bench/run.sh [carreras] [ai|constante|recto]
 # JOBS limita los procesos (por defecto, la mitad de los núcleos).
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/../.."
 godot="${GODOT:-godot}"
 pilot="${2:-ai}"
 blocks=$(( (${1:-144} + 11) / 12 ))
 jobs="${JOBS:-$(( ($(nproc) + 1) / 2 ))}"
+[[ "$jobs" =~ ^[1-9][0-9]*$ ]] && (( blocks > 0 )) || { echo "Se necesitan carreras y procesos positivos" >&2; exit 1; }
 [ "$jobs" -le "$blocks" ] || jobs="$blocks"
 out="$(mktemp -d ./.godot/bench.XXXXXX)"
 trap 'rm -rf "$out"' EXIT
