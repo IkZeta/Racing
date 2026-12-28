@@ -1,30 +1,32 @@
 extends "res://tests/harness.gd"
 # Comparativa de corredores. La lanza tests/bench/run.sh, que reparte las carreras:
-#   -- simular <piloto> <inicio> <fin> <archivo.json>
-#   -- informe <piloto> <archivo.json>...
+#   -- simular <piloto> <nivel> <inicio> <fin> <archivo.json>
+#   -- informe <piloto> <nivel> <archivo.json>...
 # Remontada: ganar al menos 4 posiciones entre el final de la vuelta 1 y la meta.
 const Sim = preload("res://tests/bench/race_sim.gd")
 const Hud = preload("res://hud.gd")
 const COMEBACK := 4
+const LEVELS := ["facil", "normal", "dificil"]
 
 
 func run() -> void:
 	time_limit = 600.0
 	var args := OS.get_cmdline_user_args()
-	if args.size() == 5 and args[0] == "simular":
-		_simulate(args[1], int(args[2]), int(args[3]), args[4])
-	elif args.size() >= 3 and args[0] == "informe":
-		_report(args[1], args.slice(2))
+	if args.size() == 6 and args[0] == "simular":
+		_simulate(args[1], args[2], int(args[3]), int(args[4]), args[5])
+	elif args.size() >= 4 and args[0] == "informe":
+		_report(args[1], args[2], args.slice(3))
 	else:
 		check(false, "argumentos no válidos, usa tests/bench/run.sh")
 
 
-func _simulate(pilot: String, from: int, to: int, path: String) -> void:
+func _simulate(pilot: String, level: String, from: int, to: int, path: String) -> void:
 	check(pilot in ["ai", "constante", "recto"], "piloto desconocido: " + pilot)
+	check(level in LEVELS, "nivel desconocido: " + level)
 	var records := []
 	for i in range(from, to):
 		var pilot_slot := (floori(i / 12.0) + i) % 12
-		for record in Sim.run(Sim.grid(i), pilot, pilot_slot):
+		for record in Sim.run(Sim.grid(i), pilot, pilot_slot, LEVELS.find(level), i):
 			check(record.time > 0.0, "carrera %d sin terminar" % i)
 			if pilot == "ai" or record.slot == pilot_slot:
 				records.append(record)
@@ -33,12 +35,12 @@ func _simulate(pilot: String, from: int, to: int, path: String) -> void:
 	file.close()
 
 
-func _report(pilot: String, paths: Array) -> void:
+func _report(pilot: String, level: String, paths: Array) -> void:
 	var all := []
 	for path in paths:
 		all.append_array(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	var races := all.size() / (12 if pilot == "ai" else 1)
-	print("\nPiloto: %s. Carreras: %d.\n" % [pilot, races])
+	print("\nPiloto: %s. Nivel: %s. Carreras: %d.\n" % [pilot, level, races])
 	if pilot != "ai":
 		_table("Piloto", all, func(_r): return 0, func(_k): return pilot)
 	_table("Personaje", all, func(r): return int(r.character), func(k): return Hud.NAMES[k])
