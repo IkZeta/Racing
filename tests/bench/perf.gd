@@ -32,6 +32,11 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_game = get_tree().current_scene
 	_game.set_physics_process(false)
+	# Un mando o una tecla en la ventana cambiaría de personaje y de carrera.
+	_game.set_process_input(false)
+	_game.set_process_unhandled_input(false)
+	_game.set_process_unhandled_key_input(false)
+	_game.selected = 0
 	_game.effects.set_muted(true)
 	_game.restart("racing")
 
