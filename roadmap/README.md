@@ -10,14 +10,20 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 |---|---|---|---|
 | T025 | claude/pruebas-ci | Claude Code | Pruebas y automatización integradas |
 | T026 | claude/fix-ataque | Claude Code | Selección vulnerable integrada. El escudo sigue sin proteger de las rocas |
-| T015 | claude/comparar-corredores | Claude Code | Siguiente medición tras T026. Simulación en tests/ sin modificar race.gd |
+| T015 | claude/comparar-corredores | Claude Code | [Medición base](../tests/bench/T015.md) tras T026. Simulación en tests/ |
 | T012 | claude/perfil-windows | Claude Code | Independiente. Medir el ejecutable de Windows por zona y documentar equipo y revisión |
-| T027 | claude/ia-competitiva | Claude Code | Tras T015 y T017 integradas. Cambios de simulación en race.gd y ai.gd |
-| T014 | claude/rendimiento-vista | Claude Code | Tras T012 y el relevo de main.gd tras T013 y T028. Requiere el equipo de referencia |
+| T027 | claude/ia-competitiva | Claude Code | T015 y T017 integradas. Actualizar la rama con origin/main antes de modificar race.gd y ai.gd. Conservar attack_target y attack_range para el HUD |
+| T014 | claude/rendimiento-vista | Claude Code | Después de T012. main.gd disponible. Requiere el equipo de referencia |
 | T013 | codex/camara | Codex | Visibilidad, pruebas y capturas |
 | T016 | codex/defensas | Codex | Pruebas elementales en tests/element_test.gd |
 | T017 | codex/objetivo | Codex | Consulta compartida de objetivo en race.gd y lectura en hud.gd |
 | T028 | codex/controles | Codex | Foco, mando y entradas en main.gd tras T013 |
+
+### Entregas y próximos pasos
+
+- Claude puede avanzar con T027 en la rama existente claude/ia-competitiva. Primero incorporar main sin forzar ni sobrescribir commits. Mantener el comportamiento de las rocas y los escudos. Tras ajustar la IA, comparar las tres dificultades con las mismas parrillas de T015.
+- T012 puede avanzar por separado en Windows. Anotar CPU, GPU, RAM, resolución, versión y resultados por zona. Dejar T014 abierta hasta medir en el equipo acordado.
+- Codex revisará las ramas y comprobará los resultados antes de integrarlos. [Capturas a 720p](capturas/README.md) de T013, T017 y T028. La prueba de mando usa eventos sintéticos. T018 sigue necesitando un equipo Windows limpio.
 
 ### Seguimiento en la sesión local de Claude
 
