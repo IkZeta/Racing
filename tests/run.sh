@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Ejecuta en paralelo las pruebas y sus autocomprobaciones. Sale con 1 si algo falla.
+# Uso: tests/run.sh [ruta de Godot]   (o variable GODOT)
+set -u
+cd "$(dirname "$0")/.." || exit 1
+godot="${1:-${GODOT:-godot}}"
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+
+command -v "$godot" >/dev/null || { echo "No se encuentra Godot: $godot"; exit 1; }
+if ! timeout 120 "$godot" --headless --import >"$logs/import" 2>&1; then
+	cat "$logs/import"
+	echo "FAIL importación"
+	exit 1
+fi
+
+names=(); expected=(); pids=()
+start() { # script, código esperado
+	local log="$logs/${#names[@]}"
+	timeout 60 "$godot" --headless --audio-driver Dummy --script "$1" >"$log" 2>&1 &
+	names+=("$1"); expected+=("$2"); pids+=("$!")
+}
+for file in tests/*_test.gd; do start "$file" 0; done
+for file in tests/selftest/pass*.gd; do start "$file" 0; done
+for file in tests/selftest/fail_*.gd; do start "$file" 1; done
+
+status=0
+for i in "${!pids[@]}"; do
+	wait "${pids[$i]}"; code=$?
+	if [ "$code" -eq "${expected[$i]}" ]; then
+		echo "OK    ${names[$i]} (código $code)"
+	else
+		echo "FALLO ${names[$i]} (código $code, esperado ${expected[$i]})"
+		cat "$logs/$i"
+		status=1
+	fi
+done
+exit "$status"
