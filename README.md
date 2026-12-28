@@ -4,22 +4,35 @@
 
 Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y las criaturas con GDScript. La versión editable recuperada está en ab945d4. Conserva intacto recovery/Rafaga.pck.
 
-Selecciona con A/D y pulsa Enter. W acelera, S frena y A/D giran. Espacio salta, Shift impulsa, F ataca y E evoluciona al reunir energía. Esc pausa, R reinicia y M silencia.
+## Controles y pausa
+
+| Acción | Teclado | Mando estándar (Xbox) |
+|---|---|---|
+| Seleccionar o girar | A/D o ←/→ | Stick izquierdo o cruceta horizontal |
+| Empezar o repetir desde resultados | Intro | A |
+| Correr / frenar | W/S o ↑/↓ | RT progresivo / LT |
+| Saltar / atacar | Espacio / F | A / X |
+| Evolucionar / impulso | E / Mayús | Y / RB |
+| Pausar o reanudar | Esc | Start |
+| Repetir durante carrera, pausa o resultados | R | Back |
+| Volver al título | Q en pausa, Esc en resultados o cuenta | B en pausa o resultados |
+
+Start también pausa la cuenta atrás. Al perder el foco durante la cuenta o la carrera se congelan los tiempos y se borran las entradas pendientes. Recuperar el foco no reanuda el juego. Pulsa Esc o Start y vuelve a accionar los controles de movimiento. M activa o desactiva el sonido.
+
+Durante el aturdimiento puedes girar y acelerar con velocidad objetivo reducida. Salto, ataque, evolución e impulso se descartan al pulsar y requieren una pulsación nueva tras recuperarte. Mantener el botón o el eco del teclado no repite acciones. Si teclado y mando solicitan la misma acción en el mismo paso, se ejecuta una sola vez.
 
 ## Pruebas y compilación
 
 Desde la raíz, con las plantillas oficiales de Godot 4.7.2 instaladas, ejecuta en Bash
 
 ```sh
-godot --headless --import
-timeout 45 godot --headless --script tests/race_test.gd
-timeout 45 godot --headless --script tests/game_test.gd
+tests/run.sh
 mkdir -p build
 godot --headless --export-release "Windows Desktop" build/Rafaga.exe
 godot --headless --main-pack build/Rafaga.pck --quit-after 10
 ```
 
-Comprueba que los 12 corredores terminen en etapa 2 y que la segunda prueba muestre PASS sin errores. Distribuye juntos Rafaga.exe y Rafaga.pck. La validación en Windows y la medición de FPS requieren una prueba gráfica.
+Comprueba que cada prueba indique OK. Las autocomprobaciones fail_* deben devolver 1. Distribuye juntos Rafaga.exe y Rafaga.pck. La validación en Windows y la medición de FPS requieren una prueba gráfica.
 
 ## Colaboración
 

@@ -24,7 +24,21 @@ var message_left: = 0.0
 var presses: = {}
 var input_keys: = {KEY_SPACE: "jump", KEY_SHIFT: "dash", KEY_F: "attack", KEY_E: "evolve"}
 
+const PAD_ACTIONS := {
+	JOY_BUTTON_A: "jump", JOY_BUTTON_X: "attack",
+	JOY_BUTTON_Y: "evolve", JOY_BUTTON_RIGHT_SHOULDER: "dash"
+}
+var resume_phase := "racing"
+var focused := true
+var held := {}
+var pad_buttons := {}
+var axes := {}
+var stick_latched := false
+var show_pad := false
+
 func _ready():
+	show_pad = not Input.get_connected_joypads().is_empty()
+	Input.joy_connection_changed.connect(_pad_connection)
 	setup_world()
 	add_child(track)
 	track.build()
@@ -113,16 +127,101 @@ func select_runner(direction):
 	restart("title")
 	effects.sound("tick")
 
+func _clear_controls():
+	presses.clear()
+	held.clear()
+	pad_buttons.clear()
+	axes.clear()
+	stick_latched = false
+
+func _pad_connection(_device, connected):
+	if not connected:
+		_clear_controls()
+	show_pad = not Input.get_connected_joypads().is_empty()
+	ui.queue_redraw()
+
+func _pause():
+	resume_phase = phase
+	phase = "paused"
+	_clear_controls()
+	effects.wind.stop()
+	ui.queue_redraw()
+
+func _notification(what):
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		focused = false
+		if phase in ["count", "racing"]:
+			_pause()
+		else:
+			_clear_controls()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		focused = true
+
+func _queue_action(action):
+	if phase == "racing" and race.racers[0].stun <= 0.0:
+		presses[action] = true
+
+func _pad_button(ev):
+	var button = ev.button_index
+	if not ev.pressed:
+		pad_buttons.erase(button)
+		return
+	if pad_buttons.has(button):
+		return
+	show_pad = true
+	pad_buttons[button] = true
+	if button == JOY_BUTTON_START and phase in ["racing", "count"]:
+		_pause()
+		pad_buttons[button] = true
+	elif button == JOY_BUTTON_START and phase == "paused":
+		phase = resume_phase
+	elif button == JOY_BUTTON_B and phase in ["paused", "results"]:
+		restart("title")
+	elif button == JOY_BUTTON_BACK and phase in ["paused", "racing", "results"]:
+		restart("count")
+	elif button == JOY_BUTTON_A and phase in ["title", "results"]:
+		restart("count")
+	elif phase == "title" and button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		select_runner(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
+	elif PAD_ACTIONS.has(button):
+		_queue_action(PAD_ACTIONS[button])
+	ui.queue_redraw()
+
 func _input(ev):
+	if not focused:
+		return
+	if ev is InputEventJoypadButton:
+		_pad_button(ev)
+	elif ev is InputEventJoypadMotion and phase != "paused":
+		if absf(ev.axis_value) > 0.3:
+			show_pad = true
+		axes[ev.axis] = ev.axis_value
+		if ev.axis == JOY_AXIS_LEFT_X:
+			if absf(ev.axis_value) < 0.25:
+				stick_latched = false
+			elif phase == "title" and not stick_latched and absf(ev.axis_value) > 0.65:
+				stick_latched = true
+				select_runner(1 if ev.axis_value > 0 else -1)
 	if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		show_pad = false
 		if Rect2(798, 570, 430, 110).has_point(ev.position):
 			select_runner(-1 if ev.position.x < 1013 else 1)
 		elif Rect2(63, 425, 388, 72).has_point(ev.position):
 			restart("count")
 
 func _unhandled_key_input(ev):
-	if not ev.pressed or ev.echo:
+	if not focused or ev.echo:
 		return
+	if not ev.pressed:
+		held.erase(ev.keycode)
+		return
+	if held.has(ev.keycode):
+		return
+	if phase != "paused":
+		held[ev.keycode] = true
+	elif ev.keycode not in [KEY_ESCAPE, KEY_Q, KEY_R, KEY_M]:
+		return
+	show_pad = false
 	var key = ev.keycode
 	if phase == "title" and key in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
 		select_runner(-1 if key in [KEY_LEFT, KEY_A] else 1)
@@ -134,11 +233,8 @@ func _unhandled_key_input(ev):
 	if key == KEY_ESCAPE:
 		match phase:
 			"results": restart("title")
-			"racing":
-				presses.clear()
-				phase = "paused"
-				effects.wind.stop()
-			"paused": phase = "racing"
+			"racing": _pause()
+			"paused": phase = resume_phase
 			"count": restart("title")
 			"title": get_tree().quit()
 	if phase == "paused" and key == KEY_Q:
@@ -146,18 +242,21 @@ func _unhandled_key_input(ev):
 	if key == KEY_R and phase in ["racing", "paused", "results"]:
 		restart("count")
 	if phase == "racing" and input_keys.has(key):
-		presses[input_keys[key]] = true
+		_queue_action(input_keys[key])
 	ui.queue_redraw()
 
 func command():
 	var action = presses.duplicate()
 	presses.clear()
-	var right = Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-	var left = Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
-	var run = Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)
-	var brake = Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)
-	action.steer = float(right) - float(left)
-	action.throttle = 1.0 if run and not brake else 0.0
+	var right = held.has(KEY_D) or held.has(KEY_RIGHT) or pad_buttons.has(JOY_BUTTON_DPAD_RIGHT)
+	var left = held.has(KEY_A) or held.has(KEY_LEFT) or pad_buttons.has(JOY_BUTTON_DPAD_LEFT)
+	var run = held.has(KEY_W) or held.has(KEY_UP)
+	var brake = held.has(KEY_S) or held.has(KEY_DOWN) or axes.get(JOY_AXIS_TRIGGER_LEFT, 0.0) > 0.15
+	var stick: float = axes.get(JOY_AXIS_LEFT_X, 0.0)
+	action.steer = float(right) - float(left) if right or left else signf(stick) * maxf(0, absf(stick) - 0.2) / 0.8
+	action.throttle = 1.0 if run else clampf((axes.get(JOY_AXIS_TRIGGER_RIGHT, 0.0) - 0.05) / 0.95, 0, 1)
+	if brake:
+		action.throttle = 0.0
 	return action
 
 func notify_player(msg):
@@ -194,7 +293,7 @@ func advance(dt, cmd):
 	if cmd.get("jump", false) and player.vertical > 9:
 		effects.sound("jump")
 	if before < 100 and player.energy == 100:
-		notify_player("¡Listo!   E   Evolucionar")
+		notify_player("¡Listo!   %s   Evolucionar" % ("Y" if show_pad else "E"))
 	for event in race.events:
 		var a = event.source
 		var b = event.target

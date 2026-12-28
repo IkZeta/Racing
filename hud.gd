@@ -44,17 +44,17 @@ func title():
 	plate(63, 425 + pulse, 388, 72, SUN, 16)
 	text_at(91, 471 + pulse, "CORRER", 32, INK, SPEED)
 	plate(303, 441 + pulse, 117, 39, INK, 7)
-	center(361, 467 + pulse, "ENTER  ›", 19, WHITE)
-	text_at(68, 562, "W   Acelerar       A / D   Moverse       S   Frenar", 18)
-	text_at(68, 599, "ESPACIO   Saltar       SHIFT   Impulso", 18)
-	text_at(68, 636, "F   Atacar       E   Evolucionar       ESC   Pausa", 18)
+	center(361, 467 + pulse, ("A  ›" if game.show_pad else "ENTER  ›"), 19, WHITE)
+	text_at(68, 562, ("RT   Acelerar       Stick   Moverse       LT   Frenar" if game.show_pad else "W   Acelerar       A / D   Moverse       S   Frenar"), 18)
+	text_at(68, 599, ("A   Saltar       RB   Impulso" if game.show_pad else "ESPACIO   Saltar       SHIFT   Impulso"), 18)
+	text_at(68, 636, ("X   Atacar       Y   Evolucionar       START   Pausa" if game.show_pad else "F   Atacar       E   Evolucionar       ESC   Pausa"), 18)
 	var id = game.selected
 	plate(798, 570, 430, 110)
 	center(836, 635, "‹", 44, SUN)
 	center(1189, 635, "›", 44, SUN)
 	center(1013, 606, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 25, WHITE)
 	center(1013, 636, TYPES[game.Race.ELEMENTS[id]] + "   •   " + game.Race.SKILLS[id], 17, COLORS[id], BOLD)
-	center(1013, 663, "A / D    Cambiar corredor", 15, WHITE, BOLD)
+	center(1013, 663, ("Stick    Cambiar corredor" if game.show_pad else "A / D    Cambiar corredor"), 15, WHITE, BOLD)
 
 func timer(t):
 	var cs = int(t * 100)
@@ -123,7 +123,7 @@ func dashboard():
 		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
 	plate(31, 616, 311, 70)
 	var ready_now = p.energy >= 100
-	var caption = "E   EVOLUCIONAR" if ready_now else "FORMA %d   /   %d %%" % [p.stage + 1, int(p.energy)]
+	var caption = ("Y   EVOLUCIONAR" if game.show_pad else "E   EVOLUCIONAR") if ready_now else "FORMA %d   /   %d %%" % [p.stage + 1, int(p.energy)]
 	if p.stage == 2:
 		caption = NAMES[p.character].to_upper() + "   /   FORMA FINAL"
 	text_at(60, 650, caption, 18, SUN if ready_now else WHITE, SPEED)
@@ -131,16 +131,16 @@ func dashboard():
 	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
 	if pct > 0.02:
 		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
-	ability(662, "ESP", "SALTO", 0, WHITE)
-	ability(861, "SHIFT", "IMPULSO", p.dash_cd, SUN)
-	ability(1060, "F", "RÁFAGA", p.attack_cd, AQUA)
+	ability(662, ("A" if game.show_pad else "ESP"), "SALTO", 0, WHITE)
+	ability(861, ("RB" if game.show_pad else "SHIFT"), "IMPULSO", p.dash_cd, SUN)
+	ability(1060, ("X" if game.show_pad else "F"), "RÁFAGA", p.attack_cd, AQUA)
 	if game.phase == "racing":
 		attack_hint()
 	if game.message_left > 0:
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
 	if game.phase == "count":
 		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
-		center(640, 400, "Mantén W para acelerar", 25, WHITE, BOLD, 7)
+		center(640, 400, ("Mantén RT para acelerar" if game.show_pad else "Mantén W para acelerar"), 25, WHITE, BOLD, 7)
 
 func results():
 	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
@@ -158,7 +158,7 @@ func results():
 		text_at(495, y, NAMES[r.character], 18)
 		text_at(604, y, TYPES[sim.ELEMENTS[r.character]], 15, game.colors[i])
 		text_at(730, y, timer(r.finish) if r.finish > 0 else "En pista", 19)
-	center(640, 605, "ENTER   Repetir       ESC   Inicio", 21, AQUA, BOLD)
+	center(640, 605, ("A   Repetir       B   Inicio" if game.show_pad else "ENTER   Repetir       ESC   Inicio"), 21, AQUA, BOLD)
 
 func _draw():
 	if game.phase == "title":
@@ -168,6 +168,6 @@ func _draw():
 	elif game.phase == "paused":
 		draw_rect(Rect2(0, 0, 1280, 720), Color("0c183997"))
 		center(640, 310, "PAUSA", 70, SUN, SPEED, 9)
-		center(640, 387, "ESC   Continuar       R   Reiniciar       Q   Inicio", 24, WHITE, BOLD, 6)
+		center(640, 387, ("START   Continuar       BACK   Reiniciar       B   Inicio" if game.show_pad else "ESC   Continuar       R   Reiniciar       Q   Inicio"), 24, WHITE, BOLD, 6)
 	else:
 		dashboard()
