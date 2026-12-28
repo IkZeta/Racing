@@ -70,6 +70,12 @@ func _send(to: int, bytes: PackedByteArray, reliable := false) -> void:
 		largest_state = maxi(largest_state, bytes.size())
 
 
+# ENet descarta por su cuenta mensajes no fiables si la respuesta tarda más de lo
+# habitual, aunque la red vaya bien. Aquí se envía muy poco y cada uno hace falta.
+func _keep_all(id: int) -> void:
+	peer.get_peer(id).throttle_configure(5000, 32, 0)
+
+
 func close() -> void:
 	peer.close()
 

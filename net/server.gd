@@ -26,6 +26,7 @@ func open(race, free_slots: Array, port := PORT, address := HOST) -> Error:
 
 
 func _joined(id: int) -> void:
+	_keep_all(id)
 	if running or slots.is_empty():
 		peer.disconnect_peer(id)
 		return

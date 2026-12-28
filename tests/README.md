@@ -65,7 +65,7 @@ La simulación admite al jugador local en cualquier puesto con `step(dt, orden, 
 
 ## Sala LAN
 
-`tests/lan_test.gd` abre dos partidas de `net/lobby.tscn` en un proceso y las conecta por `127.0.0.1` con sus teclas: sala, carrera completa, revancha, marcha, regreso y cierre. No escucha en la red local, así que no hace saltar el cortafuegos. Uso y límites en `net/README.md`.
+`tests/lan_test.gd` abre dos partidas de `net/lobby.tscn` en un proceso y las conecta por `127.0.0.1` con sus teclas: sala, carrera y clasificación. `tests/lan_leave_test.gd` prueba revancha, marcha, regreso y cierre. Las dos adelantan a los corredores hasta cerca de la meta para acabar antes. No escucha en la red local, así que no hace saltar el cortafuegos. Uso y límites en `net/README.md`.
 
 ## Bahía y navegación de Pre6
 
