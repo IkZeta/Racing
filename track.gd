@@ -17,6 +17,10 @@ var _v: = PackedVector3Array()
 var _n: = PackedVector3Array()
 var _c: = PackedColorArray()
 var _clouds: MeshInstance3D
+var _balloons: MeshInstance3D
+var _petals: MeshInstance3D
+var _sparks: MeshInstance3D
+var _weather := 0.0
 var _material: = StandardMaterial3D.new()
 
 static func zone_at(s: float) -> String:
@@ -124,16 +128,28 @@ func _road() -> void :
 		var zone := zone_at(i)
 		var verge := MEADOW
 		var road := Color("434f68")
+		var curb := Color("108ca1")
+		var trim := WHITE
+		var rail := WHITE
 		match zone:
 			"cherry":
 				verge = Color("ef9cb6")
 				road = Color("644e68")
+				curb = Color("d13862")
+				trim = Color("ffdbad")
+				rail = Color("cf4145")
 			"cave":
 				verge = Color("463878")
 				road = Color("292b54")
+				curb = Color("794acb")
+				trim = Color("69efff")
+				rail = Color("2c2364")
 			"volcano":
 				verge = Color("613745")
 				road = Color("453338")
+				curb = Color("ad2918")
+				trim = Color("ffbc45")
+				rail = Color("3b263c")
 		var p: = pos(i)
 		var q: = pos(i + 2)
 		var u: = _right(i)
@@ -142,10 +158,10 @@ func _road() -> void :
 		for side in [-1, 1]:
 			var a: Vector3 = side * u
 			var b: Vector3 = side * v
-			_quad(p + 6 * a, p + 6.6 * a, q + 6.6 * b, q + 6 * b, WHITE if i % 4 == 0 else CORAL)
+			_quad(p + 6 * a, p + 6.6 * a, q + 6.6 * b, q + 6 * b, trim if i % 4 == 0 else curb)
 			_quad(p + 6.6 * a, p + 11 * a, q + 11 * b, q + 6.6 * b, verge)
 			_quad(p + 11 * a, p + 15 * a - UP * 0.8, q + 15 * b - UP * 0.8, q + 11 * b, verge.darkened(0.18))
-			_stripe(i, 2, side * 5.58, side * 5.75, WHITE, 0.015)
+			_stripe(i, 2, side * 5.58, side * 5.75, trim, 0.015)
 			if i % 6 == 2:
 				_stripe(i, 2, side * 2.85, side * 2.95, Color("bcc8ce"), 0.014)
 		var p1: = p + 15 * u - UP * 0.8
@@ -164,8 +180,8 @@ func _road() -> void :
 				var post: = pos(i, side * 7.2)
 				var end: = pos(i + 4, side * 7.2)
 				_pole(post - UP * 0.15, post + UP, 0.13, 0.11, WOOD, 4)
-				_pole(post + UP * 0.73, end + UP * 0.73, 0.1, 0.1, WHITE, 5)
-				_pole(post + UP * 0.39, end + UP * 0.39, 0.075, 0.075, WHITE, 4)
+				_pole(post + UP * 0.73, end + UP * 0.73, 0.1, 0.1, rail, 5)
+				_pole(post + UP * 0.39, end + UP * 0.39, 0.075, 0.075, rail, 4)
 	for i in 20:
 		for j in 3:
 			_stripe(j * 0.6 - 0.9, 0.6, i * 0.6 - 6, i * 0.6 - 5.4, WHITE if (i + j) % 2 == 0 else NAVY, 0.03)
@@ -239,10 +255,6 @@ func _land() -> void :
 		if zone == "cherry":
 			for side in [-1, 1]:
 				_tree(pos(i, side * _rand(9, 11)), _rand(8, 13), true)
-				for j in 18:
-					var petal := pos(i + _rand(0, 7), side * _rand(1, 8)) + UP * _rand(0.12, 6)
-					var axis := Vector3.RIGHT.rotated(UP, _rand(0, TAU)) * 0.09
-					_tri(petal - axis, petal + axis, petal + UP * 0.12, Color("ffd8ec"), _right(i).cross(UP))
 			continue
 		if zone != "coast":
 			continue
@@ -313,8 +325,6 @@ func _volcanoes() -> void:
 		for side in [-1, 1]:
 			var base := pos(s, side * _rand(9.8, 12))
 			_pole(base - UP * 2, base + UP * _rand(0.6, 4.0), 2.2, 1.6, Color("392c42"))
-			_stripe(s, 4, side * 7.5, side * 8.9, Color("ff4815"), 0.08)
-			_stripe(s, 4, side * 7.9, side * 8.3, Color("ffc038"), 0.1)
 	for s in [574, 640, 703]:
 		var base := pos(s, 56)
 		base.y = -10
@@ -387,7 +397,195 @@ func build() -> void :
 			_puff(p + offset, Vector3(15, _rand(6, 16), 15), Color("fffefd"), 7)
 	_clouds = _finish("Cumulus")
 	_clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Semilla independiente de la carretera y los obstáculos.
+	_rng.seed = 6021
+	_festival()
+	_garden()
+	_geode()
+	_furnace()
 
 func _process(delta: float) -> void :
 	if _clouds:
 		_clouds.rotate_y(delta * 0.006)
+		_weather += delta
+		_balloons.position.y = sin(_weather * 0.62) * 0.7
+		_petals.position = Vector3(sin(_weather * 1.15), sin(_weather * 1.7) * 0.33, cos(_weather * 0.8))
+		_sparks.position = Vector3(0, sin(_weather * 2.8) * 0.42, cos(_weather * 1.9) * 0.33)
+
+
+# El color de faroles, vetas y brasas sigue siendo legible dentro de las sombras.
+# Se agrupan por sector para que el motor pueda descartar los que quedan fuera.
+func _luminous(label: String) -> MeshInstance3D:
+	var mesh := _finish(label)
+	var glow: StandardMaterial3D = _material.duplicate()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material_override = glow
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mesh
+
+
+func _festival() -> void:
+	# Banderines de regata y palmeras en la costa.
+	for s in [30, 104, 151, 746, 775]:
+		for side in [-1, 1]:
+			var foot := pos(s, side * 7.8)
+			_pole(foot, foot + UP * 9.4, 0.17, 0.11, NAVY)
+			_puff(foot + UP * 9.5, Vector3.ONE * 0.25, SAND)
+		for j in 18:
+			var x := (j - 9) * 7.8 / 9.0
+			var a := pos(s, x) + UP * (7.5 + 0.024 * x * x)
+			var b := pos(s, x + 7.8 / 9) + UP * (7.5 + 0.024 * pow(x + 7.8 / 9, 2))
+			_pole(a, b, 0.038, 0.038, NAVY, 3)
+			var tip := (a + b) * 0.5 - UP * (0.82 if j % 2 else 1.14)
+			var col: Color = [CORAL, WHITE, MINT, SAND][j % 4]
+			_tri(a, b, tip, col, _right(s).cross(UP))
+			_tri(a, b, tip, col, -_right(s).cross(UP))
+	for s in [12, 28, 54, 74, 88, 112, 132, 731, 758, 784]:
+		var p := pos(s, 10.1)
+		var crown := p + UP * _rand(5.2, 8.6) - _right(s) * 1.45
+		var elbow := p.lerp(crown, 0.55) + _right(s) * 0.4
+		_pole(p, elbow, 0.32, 0.23, WOOD)
+		_pole(elbow, crown, 0.23, 0.16, Color("d58b49"))
+		for j in 9:
+			var dir := Vector3.RIGHT.rotated(UP, j * TAU / 9.0 + s)
+			var width := dir.cross(UP) * 0.63
+			var middle := crown + dir * 1.75 + UP * _rand(0.35, 1.0)
+			var tip := crown + dir * 3.5 - UP * _rand(0.45, 1.7)
+			for side in [-1, 1]:
+				var edge: Vector3 = middle + side * width - UP * 0.3
+				var tint := Color("18a468") if side > 0 else Color("8ed742")
+				_tri(crown, middle, edge, tint)
+				_tri(middle, edge, tip, tint)
+				_tri(crown, middle, edge, tint, -UP)
+				_tri(middle, edge, tip, tint, -UP)
+	_finish("Regatta")
+	for s in [51, 96, 115, 153, 170, 735, 759, 798]:
+		var center := pos(s, _rand(16, 33)) + UP * _rand(9, 18)
+		var color: Color = [CORAL, Color("18c8c0"), Color("ffad21")][s % 3]
+		_balloon(center, _rand(3.2, 5.4), color)
+	_balloons = _finish("Balloons")
+	_balloons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _balloon(center: Vector3, radius: float, tint: Color) -> void:
+	# Perfil de la envolvente desde la boca a la corona.
+	var profile := [Vector2(0.22, -1.32), Vector2(0.84, -0.5), Vector2(1, 0.08),
+		Vector2(0.86, 0.56), Vector2(0.53, 0.91), Vector2(0.04, 1.05)]
+	for j in 12:
+		var u := Vector3.RIGHT.rotated(UP, j * TAU / 12)
+		var v := Vector3.RIGHT.rotated(UP, (j + 1) * TAU / 12)
+		for i in range(1, profile.size()):
+			var a: Vector2 = profile[i - 1] * radius
+			var b: Vector2 = profile[i] * radius
+			_quad(center + u * a.x + UP * a.y, center + v * a.x + UP * a.y,
+				center + v * b.x + UP * b.y, center + u * b.x + UP * b.y,
+				tint if j % 2 else WHITE, u + v)
+		if j % 3 == 0:
+			_pole(center + radius * (u * 0.21 - UP * 1.3),
+				center + radius * (u * 0.15 - UP * 1.65), 0.046, 0.046, WOOD, 3)
+	_pole(center - UP * radius * 1.89, center - UP * radius * 1.64,
+		radius * 0.17, radius * 0.21, WOOD, 6)
+
+
+func _garden() -> void:
+	const INK := Color("381e38")
+	const RED := Color("d92526")
+	# Pórticos de madera lacada. El dintel más bajo deja libre la trayectoria del salto.
+	for s in [209, 250, 291, 333, 366]:
+		var apex := pos(s) + UP * 9.4
+		var right := _right(s)
+		_pole(apex - right * 10, apex + right * 10, 0.41, 0.41, RED, 8)
+		_pole(apex - right * 10 + UP * 0.42, apex + right * 10 + UP * 0.42, 0.27, 0.27, INK)
+		_pole(apex - right * 8.6 - UP * 1.4, apex + right * 8.6 - UP * 1.4, 0.24, 0.24, RED)
+		_pole(apex - UP * 1.3, apex, 0.52, 0.52, SAND, 4)
+		for side in [-1, 1]:
+			var edge: Vector3 = right * side
+			var foot := pos(s, side * 7.7)
+			_pole(foot, apex + edge * 7.1, 0.42, 0.29, RED, 8)
+			_pole(foot, foot + UP, 0.51, 0.49, INK, 8)
+			_pole(foot + UP, foot + UP * 1.19, 0.49, 0.49, SAND, 8)
+			_pole(apex + edge * 10 + UP * 0.42, apex + edge * 11.6 + UP, 0.28, 0.16, INK)
+	for s in range(201, 378, 6):
+		for side in [-1, 1]:
+			var bed := pos(s, side * 8.9)
+			_puff(bed, Vector3(1.6, 1.1, 2.4), Color("984669"))
+			_puff(bed + UP * 0.42, Vector3(1.36, 0.92, 1.75), Color("f05a9e"))
+			if s % 12 == 9:
+				var p := pos(s, side * 7.4)
+				_pole(p, p + 3.65 * UP, 0.13, 0.11, INK, 5)
+				_pole(p + 3.6 * UP, p + 4.07 * UP, 0.73, 0.07, INK)
+				_pole(p + 2.32 * UP, p + 2.5 * UP, 0.47, 0.47, INK)
+	_finish("VermilionGates")
+	for s in range(201, 378, 12):
+		for side in [-1, 1]:
+			var light := pos(s, side * 7.4) + UP * 3.04
+			_puff(light, Vector3(0.55, 0.71, 0.55), Color("ff7f45"), 8)
+			_pole(light - UP * 0.25, light + UP * 0.25, 0.56, 0.56, Color("ffefac"), 8)
+	_luminous("Lanterns")
+	for s in range(200, 378, 2):
+		for j in 9:
+			var p := pos(s + _rand(0, 2), _rand(-8, 8)) + UP * _rand(0.55, 7.5)
+			var u := _right(s).rotated(UP, _rand(-0.88, 0.88)) * _rand(0.035, 0.11)
+			var v := UP * _rand(0.04, 0.1) + u * _rand(-1, 1)
+			_quad(p - u, p + v, p + u, p - v, Color("ffe6f4") if j % 3 else Color("ff87b3"), u.cross(UP))
+	_petals = _luminous("Petals")
+
+
+func _geode() -> void:
+	# Los arcos siguen la sección de la cueva sin cruzar la vía.
+	for s in [383, 420, 438, 456, 505, 546]:
+		var right := _right(s)
+		var center := pos(s)
+		var prev := center + right * 8.45
+		var tint := Color("63f5ff") if s % 3 else Color("cf9fff")
+		for i in range(1, 13):
+			var angle := PI * i / 12.0
+			var point := center + right * cos(angle) * 8.45 + UP * sin(angle) * 9.4
+			_pole(prev, point, 0.105, 0.105, tint, 4)
+			if i in [3, 6, 9]:
+				_pole(point, point + UP * 0.62, 0.45, 0.0, WHITE, 4)
+				_pole(point, point - UP * 0.83, 0.45, 0.0, tint, 4)
+			prev = point
+	for s in range(380, 560, 2):
+		for side in [-1, 1]:
+			var tint := Color("59ddff") if (s + side * 40) % 70 > 20 else Color("aa7bff")
+			_stripe(s, 2, side * 6.65, side * 6.82, tint, 0.035)
+			if s % 6 == 2:
+				var base := pos(s, side * 8.9) + UP * _rand(1.35, 3.6)
+				var axis: Vector3 = _right(s) * side * _rand(-0.9, 0.9)
+				_pole(base, base + UP * 1.25 + axis, 0.32, 0, tint, 4)
+				_pole(base, base - UP * 0.95 - axis, 0.32, 0, Color("566fff"), 4)
+			var star := pos(s, side * _rand(6.7, 8.9)) + UP * _rand(1.4, 6.0)
+			var x := _right(s) * _rand(0.13, 0.29)
+			var y := UP * x.length() * 1.6
+			var face := x.cross(UP)
+			_quad(star - x, star + y * 0.18, star + x, star - y * 0.18, WHITE, face)
+			_quad(star - y, star + x * 0.22, star + y, star - x * 0.22, tint, face)
+	_luminous("GeodeArches")
+
+
+func _furnace() -> void:
+	# Lenguas de lava irregulares sobre la roca, con un núcleo más claro.
+	for s in range(560, 720, 2):
+		for side in [-1, 1]:
+			_stripe(s, 2, side * 7.36, side * 9.87, Color("f33516"), 0.04)
+			var offset := 8.42 + sin(s * 0.49) * 0.32
+			var next := 8.42 + sin((s + 2) * 0.49) * 0.32
+			_quad(pos(s, side * (offset - 0.4)) + UP * 0.07, pos(s, side * (offset + 0.4)) + UP * 0.07,
+				pos(s + 2, side * (next + 0.4)) + UP * 0.07, pos(s + 2, side * (next - 0.4)) + UP * 0.07, Color("ffbc32"))
+			if (s + side * 6) % 24 == 0:
+				var p := pos(s, side * 8.6)
+				for j in 4:
+					var v: Vector3 = _right(s) * side * _rand(0.0, 0.9) + UP * _rand(1.0, 3.3)
+					var root := p.lerp(pos(s + 1.85, side * 8.45), j / 3.0)
+					_pole(root, root + v, 0.45, 0, Color("ff5623"), 5)
+					_pole(root, root + v * 0.58, 0.49, 0, Color("ffce46"), 5)
+	_luminous("LavaStreams")
+	for s in range(560, 720):
+		for side in [-1, 1]:
+			for i in 2:
+				var p := pos(s, side * _rand(7.7, 9.1)) + UP * _rand(0.62, 6.4)
+				var u := _right(s) * _rand(0.03, 0.095)
+				var v := UP * _rand(0.08, 0.25) + u
+				_quad(p - u, p + v, p + u, p - v, Color("ff7b32") if i else Color("ffeb75"), u.cross(UP))
+	_sparks = _luminous("Embers")
