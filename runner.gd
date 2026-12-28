@@ -540,6 +540,8 @@ func pose_travel(mode: String, time: float) -> void:
 		return
 	var stroke := sin(time * 10.0 + _kind)
 	_rig.rotation.x = -0.63 if mode == "air" else -1.14
+	if mode in ["air", "water"]:
+		_rig.rotation.x += stroke * (0.07 if mode == "air" else 0.15)
 	_head.rotation.x = -_rig.rotation.x * 0.79
 	_tail.rotation = Vector3(-0.57, stroke * 0.67, 0)
 	if mode == "water":
@@ -550,6 +552,8 @@ func pose_travel(mode: String, time: float) -> void:
 		_knees[i].rotation.x = -0.42
 		match mode:
 			"air":
+				_wings[i].scale.x = _wings[i].scale.y * 1.7
+				_knees[i].rotation.x = -0.95
 				_wings[i].rotation = Vector3(0.18,-side * 0.26,side * (stroke * 0.65 - 0.14))
 				_arms[i].rotation = Vector3(-0.67,0,side * 1.05)
 			"dig":

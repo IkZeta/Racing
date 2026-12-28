@@ -128,30 +128,101 @@ func _stripe(s: float, d: float, l: float, r: float, col: Color, h: = 0.0) -> vo
 	var y: = UP * h
 	_quad(pos(s, l) + y, pos(s, r) + y, pos(s + d, r) + y, pos(s + d, l) + y, col)
 
+func _asphalt() -> void:
+	# La misma cinta y los mismos cortes que el arcén, sin cubrir la laguna.
+	for i in range(0, LENGTH, 2):
+		if i >= 80 and i < 178:
+			continue
+		var tint := Color("364661")
+		match zone_at(i):
+			"cherry": tint = Color("59485e", 0.62)
+			"cave": tint = Color("292b54", 0.0)
+			"volcano": tint = Color("453338", 0.0)
+		_quad(pos(i,-6), pos(i,6), pos(i+2,6), pos(i+2,-6), tint)
+	var surface := _finish("Asphalt")
+	# Una tabla de ruido repetible para grano, agua y nubes, con mipmaps.
+	var generator := RandomNumberGenerator.new()
+	generator.seed = 539
+	var data := PackedByteArray()
+	data.resize(128 * 128)
+	for i in data.size():
+		data[i] = generator.randi() & 255
+	var noise := Image.create_from_data(128, 128, false, Image.FORMAT_R8, data)
+	noise.generate_mipmaps()
+	var wet := ShaderMaterial.new()
+	wet.shader = Shader.new()
+	wet.shader.code = """
+shader_type spatial;
+render_mode specular_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec2 ground;
+void vertex() {
+	ground = VERTEX.xz;
+}
+float sample_field(vec2 p) {
+	return texture(pattern, p / 128.0).r;
+}
+void fragment() {
+	float grain = sample_field(ground * 26.0);
+	float chips = sample_field(ground * 4.1);
+	float field = sample_field(ground * 0.44) * 0.7 + sample_field(ground * 1.24) * 0.22 + chips * 0.08;
+	float pool = smoothstep(0.555, 0.585, field) * COLOR.a;
+	vec3 base = COLOR.rgb * (0.66 + 0.34 * grain + 0.18 * chips + 0.16 * field);
+	// Reflejo estilizado de la bóveda sin segunda cámara ni lectura de pantalla.
+	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+	vec2 dome = ray.xz * (5.0 / max(0.23, ray.y)) + (chips - 0.5) * 0.22;
+	float cloud = sample_field(dome) * 0.75 + sample_field(dome * 2.71) * 0.25;
+	vec3 sky = mix(vec3(0.05, 0.34, 0.84), vec3(0.53, 0.81, 0.96), 1.0 - smoothstep(0.0, 0.6, ray.y));
+	sky = mix(sky, vec3(0.97, 0.98, 1.0), smoothstep(0.50, 0.68, cloud));
+	float sheen = pool * (0.78 - 0.34 * clamp(ray.y, 0.0, 1.0));
+	ALBEDO = mix(base, sky * 0.54, sheen);
+	EMISSION = sky * sheen * 0.38;
+	ROUGHNESS = 0.9;
+}
+"""
+	wet.set_shader_parameter("pattern", ImageTexture.create_from_image(noise))
+	surface.material_override = wet
+
+func _flower_banks() -> void:
+	var patches := RandomNumberGenerator.new()
+	patches.seed = 316
+	for i in range(-80, 380):
+		var cherry := i >= 200
+		for side in [-1, 1]:
+			var edge := 11.4 if i >= 80 and i < 178 else 6.72
+			var axis := _right(i)
+			var forward := UP.cross(axis)
+			var root := pos(i, side * (edge + patches.randf_range(0, 0.85))) - UP * (0.21 if edge > 11 else 0.05)
+			var hue := Color("ad4e81") if cherry else Color("378844")
+			for j in 7:
+				var foot := root + forward * patches.randf_range(-0.54,0.54)
+				var tip := foot + UP * patches.randf_range(0.23,0.67) + axis * patches.randf_range(-0.31,0.31)
+				var tint := hue.lerp(Color("ffbace") if cherry else Color("c9f451"), patches.randf())
+				_tri(foot - axis * 0.1, foot + axis * 0.1, tip, tint, -forward)
+				if j == 0 and patches.randf() < 0.42:
+					_puff(tip, Vector3(0.12,0.09,0.12), WHITE if i % 3 else SAND, 4)
+	_finish("FlowerBanks").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _road() -> void :
 	for i in range(0, LENGTH, 2):
 		var zone := zone_at(i)
 		var verge := MEADOW
-		var road := Color("434f68")
 		var curb := Color("108ca1")
 		var trim := WHITE
 		var rail := WHITE
 		match zone:
 			"cherry":
 				verge = Color("ef9cb6")
-				road = Color("644e68")
 				curb = Color("d13862")
 				trim = Color("ffdbad")
 				rail = Color("cf4145")
 			"cave":
 				verge = Color("463878")
-				road = Color("292b54")
 				curb = Color("794acb")
 				trim = Color("69efff")
 				rail = Color("2c2364")
 			"volcano":
 				verge = Color("613745")
-				road = Color("453338")
 				curb = Color("ad2918")
 				trim = Color("ffbc45")
 				rail = Color("3b263c")
@@ -160,8 +231,6 @@ func _road() -> void :
 		var u: = _right(i)
 		var v: = _right(i + 2)
 		var lagoon := i >= 80 and i < 178
-		if not lagoon:
-			_quad(p - 6 * u, p + 6 * u, q + 6 * v, q - 6 * v, road)
 		for side in [-1, 1]:
 			var a: Vector3 = side * u
 			var b: Vector3 = side * v
@@ -395,6 +464,8 @@ func build() -> void :
 	_material.roughness = 0.9
 	_road()
 	_finish("Road")
+	_asphalt()
+	_flower_banks()
 	_sea()
 	_finish("Lagoon").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_land()

@@ -34,7 +34,7 @@ func draw_travel(mode: String, clock: float, tint: Color):
 				if i < 12:
 					part(i, Vector3(0,0.07 + 0.06*sin(i+clock*12),i*0.24-0.8), Vector3(1.42-i*0.065,0.36,0.74),Color("068fde").lerp(Color("58fffa"),i/12.0))
 				else:
-					part(i,Vector3(s*(0.39+t),0.14+arc*0.45,t*2.1),Vector3(0.19,0.26,0.62)*fade,Color("d9ffff"))
+					part(i,Vector3(s*(0.39+1.65*t),0.14+arc*0.75,t*3.1),Vector3(0.28,0.38,1.08)*fade,Color("d9ffff"))
 			"dig":
 				var earth := Color("75412e") if i%4 < 2 else Color("b76235")
 				if i < 12:
@@ -45,4 +45,4 @@ func draw_travel(mode: String, clock: float, tint: Color):
 				var spark := Color("ffed31") if i%4 < 2 else Color("83ffff")
 				part(i,Vector3(s*(0.1+arc*0.39),0.14+sin(i+clock*32)*0.18,t*3),Vector3(0.13,0.12,0.62)*fade,spark)
 			"air":
-				part(i,Vector3(s*(0.8+0.32*t),0.86+0.21*sin(clock*10-t*4),t*2.6),Vector3(0.047,0.047,0.7)*fade,Color.WHITE if i%4<2 else tint)
+				part(i,Vector3(s*(1.12+0.44*t),0.86+0.21*sin(clock*10-t*4),t*2.6),Vector3(0.047,0.047,0.7)*fade,Color.WHITE if i%4<2 else tint)

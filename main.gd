@@ -32,6 +32,7 @@ var colors := []
 var actors: = []
 var shadows: = []
 var phase: = "title"
+var launch_hold := 0.0
 var pending: = 0.0
 var clock: = 0.0
 var message: = ""
@@ -170,6 +171,7 @@ func restart(state):
 	effects.stop_audio()
 	effects.clear_fx()
 	pending = 3.0
+	launch_hold = 0.0
 	message_left = 0.0
 	if phase == "count":
 		effects.sound("tick")
@@ -417,11 +419,19 @@ func _physics_process(dt):
 	clock += dt
 	message_left -= dt
 	if phase == "count":
+		# No consumir acciones pendientes ni modificar la simulación del fantasma.
+		var accelerating = controls.pressed("run", held, pad_buttons) or controls.analog("run", axes) > 0.6
+		var braking = controls.pressed("brake", held, pad_buttons) or controls.analog("brake", axes) > 0.1
+		launch_hold = launch_hold + dt if accelerating and not braking else 0.0
 		var old = ceili(pending)
 		pending -= dt
 		if pending <= 0.001:
 			phase = "racing"
-			notify_player("¡YA!")
+			if not time_trial and launch_hold > 0 and launch_hold <= 0.45:
+				race.racers[0].boost = 1.15
+				notify_player("¡Salida perfecta!")
+			else:
+				notify_player("¡YA!")
 			effects.sound("go")
 		elif ceili(pending) < old:
 			effects.sound("tick")
@@ -504,8 +514,14 @@ func update_camera(hero, dt):
 			target = 81
 		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-6.0 * dt)) if dt else 62
 		var offset = hero.height * 0.61
-		camera.position = track.pos(s - 6.0, x * 0.72) + Vector3.UP * (2.73 + offset)
-		camera.look_at(track.pos(s + 5.8, x * 0.78) + Vector3.UP * (0.78 + offset))
+		var intro := smoothstep(0.55, 3.0, pending) if phase == "count" else 0.0
+		var angle := intro * 1.66
+		var chase := 5.2 if mode in ["air", "wire"] else 4.65
+		var radius := lerpf(chase, 2.45, intro)
+		var rear = track.pos(s - radius * cos(angle), lerpf(x * 0.8, x, intro) + radius * sin(angle))
+		camera.position = rear + Vector3.UP * (lerpf(2.12, 0.92, intro) + offset)
+		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * 0.83 + hero.steer * 0.5, x, intro))
+		camera.look_at(focus + Vector3.UP * (0.68 + offset))
 		camera.rotate_object_local(Vector3.BACK, - hero.steer * 0.045)
 
 

@@ -107,11 +107,123 @@ func timer(t):
 	var cs = int(t * 100)
 	return "%02d:%02d.%02d" % [floori(cs / 6000.0), floori(cs / 100.0) % 60, cs % 100]
 
-func ability(x, key, label, seconds, color):
-	plate(x, 632, 187, 54)
-	plate(x + 10, 641, 58, 36, color if seconds <= 0 else Color("8ba3ba"), 6)
-	center(x + 39, 665, key, fit(key, 15, 44), INK, BOLD)
-	center(x + 121, 666, label if seconds <= 0 else "%.1f s" % seconds, 17, WHITE, SPEED)
+func disc(pos, radius, tint):
+	draw_circle(pos, radius, tint, true, -1, true)
+
+func portrait(p):
+	var palette = game.Runner.PALETTES[p.character]
+	var fur = Color(palette[0])
+	var dark = Color(palette[1])
+	var light = Color(palette[2])
+	var accent = Color(palette[3])
+	draw_set_transform(Vector2(68, 66))
+	disc(Vector2.ZERO, 48, INK)
+	disc(Vector2.ZERO, 45, WHITE)
+	disc(Vector2.ZERO, 42, dark)
+	disc(Vector2(-3, -4), 37, light)
+	for side in [-1, 1]:
+		var end = Vector2(side * 28, -32)
+		if p.character in [7, 8]:
+			disc(Vector2(side * 21, -19), 13, dark)
+			disc(Vector2(side * 21, -19), 9, accent)
+		else:
+			if p.character in [2, 6, 10]:
+				end = Vector2(side * 38, -14)
+			elif p.character in [1, 4, 11]:
+				end = Vector2(side * 18, -38)
+			draw_colored_polygon([Vector2(side * 29, 1), end, Vector2(side * 3, -16)], dark)
+			draw_colored_polygon([Vector2(side * 24, -4), end * 0.88, Vector2(side * 10, -14)], accent)
+	disc(Vector2(0, 7), 29, dark)
+	disc(Vector2(0, 5), 27, fur)
+	for side in [-1, 1]:
+		disc(Vector2(side * 8, 17), 12, Color("fff4d7"))
+		var eye = Vector2(side * 13, 6)
+		draw_line(eye + Vector2.UP * 3, eye + Vector2.DOWN * 3, INK, 10, true)
+		disc(eye + Vector2.UP * 3, 5, INK)
+		disc(eye + Vector2.DOWN * 3, 5, INK)
+		disc(eye + Vector2(-1, -3), 2.4, WHITE)
+		disc(Vector2(side * 21, 14), 3, light)
+	draw_colored_polygon([Vector2(-5, 14), Vector2(5, 14), Vector2(0, 19)], INK)
+	for i in range(-p.stage, p.stage + 1):
+		var c = Vector2(10 * i, -11 - abs(i) * 3)
+		draw_colored_polygon([c + Vector2.UP * 8, c + Vector2.RIGHT * 4, c + Vector2.DOWN * 7, c + Vector2.LEFT * 4], accent)
+	draw_set_transform(Vector2.ZERO)
+
+func identity(p):
+	var tint = COLORS[p.character]
+	var ready_now = p.stage < 2 and p.energy >= 100
+	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
+	plate(62, 26, 283, 80, GLASS, 19)
+	plate(79, 29, 262, 31, WHITE, 8)
+	plate(229, 29, 112, 31, tint, 8)
+	text_at(122, 52, NAMES[p.character].to_upper(), 20, INK, SPEED)
+	center(285, 51, FORMS[p.stage], 15, INK)
+	var caption = key_of("evolve") + "   EVOLUCIONAR" if ready_now else type_label(p.character, p.stage)
+	text_at(120, 81, caption, fit(caption, 15, 151), SUN if ready_now else WHITE)
+	center(295, 81, "MAX" if p.stage == 2 else "%d%%" % int(p.energy), 14, tint)
+	for i in 20:
+		var x = 115 + i * 10
+		plate(x, 87, 11, 10, Color("425579"), 3)
+		var fill = clampf(pct * 20 - i, 0, 1)
+		if fill > 0:
+			plate(x, 87, 3 + 8 * fill, 10, SUN if ready_now else tint, 3)
+	portrait(p)
+
+func speedometer(p):
+	var speed = roundi(p.speed * 3.6)
+	var start = PI * 0.85
+	var sweep = PI * 1.3
+	var angle = start + sweep * clampf(speed / 120.0, 0, 1)
+	var tint = SUN if p.boost > 0 else AQUA
+	draw_set_transform(Vector2(111, 612))
+	disc(Vector2.ZERO, 84, GLASS)
+	draw_arc(Vector2.ZERO, 81, start, start + sweep, 72, WHITE, 2, true)
+	draw_arc(Vector2.ZERO, 75, start, start + sweep, 72, Color("40567c"), 6, true)
+	draw_arc(Vector2.ZERO, 75, start, angle, 72, tint, 6, true)
+	disc(Vector2.ZERO, 34, Color("22446a"))
+	draw_arc(Vector2.ZERO, 36, start, angle, 48, tint, 3, true)
+	for i in 31:
+		var d = Vector2.from_angle(start + sweep * i / 30)
+		var major = i % 5 == 0
+		draw_line(d * 69, d * (58 if major else 64), WHITE if i < 25 else Color("ff8867"), 3 if major else 1.5, true)
+		if major:
+			center(d.x * 47, d.y * 47 + 4, str(i * 4), 11)
+	var axis = Vector2.from_angle(angle)
+	draw_colored_polygon([axis * 70, axis.orthogonal() * 6, -axis * 15, -axis.orthogonal() * 6], Color("ff633d"))
+	draw_line(Vector2.ZERO, axis * 65, SUN, 2, true)
+	disc(Vector2.ZERO, 10, WHITE)
+	disc(Vector2.ZERO, 7, INK)
+	disc(Vector2.ZERO, 4, tint)
+	draw_set_transform(Vector2.ZERO)
+	plate(23, 640, 199, 56, tint, 14)
+	plate(26, 642, 193, 50, INK, 13)
+	center(94, 682, str(speed), 45)
+	text_at(145, 678, "km/h", 17, tint, SPEED)
+
+func ability(x, action, label, seconds, duration, tint):
+	var key = key_of(action)
+	var ready_now = seconds <= 0
+	var color = tint if ready_now else Color("bad0e4")
+	draw_set_transform(Vector2(x, 625))
+	disc(Vector2.ZERO, 39, GLASS)
+	disc(Vector2.ZERO, 28, INK.lerp(color, 0.19))
+	draw_arc(Vector2.ZERO, 34, -PI / 2, -PI / 2 + TAU * clampf(1.0 - seconds / duration, 0, 1), 56, color, 4, true)
+	if not ready_now:
+		center(0, 8, "%.1f" % seconds, 23)
+	elif action == "block":
+		draw_colored_polygon([Vector2(-16,-11), Vector2(0,-17), Vector2(16,-11), Vector2(13,7), Vector2(0,19), Vector2(-13,7)], tint)
+		draw_colored_polygon([Vector2(0,-11), Vector2(11,-7), Vector2(9,5), Vector2(0,13)], INK)
+	elif action == "attack":
+		draw_colored_polygon([Vector2(18,-18), Vector2(7,8), Vector2(-3,16), Vector2(-15,13), Vector2(-16,1), Vector2(-9,-7)], tint)
+		disc(Vector2(-6,6), 7, WHITE)
+	else:
+		for offset in [-7, 6]:
+			var d = Vector2.UP if action == "jump" else Vector2.RIGHT
+			draw_polyline([d * (offset - 5) + d.orthogonal() * 13, d * (offset + 5), d * (offset - 5) - d.orthogonal() * 13], color, 6, true)
+	plate(-28, 27, 56, 22, color, 5)
+	center(0, 43, key, fit(key, 14, 46), INK, BOLD)
+	center(0, 67, label, 14, WHITE, SPEED, 5)
+	draw_set_transform(Vector2.ZERO)
 
 func wind_lines():
 	for k in 38:
@@ -143,9 +255,9 @@ func attack_hint():
 				var chevron = PackedVector2Array([tip + Vector2(-9, -6), tip, tip + Vector2(9, -6)])
 				draw_polyline(chevron, INK, 8, true)
 				draw_polyline(chevron, SUN, 4, true)
-	plate(930, 579, 318, 42)
-	text_at(951, 607, label, 18, color, BOLD)
-	text_at(1103, 606, "ALCANCE %d m" % limit, 15, WHITE, BOLD)
+	plate(913, 534, 335, 40)
+	text_at(934, 561, label, 18, color, BOLD)
+	text_at(1100, 560, "ALCANCE %d m" % limit, 15, WHITE, BOLD)
 
 
 func incoming_hint(p):
@@ -178,10 +290,10 @@ func incoming_hint(p):
 func race_progress():
 	var sim = game.race
 	var p = sim.racers[0]
-	plate(176, 26, 180, 40)
-	center(266, 54, "VUELTA   %d / 3" % mini(3, 1 + floori(p.distance / sim.LENGTH)), 20)
-	plate(169, 71, 180, 43)
-	center(259, 101, timer(sim.elapsed), 21, AQUA)
+	plate(1072, 26, 180, 40)
+	center(1162, 54, "VUELTA   %d / 3" % mini(3, 1 + floori(p.distance / sim.LENGTH)), 20)
+	plate(1065, 69, 180, 39)
+	center(1155, 97, timer(sim.elapsed), 21, AQUA)
 	draw_line(Vector2(443, 48), Vector2(837, 48), GLASS, 10)
 	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / sim.FINISH, 0, 1), 48), SUN, 6)
 	if game.trial.ghost:
@@ -231,40 +343,30 @@ func dashboard():
 	var p = sim.racers[0]
 	if p.boost > 0:
 		wind_lines()
-	plate(30, 26, 142, 88)
+	identity(p)
+	speedometer(p)
 	if game.tutorial.active:
-		text_at(49, 62, "PRÁCTICA", 18, WHITE, SPEED)
-		text_at(49, 98, "%d / %d" % [game.tutorial.index + 1, game.Tutorial.LESSONS.size()], 30, SUN, SPEED)
+		plate(1040, 26, 212, 54)
+		center(1146, 61, "PRÁCTICA   %d / %d" % [game.tutorial.index + 1, game.Tutorial.LESSONS.size()], 21, SUN)
 		lesson_panel()
-	elif game.time_trial:
-		ghost_marker()
-		trial_gap()
 	else:
-		text_at(49, 87, "%d.º" % sim.rank_of(0), 38, SUN, SPEED)
-		text_at(128, 91, "/12", 18)
-	if not game.tutorial.active:
 		race_progress()
-	plate(1034, 26, 212, 59)
-	center(1140, 66, "%d km/h" % roundi(p.speed * 3.6), 30, WHITE)
-	plate(31, 616, 311, 70)
-	var ready_now = p.energy >= 100
-	var caption = key_of("evolve") + "   EVOLUCIONAR" if ready_now else "%s   /   %d %%" % [FORMS[p.stage], int(p.energy)]
-	if p.stage == 2:
-		caption = NAMES[p.character].to_upper() + "   /   " + FORMS[p.stage]
-	text_at(60, 650, caption, fit(caption, 18, 262, SPEED), SUN if ready_now else WHITE, SPEED)
-	plate(56, 663, 253, 9, Color("3c5279"), 3)
-	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
-	if pct > 0.02:
-		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
-	ability(463, key_of("block"), "BLOQUEO", p.block_cd, AQUA)
-	ability(662, key_of("jump"), "SALTO", 0, WHITE)
+		plate(922, 26, 144, 82)
+		if game.time_trial:
+			ghost_marker()
+			trial_gap()
+		else:
+			center(980, 82, "%d.º" % sim.rank_of(0), 42, SUN)
+			text_at(1017, 84, "/12", 17)
+	ability(902, "block", "BLOQUEO", p.block_cd, game.Race.BLOCK_COOLDOWN, AQUA)
+	ability(1002, "jump", "SALTO", 0, 1, WHITE)
 	var dash_label = TRAVEL[game.Race.travel_kind(p.character)] if p.stage else "IMPULSO"
 	if game.Race.can_wire(p) or game.Race.travel_mode(p) == "wire":
 		dash_label = "CABLE"
 		if p.dash_cd <= 0 and p.incoming.is_empty() and game.phase == "racing":
 			center(640, 196, key_of("dash") + "   /   SUBIR AL CABLE", 19, SUN, SPEED, 6)
-	ability(861, key_of("dash"), dash_label, p.dash_cd, SUN)
-	ability(1060, key_of("attack"), "RÁFAGA", p.attack_cd, AQUA)
+	ability(1102, "dash", dash_label, p.dash_cd, 3.2 if p.character == 4 else game.Race.DASH_COOLDOWN, SUN)
+	ability(1202, "attack", "RÁFAGA", p.attack_cd, 2.8 if p.character == 8 else game.Race.ATTACK_COOLDOWN, Color("ff885b"))
 	if game.phase == "racing" and (not game.time_trial or game.tutorial.active):
 		attack_hint()
 	if game.phase == "racing" and not p.incoming.is_empty():
@@ -273,19 +375,22 @@ func dashboard():
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
 	if game.phase == "count":
 		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
-		center(640, 400, "Mantén %s para acelerar" % key_of("run"), 25, WHITE, BOLD, 7)
+		var hint := "Mantén %s para acelerar" if game.time_trial else "Pulsa %s al ver TURBO y mantén"
+		if not game.time_trial and game.pending <= 0.45:
+			hint = "TURBO   %s"
+		center(640, 400, hint % key_of("run"), 25, WHITE if game.pending > 0.45 else SUN, BOLD, 7)
 
 func signed(seconds):
 	return ("+" if seconds >= 0 else "−") + "%.2f" % absf(seconds)
 
 func trial_gap():
 	if game.trial.record.is_empty():
-		text_at(49, 66, "SIN", 19, WHITE, SPEED)
-		text_at(49, 92, "FANTASMA", 19, WHITE, SPEED)
+		center(994, 66, "SIN", 19, WHITE, SPEED)
+		center(994, 92, "FANTASMA", 19, WHITE, SPEED)
 		return
 	var gap = game.trial.gap(game.race) if game.phase != "count" else 0.0
-	text_at(49, 57, "FANTASMA", 16, WHITE, SPEED)
-	text_at(49, 95, signed(gap), 32, AQUA if gap < 0 else Color("ff8b73"), SPEED)
+	center(994, 57, "FANTASMA", 16, WHITE, SPEED)
+	center(994, 92, signed(gap), 26, AQUA if gap < 0 else Color("ff8b73"), SPEED)
 
 # Marca sobre el fantasma mientras va por delante. A lo lejos se confunde con el paisaje.
 func ghost_marker():
