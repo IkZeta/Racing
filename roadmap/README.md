@@ -24,18 +24,16 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T030 | claude/autoridad-estados | Claude Code | Autoridad de la simulación y restauración en memoria tras T023 |
 | T032 | codex/crecimiento | Codex | Modelos, menú y pruebas de las tres etapas |
 
-### Cola de Claude Code tras T024
+### Cola de Claude Code tras T041
 
-Las tareas T036 a T041 están autorizadas por orden. Consultar los criterios de tasks.json. Crear una rama por tarea en un worktree limpio, incluir pruebas y notas de uso en tests/. Empezar la siguiente tarea independiente al verificar el push. Para evitar conflictos en main.gd y hud.gd, aislar los modos en scripts propios y separar los puntos de integración en commits pequeños.
+T036 a T041 integradas. Usa worktrees separados desde origin/main. Incluye pruebas y documentación. Verifica cada push y continúa con la siguiente tarea independiente. T045 requiere Pre5 integrada. Codex conecta las escenas al menú. Evita main.gd, hud.gd y runner.gd.
 
 | ID | Rama | Alcance |
 |---|---|---|
-| T036 | claude/equilibrio-especies | tests/bench/ desde 28983b4 o posterior |
-| T037 | claude/ia-rutas | ai.gd y pruebas tras la medición |
-| T038 | claude/contrarreloj | Modo, fantasma, persistencia y acceso desde menú |
-| T039 | claude/audio-viaje | effects.gd, audio procedural y pruebas |
-| T040 | claude/controles | Configuración, interfaz, entradas y persistencia |
-| T041 | claude/tutorial | Escena de entrenamiento y acceso desde menú |
+| T043 | claude/repeticiones | replay/ y tests/. Escena independiente con pausa, avance por fotograma, velocidades 0,5×, 1× y 2× y cambio de corredor. |
+| T044 | claude/entrenamiento | practice/ y tests/. Escena independiente con obstáculos y retos reiniciables de vuelo, surf, túnel y cable. |
+| T045 | claude/rendimiento-pre5 | tests/bench/ y tests/. Medir tiempos de cuadro y optimizar cuellos de botella tras integrar Pre5. Documentar equipo, antes y después y aislar optimizaciones. |
+| T046 | claude/sesion-lan | net/ y tests/. Crear y unir partida, correr con dos jugadores y gestionar desconexiones. Sin servidores públicos ni cambios de red del equipo. |
 
 T024 validada en local con ENet sobre UDP. El prototipo se ejecuta en tests/net_local.sh y está separado de la carrera offline. T029 espera a T020. Codex mantiene la integración del arte y las versiones de Windows.
 
