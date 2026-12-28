@@ -38,6 +38,7 @@ Un cierre normal se nota al momento. Un corte de red, entre 3 y 8 s después.
 
 - `room.gd` amplía `server.gd` con la sala, los relevos y los avisos. El anfitrión ejecuta el servidor y un cliente propio, así que los dos jugadores siguen el mismo camino.
 - `client.gd` predice la carrera y suaviza las correcciones del servidor.
+- `endpoint.gd` desactiva el descarte propio de ENet: cuando la respuesta se volvía más lenta, tiraba órdenes aunque la red funcionara.
 - `lobby.gd` hereda de `main.gd` y usa `replay/perspective.gd` para que cada jugador se vea como el puesto 0. `lobby_screen.gd` dibuja los paneles.
 - Los dos corren desde los puestos 4 y 5, en la misma fila. Los rivales son los personajes que no se han elegido.
 
@@ -49,7 +50,7 @@ Un cierre normal se nota al momento. Un corte de red, entre 3 y 8 s después.
 - Sin búsqueda automática de salas ni salida con turbo.
 - Si el equipo anfitrión se queda parado, por ejemplo al arrastrar su ventana en Windows, los dos esperan.
 
-`tests/lan_test.gd` recorre todo lo anterior con dos partidas en un proceso. Con pantalla, `-- --captures` guarda imágenes en `build/`.
+`tests/lan_test.gd` y `tests/lan_leave_test.gd` recorren todo lo anterior con dos partidas en un proceso. Con pantalla, `-- --captures` guarda imágenes en `build/`.
 
 ## Prototipo automático (T024)
 

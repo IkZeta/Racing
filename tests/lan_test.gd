@@ -1,59 +1,5 @@
-extends "res://tests/harness.gd"
-# Sala LAN completa en 127.0.0.1: dos ventanas del juego en un proceso, con sus teclas.
-# Entrar, elegir, correr, terminar, repetir, irse, volver y perder la conexión.
-const Lan = preload("res://net/lan.gd")
-const Room = preload("res://net/room.gd")
-const Client = preload("res://net/client.gd")
-const Protocol = preload("res://net/protocol.gd")
-const Pilot = preload("res://net/pilot.gd")
-const DT := 1.0 / 60.0
-var port := 0
-var a
-var b
-
-
-func open_game():
-	var game = load("res://net/lobby.tscn").instantiate()
-	game.port = port
-	game.listen = "127.0.0.1"
-	root.add_child(game)
-	game.set_physics_process(false)
-	game.effects.set_muted(true)
-	game.focused = true
-	return game
-
-
-func tap(game, code: Key) -> void:
-	hold(game, code, true)
-	hold(game, code, false)
-
-
-func hold(game, code: Key, down: bool) -> void:
-	var event := InputEventKey.new()
-	event.keycode = code
-	event.pressed = down
-	game._unhandled_key_input(event)
-
-
-func write(game, text: String) -> void:
-	for letter in text:
-		var event := InputEventKey.new()
-		event.unicode = letter.unicode_at(0)
-		event.pressed = true
-		game._unhandled_key_input(event)
-
-
-# Avanza las ventanas hasta que se cumpla la condición. Con carrera en marcha no espera.
-func until(games: Array, done: Callable, milliseconds := 15000) -> bool:
-	var end := Time.get_ticks_msec() + milliseconds
-	while not done.call():
-		if Time.get_ticks_msec() > end:
-			return false
-		for game in games:
-			game._physics_process(DT)
-		if not games.any(func(g): return g.phase == "racing"):
-			OS.delay_msec(1)
-	return true
+extends "res://tests/lan_tools.gd"
+# Sala LAN: entrar con el teclado, elegir y correr hasta la clasificación.
 
 
 func check_addresses() -> void:
@@ -106,13 +52,6 @@ func check_lobby() -> void:
 	third.free()
 
 
-func ready_up() -> void:
-	for game in [a, b]:
-		if not game.client.room.seats[game.seat()].ready:
-			tap(game, KEY_ENTER)
-	check(until([a, b], func(): return a.phase == "count" and b.phase == "count"), "cuenta atrás en los dos")
-
-
 # Con 50 ms por trayecto, variación y un 5 % de pérdida para el invitado.
 func check_race() -> void:
 	b.client.simulate(3, 1, 0.05, 7)
@@ -157,13 +96,16 @@ func check_race() -> void:
 
 	for game in [a, b]:
 		game.client.pilot = Pilot.drive
+	near_finish()
+	var target: int = race.tick + 60
+	check(until([a, b], func(): return race.tick > target), "los clientes alcanzan la nueva posición")
 	var step := [0.0]
 	var shown: Dictionary = b.race.racers[0]
 	var last := [shown.distance]
 	check(until([a, b], func():
 		step[0] = maxf(step[0], absf(shown.distance - last[0]))
 		last[0] = shown.distance
-		return a.phase == "results" and b.phase == "results", 40000), "los dos llegan a meta")
+		return a.phase == "results" and b.phase == "results", 30000), "los dos llegan a meta")
 	check(step[0] < 1.5, "avance sin saltos visibles: %.2f m en un tick" % step[0])
 	check(until([a, b], func(): return not a.client.result.is_empty() and not b.client.result.is_empty()), "clasificación final")
 	check(a.client.result == b.client.result and a.client.result.all(func(r): return r.time > 0.0), "la misma en los dos equipos")
@@ -172,68 +114,6 @@ func check_race() -> void:
 	print("Predicción: mediana %.3f m, p95 %.3f m. Mayor avance por tick %.2f m. Estado mayor %d bytes." % [errors[errors.size() / 2],
 		errors[int(errors.size() * 0.95)], step[0], a.server.largest_state])
 	check(a.server.rejected == 0, "sin mensajes rechazados")
-
-
-# Revancha, marcha a mitad de carrera, relevo y regreso al mismo puesto.
-func check_departures() -> void:
-	for game in [a, b]:
-		tap(game, KEY_ENTER)
-		check(game.phase == "title" and game.screen == game.ROOM, "de vuelta en la sala")
-	check(until([a, b], func(): return not a.client.room.racing and not a.client.room.seats[0].ready), "la sala vuelve a pedir que estén listos")
-	ready_up()
-	for game in [a, b]:
-		game.client.pilot = Pilot.drive
-	check(until([a, b], func(): return a.server.running and a.server.authority.race.tick > 200), "revancha en marcha")
-	check(a.client.race.elapsed < 20.0 and a.client.result.is_empty(), "sin restos de la carrera anterior")
-	var slot: int = b.client.slot
-	tap(b, KEY_ESCAPE)
-	tap(b, KEY_ENTER)
-	check(b.client == null and b.phase == "title" and b.screen == b.MENU, "salir vuelve al menú")
-	check(until([a], func(): return a.server.members.size() == 1), "el anfitrión lo detecta")
-	check(until([a], func(): return a.message.contains("Sigue la IA")), "y avisa: " + a.message)
-	var racer: Dictionary = a.server.authority.race.racers[slot]
-	var at: float = racer.distance
-	var tick: int = a.server.authority.race.tick
-	check(until([a], func(): return a.server.authority.race.tick > tick + 120), "la carrera continúa")
-	check(racer.distance > at + 20.0, "la IA conduce su puesto")
-
-	b.join("127.0.0.1")
-	check(until([a, b], func(): return b.phase == "racing"), "se puede volver a la misma carrera")
-	b.client.pilot = Pilot.drive
-	check(b.client.slot == slot and b.race.racers[0].distance > at, "en el mismo puesto y sitio")
-	tick = a.server.authority.race.tick
-	check(until([a, b], func(): return a.server.authority.race.tick > tick + 300), "siguen los dos")
-	var stat: Dictionary = a.server.stats.values().filter(func(s): return s.slot == slot)[0]
-	var missed: int = stat.missed
-	tick = a.server.authority.race.tick
-	until([a, b], func(): return a.server.authority.race.tick > tick + 300)
-	check(stat.missed - missed < 10, "sus órdenes llegan a tiempo tras volver: %d perdidas" % (stat.missed - missed))
-
-	# El anfitrión cierra la sala.
-	a.leave()
-	check(until([b], func(): return b.client == null), "el otro equipo se entera")
-	check(b.notice.contains("perdido") and b.phase == "title", "y vuelve al menú con un aviso")
-
-
-# Quien solo envía mensajes imposibles acaba fuera de la sala.
-func check_abuse() -> void:
-	var room := Room.new()
-	check(room.open_room(1, port + 1, "127.0.0.1") == OK, "sala de prueba")
-	var rogue := Client.new()
-	rogue.open(port + 1)
-	var spin := func(done: Callable) -> bool:
-		var end := Time.get_ticks_msec() + 5000
-		while not done.call() and Time.get_ticks_msec() < end:
-			room.tick()
-			rogue.tick()
-			OS.delay_msec(1)
-		return done.call()
-	check(spin.call(func(): return room.members.size() == 1), "entra en la sala")
-	for i in Room.MAX_REJECTED + 1:
-		rogue._send(1, PackedByteArray([99, i]), true)
-	check(spin.call(func(): return room.members.is_empty()), "se expulsa a quien solo envía basura")
-	rogue.close()
-	room.close()
 
 
 func captures() -> void:
@@ -258,19 +138,12 @@ func shot(game, label: String) -> void:
 
 
 func run() -> void:
-	port = 32000 + randi() % 12000
 	check_addresses()
 	check_choice()
-	a = open_game()
-	b = open_game()
-	await process_frame
+	await open_both()
 	check_lobby()
 	if OS.get_cmdline_user_args().has("--captures"):
 		await captures()
 	else:
 		check_race()
-		check_departures()
-		check_abuse()
-	a.queue_free()
-	b.queue_free()
-	await create_timer(0.25).timeout
+	await close_both()

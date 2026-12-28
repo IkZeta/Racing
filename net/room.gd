@@ -31,6 +31,7 @@ func open_room(level: int, port := PORT, address := "*") -> Error:
 
 
 func _joined(id: int) -> void:
+	_keep_all(id)
 	var link: ENetPacketPeer = peer.get_peer(id)
 	link.set_timeout(32, TIMEOUT_MIN, TIMEOUT_MAX)
 	if not Lan.is_local(link.get_remote_address()):

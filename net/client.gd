@@ -48,7 +48,8 @@ func open(port := PORT, address := HOST) -> Error:
 	return peer.create_client(address, port)
 
 
-func _joined(_id: int) -> void:
+func _joined(id: int) -> void:
+	_keep_all(id)
 	connected = true
 
 
