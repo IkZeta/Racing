@@ -69,7 +69,8 @@ func check_ai() -> void:
 		r.stage = 2
 		r.speed = 21.0
 	var seen := {}
-	for tick in 120:
+	# Los voladores esperan a pasar el primer turbo para no saltárselo.
+	for tick in 360:
 		race.advance_tick({})
 		for r in race.racers:
 			seen[Race.travel_mode(r)] = true
