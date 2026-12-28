@@ -10,6 +10,20 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 [Escenarios y defensa en imágenes](roadmap/capturas/README.md). La costa, los cerezos, los cristales y la lava conservan la misma trazada. Al recibir un aviso, aparta al corredor al menos 1,8 m del punto de mira durante los 0,7 s anteriores al impacto o pulsa el bloqueo. Un bloqueo acertado tarda cinco segundos en recargarse. Las rocas se siguen saltando.
 
+## Práctica
+
+P en el menú, o Start en el mando, abre nueve lecciones cortas: correr, saltar, evolucionar, bloquear, atacar y las cuatro especialidades. Cada una espera a que aceleres. Si fallas, se repite sola. R o Back la reinician y se puede salir desde la pausa. Al volver, sigue por la última lección mientras no cierres el juego.
+
+## Cambiar controles
+
+O en el menú, o Back en el mando, abre la pantalla de controles. Se pueden cambiar las nueve acciones de carrera en teclado y mando, también a gatillos y sticks. Si la tecla ya se usa, las dos acciones se intercambian. Los avisos de la carrera muestran las teclas elegidas.
+
+Escape, Intro, R, M, Start y Back están reservados para los menús, la pausa y el reinicio. Los cambios se guardan en `user://controles.json`. "Restaurar controles originales" recupera los de la tabla.
+
+## Contrarreloj
+
+En el menú, pulsa T o X en el mando para correr sin rivales contra el fantasma de tu mejor carrera con ese personaje. El recuadro superior muestra la diferencia en segundos en el mismo punto de la pista. En los resultados se comparan las tres vueltas. Cada personaje guarda su récord en la carpeta de datos del usuario, en `contrarreloj/`. Si cambian las reglas de la carrera, los récords anteriores dejan de ser válidos y se descartan.
+
 ## Controles y pausa
 
 En el menú, pulsa V o Y en el mando o elige una etapa con el ratón. Todas las carreras empiezan como cría. Con la energía al 100 %, pulsa E o Y para pasar a juvenil y repite para llegar a adulta.
@@ -18,6 +32,9 @@ En el menú, pulsa V o Y en el mando o elige una etapa con el ratón. Todas las 
 |---|---|---|
 | Dificultad en el menú | Q/E o clic en el nivel | LB/RB |
 | Seleccionar o girar | A/D o ←/→ | Stick izquierdo o cruceta horizontal |
+| Contrarreloj en el menú | T | X |
+| Cambiar controles en el menú | O | Back |
+| Práctica en el menú | P | Start |
 | Empezar o repetir desde resultados | Intro | A |
 | Correr / frenar | W/S o ↑/↓ | RT progresivo / LT |
 | Saltar / atacar | Espacio / F | A / X |

@@ -6,6 +6,11 @@ const Track = preload("res://track.gd")
 const Runner = preload("res://runner.gd")
 const Hud = preload("res://hud.gd")
 const Effects = preload("res://effects.gd")
+const Trial = preload("res://trial.gd")
+const Tutorial = preload("res://tutorial.gd")
+const Controls = preload("res://controls.gd")
+const ControlsMenu = preload("res://controls_menu.gd")
+const GHOST_OPACITY := 0.62
 var race = Race.new()
 var track = Track.new()
 var camera: = Camera3D.new()
@@ -18,6 +23,10 @@ var roster := []
 var wakes := []
 var twins := []
 var mixed := false
+var time_trial := false
+var trial = Trial.new()
+var tutorial = Tutorial.new()
+var ghost_actor: Node3D
 const Wake = preload("res://travel_wake.gd")
 var colors := []
 var actors: = []
@@ -28,12 +37,8 @@ var clock: = 0.0
 var message: = ""
 var message_left: = 0.0
 var presses: = {}
-var input_keys: = {KEY_SPACE: "jump", KEY_SHIFT: "dash", KEY_F: "attack", KEY_E: "evolve", KEY_C: "block"}
-
-const PAD_ACTIONS := {
-	JOY_BUTTON_A: "jump", JOY_BUTTON_X: "attack", JOY_BUTTON_LEFT_SHOULDER: "block",
-	JOY_BUTTON_Y: "evolve", JOY_BUTTON_RIGHT_SHOULDER: "dash"
-}
+var controls = Controls.new()
+var controls_menu = ControlsMenu.new()
 var resume_phase := "racing"
 var focused := true
 var held := {}
@@ -43,6 +48,8 @@ var stick_latched := false
 var show_pad := false
 
 func _ready():
+	controls.load_saved()
+	controls_menu.game = self
 	show_pad = not Input.get_connected_joypads().is_empty()
 	Input.joy_connection_changed.connect(_pad_connection)
 	setup_world()
@@ -118,35 +125,42 @@ func setup_world():
 	add_child(sun)
 
 func restart(state):
+	if state == "title":
+		tutorial.close()
+	elif tutorial.active:
+		# La práctica empieza sin cuenta atrás y espera a que se acelere.
+		state = "racing"
+	tutorial.finished = false
 	# Entradas directas de pruebas y perfiles conservan la semilla de referencia.
 	race = Race.new(selected, difficulty, randi() if state == "count" else 0)
 	for twin in twins:
 		twin.hide()
 		twin.queue_free()
 	twins.clear()
-	for original in roster:
-		original.hide()
-	for i in actors.size():
-		if mixed and state != "title" and i >= 6:
-			race.racers[i].character = race.racers[i-6].character
-		var id = race.racers[i].character
-		actors[i] = roster[id]
-		if mixed and state != "title" and i >= 6:
-			var twin = Runner.new()
-			add_child(twin)
-			twin.build(id)
-			twin.scale = Vector3.ONE * RUNNER_SCALE
-			twins.append(twin)
-			actors[i] = twin
-		colors[i] = Hud.COLORS[id]
+	ghost_actor = null
+	var solo: bool = time_trial and state != "title" and not tutorial.active
+	if tutorial.active:
+		trial.stop()
+		race = tutorial.start(selected)
+	elif solo:
+		race = trial.start(selected)
+	else:
+		trial.stop()
+	_seat_actors(mixed and not solo and not tutorial.active and state != "title")
+	if trial.ghost:
+		ghost_actor = _add_twin(selected)
+		ghost_actor.make_ghost(Hud.AQUA)
 	if phase == "title" and state == "count":
 		# Se puede preparar la salida con el acelerador mientras se elige piloto.
 		for key in held.keys():
-			if key not in [KEY_W, KEY_UP]:
+			if key not in controls.maps.teclado.run:
 				held.erase(key)
-		pad_buttons.clear()
-		axes.erase(JOY_AXIS_LEFT_X)
-		axes.erase(JOY_AXIS_TRIGGER_LEFT)
+		for button in pad_buttons.keys():
+			if button not in controls.maps.mando.run:
+				pad_buttons.erase(button)
+		for axis in axes.keys():
+			if Controls.axis_code(axis, axes[axis]) not in controls.maps.mando.run:
+				axes.erase(axis)
 		presses.clear()
 	elif phase != "title" or state != "title":
 		_clear_controls()
@@ -160,6 +174,42 @@ func restart(state):
 	if phase == "count":
 		effects.sound("tick")
 	update_view(0.0)
+
+# Asigna un modelo a cada corredor de la carrera actual.
+func _seat_actors(pairs: bool):
+	for original in roster:
+		original.hide()
+	for i in actors.size():
+		if pairs and i >= 6:
+			race.racers[i].character = race.racers[i-6].character
+		var id = race.racers[i].character
+		actors[i] = _add_twin(id) if pairs and i >= 6 else roster[id]
+		colors[i] = Hud.COLORS[id]
+
+func start_tutorial():
+	tutorial.open()
+	restart("racing")
+
+# Cambia de lección sin soltar las teclas que se mantienen pulsadas.
+func _load_lesson():
+	race = tutorial.start(selected)
+	_seat_actors(false)
+	presses.clear()
+	message_left = 0.0
+	effects.clear_fx()
+
+func _add_twin(id: int) -> Node3D:
+	var twin = Runner.new()
+	add_child(twin)
+	twin.build(id)
+	twin.scale = Vector3.ONE * RUNNER_SCALE
+	twins.append(twin)
+	return twin
+
+func toggle_trial():
+	time_trial = not time_trial
+	effects.sound("tick")
+	ui.queue_redraw()
 
 func select_difficulty(level: int):
 	difficulty = wrapi(level, Race.Ai.EASY, Race.Ai.HARD + 1)
@@ -200,6 +250,7 @@ func _pause():
 func _notification(what):
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		focused = false
+		controls_menu.cancel()
 		if phase in ["count", "racing"]:
 			_pause()
 		else:
@@ -208,7 +259,7 @@ func _notification(what):
 		focused = true
 
 func _queue_action(action):
-	if phase == "racing" and race.racers[0].stun <= 0.0:
+	if action in Controls.PRESSES and phase == "racing" and race.racers[0].stun <= 0.0:
 		presses[action] = true
 
 func _pad_button(ev):
@@ -237,21 +288,46 @@ func _pad_button(ev):
 		select_runner(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
 	elif phase == "title" and button in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		select_difficulty(difficulty + (-1 if button == JOY_BUTTON_LEFT_SHOULDER else 1))
+	elif phase == "title" and button == JOY_BUTTON_X:
+		toggle_trial()
 	elif phase == "title" and button == JOY_BUTTON_Y:
 		preview_form(preview_stage + 1)
-	elif PAD_ACTIONS.has(button):
-		_queue_action(PAD_ACTIONS[button])
+	elif button == JOY_BUTTON_START and phase == "title":
+		start_tutorial()
+	elif button == JOY_BUTTON_BACK and phase == "title":
+		controls_menu.open(true)
+	else:
+		_queue_action(controls.action_of("mando", button))
 	ui.queue_redraw()
+
+# El menú de controles recibe la entrada en exclusiva mientras está abierto.
+func _menu_input(ev):
+	if ev is InputEventKey or ev is InputEventMouseButton:
+		show_pad = false
+	elif ev is InputEventJoypadButton or (ev is InputEventJoypadMotion and absf(ev.axis_value) > 0.3):
+		show_pad = true
+	controls_menu.handle(ev, axes)
+	if ev is InputEventJoypadMotion and controls_menu.visible:
+		axes[ev.axis] = ev.axis_value
 
 func _input(ev):
 	if not focused:
+		return
+	if controls_menu.visible:
+		if not ev is InputEventKey:
+			_menu_input(ev)
 		return
 	if ev is InputEventJoypadButton:
 		_pad_button(ev)
 	elif ev is InputEventJoypadMotion and phase != "paused":
 		if absf(ev.axis_value) > 0.3:
 			show_pad = true
+		var before := axes.duplicate()
 		axes[ev.axis] = ev.axis_value
+		# Una acción asignada a un gatillo o a un stick se pulsa al pasar de la mitad.
+		for code in [Controls.axis_code(ev.axis, 1.0), Controls.axis_code(ev.axis, -1.0)]:
+			if Controls.axis_strength(code, before) <= 0.5 and Controls.axis_strength(code, axes) > 0.5:
+				_queue_action(controls.action_of("mando", code))
 		if ev.axis == JOY_AXIS_LEFT_X:
 			if absf(ev.axis_value) < 0.25:
 				stick_latched = false
@@ -272,6 +348,9 @@ func _input(ev):
 func _unhandled_key_input(ev):
 	if not focused or ev.echo:
 		return
+	if controls_menu.visible:
+		_menu_input(ev)
+		return
 	if not ev.pressed:
 		held.erase(ev.keycode)
 		return
@@ -289,6 +368,12 @@ func _unhandled_key_input(ev):
 		select_difficulty(difficulty + (-1 if key == KEY_Q else 1))
 	if phase == "title" and key == KEY_G:
 		mixed = not mixed
+	if phase == "title" and key == KEY_T:
+		toggle_trial()
+	if phase == "title" and key == KEY_P:
+		start_tutorial()
+	if phase == "title" and key == KEY_O:
+		controls_menu.open(false)
 	if phase == "title" and key == KEY_V:
 		preview_form(preview_stage + 1)
 	if key == KEY_M:
@@ -307,20 +392,17 @@ func _unhandled_key_input(ev):
 		restart("title")
 	if key == KEY_R and phase in ["racing", "paused", "results"]:
 		restart("count")
-	if phase == "racing" and input_keys.has(key):
-		_queue_action(input_keys[key])
+	_queue_action(controls.action_of("teclado", key))
 	ui.queue_redraw()
 
 func command():
 	var action = presses.duplicate()
 	presses.clear()
-	var right = held.has(KEY_D) or held.has(KEY_RIGHT) or pad_buttons.has(JOY_BUTTON_DPAD_RIGHT)
-	var left = held.has(KEY_A) or held.has(KEY_LEFT) or pad_buttons.has(JOY_BUTTON_DPAD_LEFT)
-	var run = held.has(KEY_W) or held.has(KEY_UP)
-	var brake = held.has(KEY_S) or held.has(KEY_DOWN) or axes.get(JOY_AXIS_TRIGGER_LEFT, 0.0) > 0.15
-	var stick: float = axes.get(JOY_AXIS_LEFT_X, 0.0)
-	action.steer = float(right) - float(left) if right or left else signf(stick) * maxf(0, absf(stick) - 0.2) / 0.8
-	action.throttle = 1.0 if run else clampf((axes.get(JOY_AXIS_TRIGGER_RIGHT, 0.0) - 0.05) / 0.95, 0, 1)
+	var right: bool = controls.pressed("right", held, pad_buttons)
+	var left: bool = controls.pressed("left", held, pad_buttons)
+	var brake: bool = controls.pressed("brake", held, pad_buttons) or controls.analog("brake", axes) > 0.1
+	action.steer = float(right) - float(left) if right or left else controls.analog("right", axes) - controls.analog("left", axes)
+	action.throttle = 1.0 if controls.pressed("run", held, pad_buttons) else controls.analog("run", axes)
 	if brake:
 		action.throttle = 0.0
 	return action
@@ -353,13 +435,30 @@ func _physics_process(dt):
 func advance(dt, cmd):
 	var player = race.racers[0]
 	var before = player.energy
-	race.step(dt, cmd)
-	if cmd.get("attack", false) and player.attack_cd == 0:
+	if tutorial.active:
+		var was: String = tutorial.state
+		match tutorial.advance(race, dt, cmd):
+			"hold":
+				return
+			"load":
+				_load_lesson()
+				return
+			"end":
+				phase = "results"
+				effects.sound("finish")
+				return
+		if tutorial.state == "done" and was != "done":
+			effects.sound("go")
+	elif time_trial:
+		trial.advance(race, cmd)
+	else:
+		race.step(dt, cmd)
+	if cmd.get("attack", false) and player.attack_cd == 0 and not time_trial:
 		notify_player("Sin objetivo vulnerable")
 	if cmd.get("jump", false) and player.vertical > 9:
 		effects.sound("jump")
 	if before < 100 and player.energy == 100:
-		notify_player("¡Listo!   %s   Evolucionar" % ("Y" if show_pad else "E"))
+		notify_player("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
 	var combo := ""
 	for event in race.events:
 		if event.source == 0:
@@ -417,6 +516,43 @@ func rival_opacity(center: Vector3, player: Vector3) -> float:
 	return smoothstep(0.52, 1.18, center.distance_to(nearest))
 
 
+# El fantasma no tiene sombra, estela ni sonido, para no confundirlo con un rival.
+func update_ghost():
+	if ghost_actor == null:
+		return
+	var r = trial.ghost.racers[0]
+	var gap = r.distance - race.racers[0].distance
+	if r.finish > 0.0 or phase == "results" or gap <= -4 or gap >= 155:
+		ghost_actor.set_opacity(0.0)
+		return
+	ghost_actor.position = track.pos(r.distance, r.lane) + Vector3.UP * (r.height + 0.02)
+	var opacity := GHOST_OPACITY * rival_opacity(ghost_actor.position + Vector3.UP * RUNNER_SCALE,
+		actors[0].position + Vector3.UP * RUNNER_SCALE)
+	ghost_actor.set_opacity(opacity)
+	if ghost_actor.visible:
+		_aim(ghost_actor, r, clock, r.stage)
+		_sink(ghost_actor, r)
+
+
+func _aim(actor, r, time, stage) -> Vector3:
+	var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
+	actor.look_at(actor.position + front)
+	actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
+	actor.pose(time, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
+	var mode := Race.travel_mode(r)
+	actor.pose_travel("air" if mode == "wire" else mode, clock)
+	return front
+
+
+func _sink(actor, r):
+	match Race.travel_mode(r):
+		"wire": actor.position.y -= 1.24 * clampf(r.height / Race.WIRE_HEIGHT, 0.0, 1.0)
+		"dig":
+			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
+			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
+		"water": actor.position.y -= 0.22
+
+
 func update_view(dt):
 	var hero = race.racers[0]
 	update_camera(hero, dt)
@@ -438,29 +574,21 @@ func update_view(dt):
 		if not actor.visible:
 			wakes[i].hide()
 			continue
-		var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
+		var stage = preview_stage if phase == "title" and i == 0 else r.stage
+		var front := _aim(actor, r, clock + i * 0.21, stage)
 		shadows[i].position = pt + Vector3.UP * 0.04
 		shadows[i].look_at(shadows[i].position + front)
-		actor.look_at(actor.position + front)
-		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
-		var stage = preview_stage if phase == "title" and i == 0 else r.stage
-		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
 		var mode := Race.travel_mode(r)
-		actor.pose_travel("air" if mode == "wire" else mode, clock)
 		var wake = wakes[i]
 		wake.transform = actor.transform
 		var trail := mode
 		if trail.is_empty() and Race.lagoon(r) and r.speed > 2.0:
 			trail = "water"
 		wake.draw_travel(trail if opacity > 0.4 else "", clock, colors[i])
-		if mode == "wire":
-			actor.position.y -= 1.24 * clampf(r.height / Race.WIRE_HEIGHT, 0.0, 1.0)
-		elif mode == "dig":
-			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
-			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
+		_sink(actor, r)
+		if mode == "dig":
 			shadows[i].hide()
-		elif mode == "water":
-			actor.position.y -= 0.22
+	update_ghost()
 	effects.ambience(Track.zone_at(hero.distance), hero, dt, phase)
 	effects.sync(race, clock, dt, phase)
 	ui.queue_redraw()

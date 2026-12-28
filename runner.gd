@@ -456,6 +456,13 @@ func warm_up_fade(camera: Camera3D) -> void:
 	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
 
 
+# Brillo uniforme para distinguir al fantasma de un rival desvanecido.
+func make_ghost(tint: Color) -> void:
+	_material.emission_enabled = true
+	_material.emission = tint
+	_material.emission_energy_multiplier = 0.55
+
+
 func set_opacity(opacity: float) -> void:
 	visible = opacity > 0.0
 	if not visible or is_equal_approx(_material.albedo_color.a, opacity):
