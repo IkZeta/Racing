@@ -54,3 +54,7 @@ La prueba coloca a Cala en forma final en seis posiciones y guarda capturas PNG 
 - `snapshot()` y `restore()` guardan y recuperan el estado. Una instantánea con forma, tipos o valores no válidos se rechaza sin cambiar la carrera. Ocupa unos 6,3 kB con `var_to_bytes`, más que un paquete habitual de red, así que conviene reducirla o fragmentarla antes de enviarla a menudo.
 
 La simulación admite al jugador local en cualquier puesto con `step(dt, orden, otras, puesto)`. La vista (`main.gd`, `hud.gd` y `effects.gd`) sigue usando el 0. El cambio para usar otro puesto está preparado y probado en `8ed1dc0`, fuera de esta entrega para no pisar T032.
+
+## Reproductor de carreras
+
+`tests/player_test.gd` comprueba el formato de los archivos, los saltos exactos, las tres velocidades, los doce puntos de vista y los controles de `replay/`. Usa una carpeta propia en `user://` y la borra al terminar. Instrucciones y límites en `replay/README.md`.
