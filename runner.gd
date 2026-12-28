@@ -311,6 +311,18 @@ func _build_tail() -> void :
 	_leaf(Vector3( - 0.066, 0, - 0.131), Vector3(0.255, - 0.035, 0.535), 0.105, 0.037, _silk, _trim, 0.053)
 	_finish(_tip)
 
+# Dibuja una muestra imperceptible con el material translúcido en el primer
+# fotograma, para compilarlo durante la carga y no en el primer adelantamiento.
+func warm_up_fade(camera: Camera3D) -> void:
+	var sample := MeshInstance3D.new()
+	sample.mesh = _tip.get_child(0).mesh
+	sample.material_override = _faded_shader
+	sample.scale = Vector3.ONE * 0.001
+	sample.position = Vector3.FORWARD
+	camera.add_child(sample)
+	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
+
+
 func set_opacity(opacity: float) -> void:
 	visible = opacity > 0.0
 	if not visible or is_equal_approx(_material.albedo_color.a, opacity):

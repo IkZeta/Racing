@@ -3,9 +3,11 @@ extends Node
 # mediante override.cfg, sin modificar el juego ni su PCK.
 #   -- libre    un tick por fotograma, sin VSync ni límite de FPS
 #   -- real     tiempo real, con el VSync del juego
+#   -- inicio   como libre, pero solo los primeros segundos de carrera
 const TICK := 1.0 / 60.0
 const BUDGET := 1000.0 / 60.0
 const WARMUP := 30
+const START_TICKS := 300
 
 var _game: Node
 var _mode := "libre"
@@ -17,6 +19,12 @@ var _frames := 0
 var _sim_usec := 0
 var _view_usec := 0
 var _ticks := 0
+var _loaded := 0
+# Fotogramas en que un rival pasa a translúcido. "solo": ningún otro lo estaba.
+var _fades := {"solo": [], "acompañado": []}
+var _fade_ticked := ""
+var _fade_drawn := ""
+var _worst := []
 
 
 func _ready() -> void:
@@ -24,12 +32,13 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
 		_mode = args[0]
-	if _mode == "libre":
+	if _mode != "real":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	_loaded = Time.get_ticks_msec()
 	_game = get_tree().current_scene
 	_game.set_physics_process(false)
 	# Un mando o una tecla en la ventana cambiaría de personaje y de carrera.
@@ -49,6 +58,7 @@ func _physics_process(_delta: float) -> void:
 
 func _tick() -> void:
 	var sim = _game.race
+	var before := _translucent()
 	var start := Time.get_ticks_usec()
 	_game.advance(TICK, sim._ai(0, sim.racers[0].distance))
 	var middle := Time.get_ticks_usec()
@@ -57,6 +67,15 @@ func _tick() -> void:
 	_sim_usec += middle - start
 	_view_usec += Time.get_ticks_usec() - middle
 	_ticks += 1
+	for i in _translucent():
+		if i not in before:
+			_fade_ticked = "solo" if before.is_empty() else "acompañado"
+
+
+func _translucent() -> Array:
+	return range(_game.actors.size()).filter(func(i):
+		var actor = _game.actors[i]
+		return actor.visible and actor._material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED)
 
 
 func _process(_delta: float) -> void:
@@ -71,16 +90,22 @@ func _process(_delta: float) -> void:
 	if _last > 0:
 		_record((now - _last) / 1000.0)
 	_last = now
-	if _game.phase == "results":
+	if _game.phase == "results" or (_mode == "inicio" and _ticks >= START_TICKS):
 		_report()
 		get_tree().quit()
 		_game = null
-	elif _mode == "libre":
+	elif _mode != "real":
 		_tick()
+	# El intervalo que empieza ahora incluye dibujar lo que cambió el último tick.
+	_fade_drawn = _fade_ticked
+	_fade_ticked = ""
 
 
 func _record(milliseconds: float) -> void:
 	_frames += 1
+	if _fade_drawn != "":
+		_fades[_fade_drawn].append(snappedf(milliseconds, 0.1))
+	_worst.append([snappedf(milliseconds, 0.1), _frames, _fade_drawn])
 	if _frames <= WARMUP:
 		_first.append(milliseconds)
 		return
@@ -126,6 +151,11 @@ func _report() -> void:
 	print("\nPor tick: simulación %d us, vista %d us. Máximo en los %d primeros fotogramas: %.1f ms." % [
 		_sim_usec / _ticks, _view_usec / _ticks, WARMUP, _first.max()])
 
+	_worst.sort_custom(func(a, b): return a[0] > b[0])
+	print("Peores fotogramas [ms, número, desvanecimiento]: %s" % [_worst.slice(0, 6)])
+	print("Desvanecimientos sin otro translúcido (ms), en orden: %s" % [_fades.solo])
+	print("Desvanecimientos con otro translúcido (ms), en orden: %s" % [_fades["acompañado"]])
+	print("Inicio hasta el segundo fotograma: %d ms." % _loaded)
 
 func _row(label: String, data: Dictionary) -> void:
 	var count: int = data.ms.size()
