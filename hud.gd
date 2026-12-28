@@ -49,8 +49,13 @@ func title():
 	plate(86, 261, 405, 6, SUN, 7)
 	plate(469, 261, 42, 6, AQUA, 6)
 	text_at(68, 332, "Costa del Faro", 33, WHITE, SPEED, 4)
-	text_at(70, 367, "3 vueltas     •     2,4 km     •     12 corredores", 19)
-	text_at(70, 399, "G    Parrilla   /   " + ("6 parejas" if game.mixed else "12 especies"), 17, AQUA)
+	text_at(70, 367, "3 vueltas     •     2,4 km     •     " + ("Contra tu fantasma" if game.time_trial else "12 corredores"), 19)
+	if game.time_trial:
+		var best = game.trial.best(game.selected)
+		text_at(70, 399, ("X" if game.show_pad else "T") + "    Contrarreloj   /   " + ("Récord " + timer(best.time) if best else "Sin récord"), 17, SUN)
+	else:
+		text_at(70, 399, "G    Parrilla   /   " + ("6 parejas" if game.mixed else "12 especies"), 17, AQUA)
+		text_at(330, 399, ("X" if game.show_pad else "T") + "    Contrarreloj", 17, AQUA)
 	var pulse = sin(game.clock * 3.0) * 3
 	plate(63, 431 + pulse, 388, 72, INK, 16)
 	plate(63, 425 + pulse, 388, 72, SUN, 16)
@@ -158,8 +163,12 @@ func dashboard():
 	if p.boost > 0:
 		wind_lines()
 	plate(30, 26, 142, 88)
-	text_at(49, 87, "%d.º" % sim.rank_of(0), 38, SUN, SPEED)
-	text_at(128, 91, "/12", 18)
+	if game.time_trial:
+		ghost_marker()
+		trial_gap()
+	else:
+		text_at(49, 87, "%d.º" % sim.rank_of(0), 38, SUN, SPEED)
+		text_at(128, 91, "/12", 18)
 	plate(176, 26, 180, 40)
 	center(266, 54, "VUELTA   %d / 3" % mini(3, 1 + floori(p.distance / sim.LENGTH)), 20)
 	plate(169, 71, 180, 43)
@@ -168,7 +177,9 @@ func dashboard():
 	center(1140, 66, "%d km/h" % roundi(p.speed * 3.6), 30, WHITE)
 	draw_line(Vector2(443, 48), Vector2(837, 48), GLASS, 10)
 	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / sim.FINISH, 0, 1), 48), SUN, 6)
-	for i in range(sim.racers.size() - 1, -1, -1):
+	if game.trial.ghost:
+		draw_circle(Vector2(443 + 394 * clampf(game.trial.ghost.racers[0].distance / sim.FINISH, 0, 1), 48), 7, Color(1, 1, 1, 0.6))
+	for i in range(0 if game.time_trial else sim.racers.size() - 1, -1, -1):
 		var pt = Vector2(443 + 394 * clampf(sim.racers[i].distance / sim.FINISH, 0, 1), 48)
 		draw_circle(pt, 10 if i == 0 else 8, INK)
 		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
@@ -191,7 +202,7 @@ func dashboard():
 			center(640, 196, ("RB" if game.show_pad else "SHIFT") + "   /   SUBIR AL CABLE", 19, SUN, SPEED, 6)
 	ability(861, ("RB" if game.show_pad else "SHIFT"), dash_label, p.dash_cd, SUN)
 	ability(1060, ("X" if game.show_pad else "F"), "RÁFAGA", p.attack_cd, AQUA)
-	if game.phase == "racing":
+	if game.phase == "racing" and not game.time_trial:
 		attack_hint()
 	if game.phase == "racing" and not p.incoming.is_empty():
 		incoming_hint(p)
@@ -200,6 +211,55 @@ func dashboard():
 	if game.phase == "count":
 		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
 		center(640, 400, ("Mantén RT para acelerar" if game.show_pad else "Mantén W para acelerar"), 25, WHITE, BOLD, 7)
+
+func signed(seconds):
+	return ("+" if seconds >= 0 else "−") + "%.2f" % absf(seconds)
+
+func trial_gap():
+	if game.trial.record.is_empty():
+		text_at(49, 66, "SIN", 19, WHITE, SPEED)
+		text_at(49, 92, "FANTASMA", 19, WHITE, SPEED)
+		return
+	var gap = game.trial.gap(game.race) if game.phase != "count" else 0.0
+	text_at(49, 57, "FANTASMA", 16, WHITE, SPEED)
+	text_at(49, 95, signed(gap), 32, AQUA if gap < 0 else Color("ff8b73"), SPEED)
+
+# Marca sobre el fantasma mientras va por delante. A lo lejos se confunde con el paisaje.
+func ghost_marker():
+	var ghost = game.ghost_actor
+	if ghost == null or not ghost.visible or game.trial.ghost.racers[0].distance - game.race.racers[0].distance < 1.5:
+		return
+	var point = ghost.position + Vector3.UP * 1.95
+	if not game.camera.is_position_in_frustum(point):
+		return
+	var tip = game.camera.unproject_position(point)
+	if tip.y > 170 and tip.y < 555:
+		var mark = PackedVector2Array([tip + Vector2(0, -14), tip + Vector2(9, -5), tip + Vector2(0, 4), tip + Vector2(-9, -5)])
+		draw_colored_polygon(mark, AQUA)
+		mark.append(mark[0])
+		draw_polyline(mark, INK, 3, true)
+
+func trial_results():
+	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
+	plate(332, 80, 616, 556, GLASS, 40)
+	var run = game.trial
+	var time = game.race.racers[0].finish
+	center(640, 163, "¡NUEVO RÉCORD!" if run.new_record else "¡META!", 58, SUN, SPEED)
+	center(640, 205, "CONTRARRELOJ    /    " + NAMES[game.selected].to_upper(), 17)
+	center(640, 300, timer(time), 72, AQUA, SPEED)
+	if run.previous > 0:
+		center(640, 342, "Récord anterior  %s    (%s)" % [timer(run.previous), signed(time - run.previous)] if run.new_record \
+			else "Récord  %s    (%s)" % [timer(run.previous), signed(time - run.previous)], 20, WHITE, BOLD)
+	else:
+		center(640, 342, "Tu primer fantasma ya está guardado", 20, WHITE, BOLD)
+	for i in run.laps.size():
+		var lap = run.laps[i] - (run.laps[i - 1] if i else 0.0)
+		text_at(470, 410 + i * 40, "Vuelta %d" % (i + 1), 22)
+		text_at(610, 410 + i * 40, timer(lap), 22, AQUA)
+		if run.record and i < run.record.laps.size():
+			var old = run.record.laps[i] - (run.record.laps[i - 1] if i else 0.0)
+			text_at(735, 410 + i * 40, signed(lap - old), 22, AQUA if lap < old else Color("ff8b73"))
+	center(640, 605, ("A   Repetir       B   Inicio" if game.show_pad else "ENTER   Repetir       ESC   Inicio"), 21, AQUA, BOLD)
 
 func results():
 	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
@@ -222,6 +282,8 @@ func results():
 func _draw():
 	if game.phase == "title":
 		title()
+	elif game.phase == "results" and game.time_trial:
+		trial_results()
 	elif game.phase == "results":
 		results()
 	elif game.phase == "paused":

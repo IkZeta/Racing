@@ -6,6 +6,8 @@ const Track = preload("res://track.gd")
 const Runner = preload("res://runner.gd")
 const Hud = preload("res://hud.gd")
 const Effects = preload("res://effects.gd")
+const Trial = preload("res://trial.gd")
+const GHOST_OPACITY := 0.62
 var race = Race.new()
 var track = Track.new()
 var camera: = Camera3D.new()
@@ -18,6 +20,9 @@ var roster := []
 var wakes := []
 var twins := []
 var mixed := false
+var time_trial := false
+var trial = Trial.new()
+var ghost_actor: Node3D
 const Wake = preload("res://travel_wake.gd")
 var colors := []
 var actors: = []
@@ -124,21 +129,25 @@ func restart(state):
 		twin.hide()
 		twin.queue_free()
 	twins.clear()
+	ghost_actor = null
+	var solo: bool = time_trial and state != "title"
+	if solo:
+		race = trial.start(selected)
+	else:
+		trial.stop()
 	for original in roster:
 		original.hide()
 	for i in actors.size():
-		if mixed and state != "title" and i >= 6:
+		if mixed and not solo and state != "title" and i >= 6:
 			race.racers[i].character = race.racers[i-6].character
 		var id = race.racers[i].character
 		actors[i] = roster[id]
-		if mixed and state != "title" and i >= 6:
-			var twin = Runner.new()
-			add_child(twin)
-			twin.build(id)
-			twin.scale = Vector3.ONE * RUNNER_SCALE
-			twins.append(twin)
-			actors[i] = twin
+		if mixed and not solo and state != "title" and i >= 6:
+			actors[i] = _add_twin(id)
 		colors[i] = Hud.COLORS[id]
+	if trial.ghost:
+		ghost_actor = _add_twin(selected)
+		ghost_actor.make_ghost(Hud.AQUA)
 	if phase == "title" and state == "count":
 		# Se puede preparar la salida con el acelerador mientras se elige piloto.
 		for key in held.keys():
@@ -160,6 +169,19 @@ func restart(state):
 	if phase == "count":
 		effects.sound("tick")
 	update_view(0.0)
+
+func _add_twin(id: int) -> Node3D:
+	var twin = Runner.new()
+	add_child(twin)
+	twin.build(id)
+	twin.scale = Vector3.ONE * RUNNER_SCALE
+	twins.append(twin)
+	return twin
+
+func toggle_trial():
+	time_trial = not time_trial
+	effects.sound("tick")
+	ui.queue_redraw()
 
 func select_difficulty(level: int):
 	difficulty = wrapi(level, Race.Ai.EASY, Race.Ai.HARD + 1)
@@ -237,6 +259,8 @@ func _pad_button(ev):
 		select_runner(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
 	elif phase == "title" and button in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		select_difficulty(difficulty + (-1 if button == JOY_BUTTON_LEFT_SHOULDER else 1))
+	elif phase == "title" and button == JOY_BUTTON_X:
+		toggle_trial()
 	elif phase == "title" and button == JOY_BUTTON_Y:
 		preview_form(preview_stage + 1)
 	elif PAD_ACTIONS.has(button):
@@ -289,6 +313,8 @@ func _unhandled_key_input(ev):
 		select_difficulty(difficulty + (-1 if key == KEY_Q else 1))
 	if phase == "title" and key == KEY_G:
 		mixed = not mixed
+	if phase == "title" and key == KEY_T:
+		toggle_trial()
 	if phase == "title" and key == KEY_V:
 		preview_form(preview_stage + 1)
 	if key == KEY_M:
@@ -353,8 +379,11 @@ func _physics_process(dt):
 func advance(dt, cmd):
 	var player = race.racers[0]
 	var before = player.energy
-	race.step(dt, cmd)
-	if cmd.get("attack", false) and player.attack_cd == 0:
+	if time_trial:
+		trial.advance(race, cmd)
+	else:
+		race.step(dt, cmd)
+	if cmd.get("attack", false) and player.attack_cd == 0 and not time_trial:
 		notify_player("Sin objetivo vulnerable")
 	if cmd.get("jump", false) and player.vertical > 9:
 		effects.sound("jump")
@@ -417,6 +446,43 @@ func rival_opacity(center: Vector3, player: Vector3) -> float:
 	return smoothstep(0.52, 1.18, center.distance_to(nearest))
 
 
+# El fantasma no tiene sombra, estela ni sonido, para no confundirlo con un rival.
+func update_ghost():
+	if ghost_actor == null:
+		return
+	var r = trial.ghost.racers[0]
+	var gap = r.distance - race.racers[0].distance
+	if r.finish > 0.0 or phase == "results" or gap <= -4 or gap >= 155:
+		ghost_actor.set_opacity(0.0)
+		return
+	ghost_actor.position = track.pos(r.distance, r.lane) + Vector3.UP * (r.height + 0.02)
+	var opacity := GHOST_OPACITY * rival_opacity(ghost_actor.position + Vector3.UP * RUNNER_SCALE,
+		actors[0].position + Vector3.UP * RUNNER_SCALE)
+	ghost_actor.set_opacity(opacity)
+	if ghost_actor.visible:
+		_aim(ghost_actor, r, clock, r.stage)
+		_sink(ghost_actor, r)
+
+
+func _aim(actor, r, time, stage) -> Vector3:
+	var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
+	actor.look_at(actor.position + front)
+	actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
+	actor.pose(time, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
+	var mode := Race.travel_mode(r)
+	actor.pose_travel("air" if mode == "wire" else mode, clock)
+	return front
+
+
+func _sink(actor, r):
+	match Race.travel_mode(r):
+		"wire": actor.position.y -= 1.24 * clampf(r.height / Race.WIRE_HEIGHT, 0.0, 1.0)
+		"dig":
+			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
+			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
+		"water": actor.position.y -= 0.22
+
+
 func update_view(dt):
 	var hero = race.racers[0]
 	update_camera(hero, dt)
@@ -438,29 +504,21 @@ func update_view(dt):
 		if not actor.visible:
 			wakes[i].hide()
 			continue
-		var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
+		var stage = preview_stage if phase == "title" and i == 0 else r.stage
+		var front := _aim(actor, r, clock + i * 0.21, stage)
 		shadows[i].position = pt + Vector3.UP * 0.04
 		shadows[i].look_at(shadows[i].position + front)
-		actor.look_at(actor.position + front)
-		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
-		var stage = preview_stage if phase == "title" and i == 0 else r.stage
-		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
 		var mode := Race.travel_mode(r)
-		actor.pose_travel("air" if mode == "wire" else mode, clock)
 		var wake = wakes[i]
 		wake.transform = actor.transform
 		var trail := mode
 		if trail.is_empty() and Race.lagoon(r) and r.speed > 2.0:
 			trail = "water"
 		wake.draw_travel(trail if opacity > 0.4 else "", clock, colors[i])
-		if mode == "wire":
-			actor.position.y -= 1.24 * clampf(r.height / Race.WIRE_HEIGHT, 0.0, 1.0)
-		elif mode == "dig":
-			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
-			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
+		_sink(actor, r)
+		if mode == "dig":
 			shadows[i].hide()
-		elif mode == "water":
-			actor.position.y -= 0.22
+	update_ghost()
 	effects.ambience(Track.zone_at(hero.distance), hero, dt, phase)
 	effects.sync(race, clock, dt, phase)
 	ui.queue_redraw()
