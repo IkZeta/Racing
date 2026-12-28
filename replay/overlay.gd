@@ -89,8 +89,8 @@ func _timeline():
 		draw_rect(Rect2(x - 1, BAR.position.y - 5, 2, 18), COLORS[playback.race.racers[slot].character])
 	draw_circle(BAR.position + Vector2(BAR.size.x * share, BAR.size.y * 0.5), 9, WHITE)
 	text_at(150, 662, "%s  /  %s" % [timer(playback.position() * game.Race.TICK), timer(playback.total * game.Race.TICK)], 14)
-	var help := "A  Pausa     Cruceta  ±5 s y corredor     LB / RB  Velocidad" if game.show_pad \
-		else "ESPACIO  Pausa     ← →  ±5 s     , .  Paso     A / D  Corredor     1 2 3  Velocidad"
+	var help := "A  Pausa     Cruceta  ±5 s y corredor     LB / RB  Velocidad     B  Inicio" if game.show_pad \
+		else "ESPACIO  Pausa     ← →  ±5 s     , .  Paso     A / D  Corredor     1 2 3  Velocidad     ESC  Inicio"
 	text_at(330, 662, help, 13, Color("b4c6d9"))
 	text_at(150, 699, game.file.get_file() if game.file else "Carrera de muestra", 13, Color("b4c6d9"))
 	for i in game.SPEEDS.size():

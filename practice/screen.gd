@@ -34,8 +34,8 @@ func title():
 		text_at(box.position.x + 330, box.position.y + 40, timer(record.time) if record else "Sin marca", 19, ink)
 		text_at(box.position.x + 330, box.position.y + 68, "Oro   %s" % timer(item.gold), 15, ink)
 		medal(box.position + Vector2(505, 44), record.get("medal", 0))
-	text_at(66, 636, "A   Empezar       LB / RB   Reto       BACK   Controles" if game.show_pad \
-		else "ENTER   Empezar       Q / E   Reto       O   Controles       ESC   Salir", 18)
+	text_at(66, 636, "A   Empezar       LB / RB   Reto       BACK   Controles       B   Inicio" if game.show_pad \
+		else "ENTER   Empezar       Q / E   Reto       O   Controles       ESC   Inicio", 18)
 	plate(RUNNER.position.x, RUNNER.position.y, RUNNER.size.x, RUNNER.size.y)
 	center(836, 640, "‹", 44, SUN)
 	center(1189, 640, "›", 44, SUN)

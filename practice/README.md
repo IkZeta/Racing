@@ -23,7 +23,7 @@ En el menú: 1–4 o Q / E eligen reto, A / D cambia de corredor entre los que t
 - `practice_race.gd`: reglas de `race.gd` con otros obstáculos. El muro solo existe aquí.
 - `practice.gd` y `screen.gd`: escena, menú y marcador.
 
-Para abrirla desde el menú del juego basta con `get_tree().change_scene_to_file("res://practice/practice.tscn")`. Esc en el menú de práctica cierra el programa. Al conectarla, cambia esa salida para volver al juego.
+J o cruceta abajo abre Retos desde el título. Esc o B vuelve al inicio desde el selector.
 
 ## Límites
 

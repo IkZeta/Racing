@@ -43,6 +43,7 @@ func _process(_delta: float) -> void:
 		if not game or game.phase != "title":
 			_fail("title")
 			return
+	game.folder = "" # No guardar la partida de verificación en el perfil real.
 	var available := capture.get_frames_available()
 	if available > 0:
 		for sample in capture.get_buffer(available):

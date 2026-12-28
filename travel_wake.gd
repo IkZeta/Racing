@@ -31,10 +31,18 @@ func draw_travel(mode: String, clock: float, tint: Color):
 		var fade := 1 - t
 		match mode:
 			"water":
-				if i < 12:
-					part(i, Vector3(0,0.07 + 0.06*sin(i+clock*12),i*0.24-0.8), Vector3(1.42-i*0.065,0.36,0.74),Color("068fde").lerp(Color("58fffa"),i/12.0))
+				if i < 16:
+					var f := floorf(i * 0.5) / 8.0
+					var foam := Color("40daff").lerp(Color("edffff"), 0.57 + 0.42 * sin(i + clock * 12.0))
+					var crest := 0.06 + 0.08 * sin(f * 15.0 - clock * 14.0)
+					part(i, Vector3(s * (0.29 + f * 1.46), crest, 4.1 * f - 0.32),
+						Vector3(0.62 + f * 0.21, 0.28 * (1.0 - f), 1.64), foam)
+					var stream := multimesh.get_instance_transform(i)
+					stream.basis = stream.basis.rotated(Vector3.UP, s * 0.34)
+					multimesh.set_instance_transform(i, stream)
 				else:
-					part(i,Vector3(s*(0.39+1.65*t),0.14+arc*0.75,t*3.1),Vector3(0.28,0.38,1.08)*fade,Color("d9ffff"))
+					part(i, Vector3(s * (0.27 + 1.96 * t), 0.14 + arc * 0.64, t * 3.2),
+						Vector3(0.14, 0.23, 0.51) * fade, Color("efffff"))
 			"dig":
 				var earth := Color("75412e") if i%4 < 2 else Color("b76235")
 				if i < 12:

@@ -155,6 +155,9 @@ func save_best() -> void:
 
 func _unhandled_key_input(ev) -> void:
 	if ev.pressed and not ev.echo and focused and not controls_menu.visible:
+		if phase == "title" and ev.keycode == KEY_ESCAPE:
+			get_tree().change_scene_to_file("res://main.tscn")
+			return
 		if phase == "title" and ev.keycode >= KEY_1 and ev.keycode < KEY_1 + Challenges.LIST.size():
 			choose(ev.keycode - KEY_1)
 			return
@@ -165,6 +168,9 @@ func _unhandled_key_input(ev) -> void:
 
 
 func _pad_button(ev) -> void:
+	if ev.pressed and phase == "title" and ev.button_index == JOY_BUTTON_B:
+		get_tree().change_scene_to_file("res://main.tscn")
+		return
 	if ev.pressed and phase == "results" and ev.button_index == JOY_BUTTON_X:
 		_next()
 		return

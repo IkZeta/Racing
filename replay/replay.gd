@@ -136,6 +136,7 @@ func set_speed(index: int) -> void:
 
 # Salto: sin puntos intermedios, efectos ni sonidos del momento anterior.
 func _refresh() -> void:
+	clock = playback.position() * Race.TICK
 	_debt = 0.0
 	race.forget()
 	effects.stop_audio()
@@ -216,10 +217,15 @@ func _unhandled_key_input(ev) -> void:
 		KEY_PAGEDOWN: _next_file(1)
 		KEY_N: exhibition()
 		KEY_M: effects.set_muted(not effects.muted)
-		KEY_ESCAPE: get_tree().quit()
+		KEY_ESCAPE: get_tree().change_scene_to_file("res://main.tscn")
 
 
 func _input(ev) -> void:
+	if not focused:
+		return
+	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_B:
+		get_tree().change_scene_to_file("res://main.tscn")
+		return
 	if not ready_to_play():
 		return
 	if ev is InputEventJoypadButton and ev.pressed:

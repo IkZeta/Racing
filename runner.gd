@@ -480,6 +480,8 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	_phase = fmod(_phase + dt * (10.0 + rush * 11.0), TAU)
 	var swing: = sin(_phase) * run
 	var bounce: = cos(2.0 * _phase) * run
+	var tail_swing := sin(_phase - 0.72) * run
+	var fabric_swing := sin(_phase - 1.14) * run
 	var breath: = sin(time * 3.4 + _kind)
 	var lean: = - steer * 0.312
 	_rig.position.y = 0.565 + (0.017 * breath) * (1.0 - run) + 0.051 * bounce
@@ -491,9 +493,9 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		_rig.rotation.z += 0.19 * sin(time * 29.0)
 		_rig.rotation.x += 0.315
 	_head.rotation = Vector3(0.187 * rush + 0.036 * bounce, 0.084 * swing - 0.262 * steer, - 0.052 * swing - 0.23 * lean)
-	_tail.rotation = Vector3(0.165 * bounce + 0.097 * breath, 0.46 * swing - 0.55 - 0.286 * steer, 0.081 * swing)
-	_ribbon.rotation = Vector3(0.62 * (1.0 - run) + 0.107 * sin(time * 13.0), 0.109 * breath - 0.53 * steer, 0.19 * swing)
-	_tip.rotation.x = 0.289 * sin(time * 14.0 - 1.6)
+	_tail.rotation = Vector3(0.165 * bounce + 0.097 * breath, 0.46 * tail_swing - 0.55 - 0.286 * steer, 0.081 * tail_swing)
+	_ribbon.rotation = Vector3(0.62 * (1.0 - run) + 0.107 * sin(time * 13.0), 0.109 * breath - 0.53 * steer, 0.19 * fabric_swing)
+	_tip.rotation.x = 0.289 * sin(time * 14.0 - 1.6) + 0.14 * fabric_swing
 	_head.get_child(0).visible = stage < 2
 	_tail.get_child(0).visible = stage < 2
 	_adult_face.visible = stage == 2
@@ -539,6 +541,10 @@ func pose_travel(mode: String, time: float) -> void:
 	if mode.is_empty():
 		return
 	var stroke := sin(time * 10.0 + _kind)
+	# Alternar batido y planeo sin modificar la altura de simulación.
+	var glide := smoothstep(-0.15, 0.72, sin(time * 3.2 + _kind))
+	if mode == "air":
+		stroke *= 1.0 - 0.9 * glide
 	_rig.rotation.x = -0.63 if mode == "air" else -1.14
 	if mode in ["air", "water"]:
 		_rig.rotation.x += stroke * (0.07 if mode == "air" else 0.15)
@@ -554,7 +560,7 @@ func pose_travel(mode: String, time: float) -> void:
 			"air":
 				_wings[i].scale.x = _wings[i].scale.y * 1.7
 				_knees[i].rotation.x = -0.95
-				_wings[i].rotation = Vector3(0.18,-side * 0.26,side * (stroke * 0.65 - 0.14))
+				_wings[i].rotation = Vector3(0.18,-side * 0.26,side * (stroke * 0.65 - 0.14 + glide * 0.23))
 				_arms[i].rotation = Vector3(-0.67,0,side * 1.05)
 			"dig":
 				_arms[i].rotation = Vector3(2.42 + side * 0.92 * stroke,0,0.41 * side)
