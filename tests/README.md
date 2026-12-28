@@ -62,3 +62,7 @@ La simulación admite al jugador local en cualquier puesto con `step(dt, orden, 
 ## Reproductor de carreras
 
 `tests/player_test.gd` comprueba el formato de los archivos, los saltos exactos, las tres velocidades, los doce puntos de vista y los controles de `replay/`. Usa una carpeta propia en `user://` y la borra al terminar. Instrucciones y límites en `replay/README.md`.
+
+## Circuito de práctica
+
+`tests/practice_test.gd` supera los cuatro retos de `practice/` con todos los personajes admitidos y comprueba que no se ganan sin su modalidad. También prueba menú, reinicio, medallas y archivo guardado, en una ruta propia de `user://`. Reglas y límites en `practice/README.md`.
