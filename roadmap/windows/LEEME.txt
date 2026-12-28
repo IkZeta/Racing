@@ -1,0 +1,18 @@
+Rafaga - sincronizacion de Windows para el usuario actual
+
+Desde la carpeta del repositorio ejecuta roadmap\windows\Instalar.cmd.
+Si usas el ZIP, extrae primero la carpeta completa. Si Windows bloquea un
+script descargado, usa la copia de Git tras revisar el codigo.
+
+La carpeta de destino es Desktop\Carpeta Principal\Godot\RáfagaProject
+dentro de tu perfil. Solo se actualiza Rafaga-Roadmap.html desde la rama
+main de IkZeta/Racing. Cada 60 s consulta GitHub, que puede tener cache.
+Pulsa F5 si el navegador ya estaba abierto. Los cambios manuales del HTML
+se sustituyen en la siguiente sincronizacion. Las copias .original.bak
+y .bak guardan el original y la version anterior. El archivo .etag guarda
+la referencia de la descarga para no repetirla.
+
+El acceso directo Rafaga Roadmap en shell:startup inicia PowerShell al
+entrar en Windows. Consulta %LOCALAPPDATA%\RafagaRoadmap\estado.txt.
+Desactivar.cmd elimina el inicio automatico y detiene la sincronizacion
+tras la consulta en curso. No elimina el tablero ni sus copias.
