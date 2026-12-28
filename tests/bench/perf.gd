@@ -37,12 +37,13 @@ func _ready() -> void:
 	_game.set_process_unhandled_input(false)
 	_game.set_process_unhandled_key_input(false)
 	_game.selected = 0
+	_game.difficulty = _game.Race.Ai.NORMAL
 	_game.effects.set_muted(true)
 	_game.restart("racing")
 
 
 func _physics_process(_delta: float) -> void:
-	if _game and _mode == "real":
+	if _game and _mode == "real" and _game.phase == "racing":
 		_tick()
 
 
@@ -60,6 +61,11 @@ func _tick() -> void:
 
 func _process(_delta: float) -> void:
 	if not _game:
+		return
+	if not _game.focused or _game.phase == "paused":
+		push_error("Perfil interrumpido al perder el foco. Repite la prueba con la ventana activa.")
+		_game = null
+		get_tree().quit(1)
 		return
 	var now := Time.get_ticks_usec()
 	if _last > 0:
@@ -105,6 +111,8 @@ func _report() -> void:
 	print("CPU: %s. GPU: %s, %s. Corredores: %d." % [OS.get_processor_name().strip_edges(),
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(),
 		_game.race.racers.size()])
+	print("Personaje: %d. Dificultad: %d. Semilla: %d. Ticks: %d." % [
+		_game.race.racers[0].character, _game.race.difficulty, _game.race.rng_seed, _ticks])
 	print("\n| Zona | Fotogramas | FPS medios | Mediana (ms) | p99 (ms) | Máximo (ms) | > 16,67 ms | Render CPU (ms) | Render GPU (ms) | Llamadas máx. | Primitivas máx. |")
 	print("|---|---|---|---|---|---|---|---|---|---|---|")
 	for zone in _order:

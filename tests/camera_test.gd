@@ -13,6 +13,7 @@ func run() -> void:
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
+	game.track.set_process(false) # Fijar las nubes para comparar píxeles entre versiones.
 	game.effects.set_muted(true)
 	game.selected = 2 # Cala tiene el salto más alto.
 	game.restart("racing")
@@ -46,6 +47,12 @@ func run() -> void:
 			var point = game.actors[0].position + Vector3.UP * height
 			check(game.camera.is_position_in_frustum(point), "forma final en pantalla " + sample[0])
 		check(game.actors[1].visible == (sample[0] != "cueva"), "visibilidad rival " + sample[0])
+		var material = game.actors[1]._material
+		if sample[0] == "cruce":
+			check(material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH, "transparencia al cruzarse")
+			check(material.albedo_color.a > 0.0 and material.albedo_color.a < 1.0, "rival parcialmente visible")
+		elif sample[0] == "volcan":
+			check(material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED, "opacidad restaurada tras el cruce")
 		await capture(sample[0])
 	game.queue_free()
 	await process_frame
