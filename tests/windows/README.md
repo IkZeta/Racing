@@ -1,0 +1,27 @@
+# Ráfaga 0.1 RC1 · Windows x64
+
+- Revisión del paquete y del flujo de verificación [`2ccfb3a`](https://github.com/IkZeta/Racing/commit/2ccfb3a0a3ef4339b14adbfd4afd67f003dc830a).
+- [Prueba del EXE y verificación de la descarga](https://github.com/IkZeta/Racing/actions/runs/52277384834).
+- SHA-256 del archivo `Rafaga-Windows-x64.zip` distribuido como `Rafaga-0.1-rc1-Windows.zip`
+
+```text
+3e832e43c2e57eb4d88c3cac8dfb43d64c3e3db5c616adc80cfaf1fd2b2d33a7
+```
+
+## Validación de la candidata
+
+GitHub Actions exportó el juego en Ubuntu con Godot 4.7.2 y las plantillas oficiales. Una segunda máquina Windows Server 2025 recibió el ZIP y el arnés de prueba, sin descargar el proyecto ni instalar el editor. Tras descomprimir se ejecutó el EXE con su PCK en una carpeta temporal con espacios. El arnés externo se carga solo en esa carpeta mediante `override.cfg`.
+
+La prueba simula pulsaciones para salir, acelerar, pausar, comprobar que el tiempo se detiene, reanudar, reiniciar y completar tres vueltas con doce corredores. Comprueba señal no nula en el mezclador después del reinicio y la pantalla de resultados. La publicación del ZIP de prueba en Actions ocurre después del resultado satisfactorio. Se vuelve a descargar y se compara su SHA-256 con el de la copia que se ejecutó. La copia de distribución local coincidió con ese mismo resumen.
+
+Se usó el modo sin pantalla, a paso fijo y con salida de audio virtual. El resultado valida la ejecución y la mezcla. La imagen en un monitor de Windows, la escucha por altavoces, un mando físico y los 60 FPS en la GTX 1050 Ti no se midieron. La prueba de GPU de T014 se dispensó expresamente. Los artefactos de Actions se conservan 14 días. El código de la candidata se conserva en el commit indicado.
+
+## Repetir
+
+El flujo «Validar ZIP de Windows» se puede iniciar manualmente en GitHub. Para reproducir la exportación desde la raíz con Godot en PATH y las plantillas de Windows instaladas, ejecuta
+
+```sh
+python3 tests/windows/package.py
+```
+
+En una máquina limpia de Windows con Python, copia solo el ZIP y `tests/windows/verify.py` y `verify.gd` en la misma carpeta. Ejecuta `py -3 verify.py Rafaga-Windows-x64.zip`. En Linux el script usa Godot para probar únicamente el PCK. Usa solo archivos de confianza, ya que el script ejecuta el programa contenido en el ZIP.

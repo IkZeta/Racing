@@ -33,7 +33,7 @@ godot --headless --export-release "Windows Desktop" build/Rafaga.exe
 godot --headless --main-pack build/Rafaga.pck --quit-after 10
 ```
 
-Comprueba que cada prueba indique OK. Las autocomprobaciones fail_* deben devolver 1. Distribuye juntos Rafaga.exe y Rafaga.pck. La validación en Windows y la medición de FPS requieren una prueba gráfica.
+Comprueba que cada prueba indique OK. Las autocomprobaciones fail_* deben devolver 1. Distribuye juntos Rafaga.exe y Rafaga.pck. Consulta [la prueba automatizada en Windows y el SHA-256 de la candidata 0.1](tests/windows/README.md). Los FPS requieren una prueba gráfica.
 
 ## Colaboración
 

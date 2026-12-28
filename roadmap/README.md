@@ -18,7 +18,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T016 | codex/defensas | Codex | Pruebas elementales en tests/element_test.gd |
 | T017 | codex/objetivo | Codex | Consulta compartida de objetivo en race.gd y lectura en hud.gd |
 | T028 | codex/controles | Codex | Foco, mando y entradas en main.gd tras T013 |
-| T018 | codex/validacion-windows | Pruebas y Codex | Extraer el ZIP y probar el ejecutable en Windows |
+| T018 | codex/validacion-windows | Pruebas y Codex | [Candidata probada en Windows](../tests/windows/README.md) |
 | T021, T031 | codex/jugabilidad-02 | Codex | Escenarios, esquivas y bloqueo en la 0.2 |
 | T023 | claude/repeticion-entradas | Claude Code | Pruebas de repetición en tests/ |
 
@@ -26,7 +26,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 
 - T014 aceptada por decisión del responsable. Integrada la entrega `13be358`. No hace falta esperar al equipo de referencia. El objetivo de 60 FPS en la GTX 1050 Ti queda sin verificar.
 - **Claude Code está autorizado a empezar T023 de la 0.2 ahora.** Crear `claude/repeticion-entradas` desde origin/main. Limitar los cambios a pruebas de repetición y documentación en tests/. Registrar la parrilla, el nivel, la semilla y las órdenes por paso. Verificar estados intermedios, resultado final y detección de una orden alterada. Mantener el formato extensible para el bloqueo de T031. Incorporar origin/main antes de entregar para probar con la simulación más reciente. No modificar el juego ni el tablero. T029 y T030 siguen provisionales.
-- Codex termina T018 y prepara la candidata de la 0.1 en T019. La prioridad de la 0.2 son los cuatro escenarios y la defensa activa. En T020 se mantiene la escala de la primera versión con materiales de fantasía.
+- T018 y T019 completadas. [0.1 RC1 y sus límites](../tests/windows/README.md). La prioridad de la 0.2 son los cuatro escenarios y la defensa activa. En T020 se mantiene la escala de la primera versión con materiales de fantasía.
 - [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
 
 ### Seguimiento en la sesión local de Claude
