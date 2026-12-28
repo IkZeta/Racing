@@ -33,6 +33,11 @@ var actors: = []
 var shadows: = []
 var phase: = "title"
 var launch_hold := 0.0
+var rush_mix := 0.0
+var impulse_age := 1.0
+var last_boost := 0.0
+var camera_bank := 0.0
+var surf_mix := 0.0
 var pending: = 0.0
 var clock: = 0.0
 var message: = ""
@@ -509,20 +514,37 @@ func update_camera(hero, dt):
 		camera.look_at(track.pos(0, 1.94) + Vector3.UP * 0.88)
 	else:
 		var mode := Race.travel_mode(hero)
-		var target = 77 if hero.boost > 0 else 62 + hero.speed * 0.22
+		# La cámara responde al impulso en unos pocos fotogramas y vuelve con suavidad.
+		# Las vistas instantáneas y los saltos de repetición descartan el pulso anterior.
+		var active := 1.0 if hero.boost > 0 else 0.0
+		var surfing := 1.0 if mode == "water" else 0.0
+		if dt <= 0.0:
+			rush_mix = active
+			impulse_age = 1.0
+			camera_bank = hero.steer
+			surf_mix = surfing
+		else:
+			impulse_age = 0.0 if hero.boost > last_boost + 0.05 else impulse_age + dt
+			rush_mix = lerpf(rush_mix, active, 1.0 - exp(-dt * (18.0 if active else 4.5)))
+			camera_bank = lerpf(camera_bank, hero.steer, 1.0 - exp(-9.0 * dt))
+			surf_mix = lerpf(surf_mix, surfing, 1.0 - exp(-6.0 * dt))
+		last_boost = hero.boost
+		var pulse := sin(PI * clampf(impulse_age / 0.38, 0.0, 1.0))
+		var cruise := 62.0 + minf(hero.speed * 0.22, 7.0)
 		if mode in ["air", "wire"]:
-			target = 81
-		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-6.0 * dt)) if dt else 62
+			cruise = 75.0
+		var target := cruise + (80.0 - cruise) * rush_mix + 4.0 * pulse
+		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-14.0 * dt)) if dt else target
 		var offset = hero.height * 0.61
 		var intro := smoothstep(0.55, 3.0, pending) if phase == "count" else 0.0
 		var angle := intro * 1.66
 		var chase := 5.2 if mode in ["air", "wire"] else 4.65
-		var radius := lerpf(chase, 2.45, intro)
+		var radius := lerpf(chase + rush_mix * 0.32 + pulse * 0.26, 2.45, intro)
 		var rear = track.pos(s - radius * cos(angle), lerpf(x * 0.8, x, intro) + radius * sin(angle))
-		camera.position = rear + Vector3.UP * (lerpf(2.12, 0.92, intro) + offset)
-		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * 0.83 + hero.steer * 0.5, x, intro))
-		camera.look_at(focus + Vector3.UP * (0.68 + offset))
-		camera.rotate_object_local(Vector3.BACK, - hero.steer * 0.045)
+		camera.position = rear + Vector3.UP * (lerpf(2.06 - 0.40 * surf_mix, 0.92, intro) + offset)
+		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * 0.83 + camera_bank * 0.88, x, intro))
+		camera.look_at(focus + Vector3.UP * (0.68 + offset - 0.22 * surf_mix))
+		camera.rotate_object_local(Vector3.BACK, -camera_bank * (0.092 if mode == "air" else 0.058))
 
 
 # Only fade runners that intersect the line of sight to the player. A jump

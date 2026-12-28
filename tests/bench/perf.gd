@@ -4,6 +4,9 @@ extends Node
 #   -- libre    un tick por fotograma, sin VSync ni límite de FPS
 #   -- real     tiempo real, con el VSync del juego
 #   -- inicio   como libre, pero solo los primeros segundos de carrera
+#   -- vuelta   como libre, pero solo la primera vuelta
+# Con --sin=hud,Asphalt,FlowerBanks oculta esas partes para medir lo que cuestan:
+# hud, corredores, estelas, sombras o el nombre de una malla de la pista.
 const TICK := 1.0 / 60.0
 const BUDGET := 1000.0 / 60.0
 const WARMUP := 30
@@ -25,6 +28,7 @@ var _fades := {"solo": [], "acompañado": []}
 var _fade_ticked := ""
 var _fade_drawn := ""
 var _worst := []
+var _hidden := PackedStringArray()
 
 
 func _ready() -> void:
@@ -40,6 +44,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_loaded = Time.get_ticks_msec()
 	_game = get_tree().current_scene
+	if "folder" in _game:
+		_game.folder = ""
 	_game.set_physics_process(false)
 	# Un mando o una tecla en la ventana cambiaría de personaje y de carrera.
 	_game.set_process_input(false)
@@ -49,6 +55,32 @@ func _ready() -> void:
 	_game.difficulty = _game.Race.Ai.NORMAL
 	_game.effects.set_muted(true)
 	_game.restart("racing")
+	for argument in args:
+		if argument.begins_with("--sin="):
+			_hidden = argument.trim_prefix("--sin=").split(",", false)
+	_hide()
+
+
+func _hide() -> void:
+	for part in _hidden:
+		match part:
+			"hud": _game.ui.hide()
+			"corredores":
+				for actor in _game.actors:
+					actor.hide()
+			"estelas":
+				for wake in _game.wakes:
+					wake.hide()
+			"sombras":
+				for light in _game.find_children("*", "DirectionalLight3D", true, false):
+					light.shadow_enabled = false
+			_:
+				var mesh = _game.track.get_node_or_null(part)
+				if mesh == null:
+					push_error("No existe la parte %s" % part)
+					get_tree().quit(1)
+					return
+				mesh.hide()
 
 
 func _physics_process(_delta: float) -> void:
@@ -64,6 +96,8 @@ func _tick() -> void:
 	var middle := Time.get_ticks_usec()
 	_game.clock += TICK
 	_game.update_view(TICK)
+	if not _hidden.is_empty():
+		_hide()
 	_sim_usec += middle - start
 	_view_usec += Time.get_ticks_usec() - middle
 	_ticks += 1
@@ -90,7 +124,8 @@ func _process(_delta: float) -> void:
 	if _last > 0:
 		_record((now - _last) / 1000.0)
 	_last = now
-	if _game.phase == "results" or (_mode == "inicio" and _ticks >= START_TICKS):
+	if _game.phase == "results" or (_mode == "inicio" and _ticks >= START_TICKS) \
+			or (_mode == "vuelta" and _game.race.racers[0].distance >= _game.Race.LENGTH):
 		_report()
 		get_tree().quit()
 		_game = null
@@ -136,8 +171,8 @@ func _report() -> void:
 	print("CPU: %s. GPU: %s, %s. Corredores: %d." % [OS.get_processor_name().strip_edges(),
 		RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(),
 		_game.race.racers.size()])
-	print("Personaje: %d. Dificultad: %d. Semilla: %d. Ticks: %d." % [
-		_game.race.racers[0].character, _game.race.difficulty, _game.race.rng_seed, _ticks])
+	print("Personaje: %d. Dificultad: %d. Semilla: %d. Ticks: %d. Oculto: %s." % [
+		_game.race.racers[0].character, _game.race.difficulty, _game.race.rng_seed, _ticks, ", ".join(_hidden) if _hidden else "nada"])
 	print("\n| Zona | Fotogramas | FPS medios | Mediana (ms) | p99 (ms) | Máximo (ms) | > 16,67 ms | Render CPU (ms) | Render GPU (ms) | Llamadas máx. | Primitivas máx. |")
 	print("|---|---|---|---|---|---|---|---|---|---|---|")
 	for zone in _order:

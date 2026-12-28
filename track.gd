@@ -17,6 +17,7 @@ var _v: = PackedVector3Array()
 var _n: = PackedVector3Array()
 var _c: = PackedColorArray()
 var _clouds: MeshInstance3D
+var _pattern: ImageTexture
 var _balloons: MeshInstance3D
 var _petals: MeshInstance3D
 var _sparks: MeshInstance3D
@@ -166,21 +167,22 @@ void fragment() {
 	float grain = sample_field(ground * 26.0);
 	float chips = sample_field(ground * 4.1);
 	float field = sample_field(ground * 0.44) * 0.7 + sample_field(ground * 1.24) * 0.22 + chips * 0.08;
-	float pool = smoothstep(0.555, 0.585, field) * COLOR.a;
+	float pool = smoothstep(0.49, 0.565, field) * COLOR.a;
 	vec3 base = COLOR.rgb * (0.66 + 0.34 * grain + 0.18 * chips + 0.16 * field);
 	// Reflejo estilizado de la bóveda sin segunda cámara ni lectura de pantalla.
 	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
 	vec2 dome = ray.xz * (5.0 / max(0.23, ray.y)) + (chips - 0.5) * 0.22;
 	float cloud = sample_field(dome) * 0.75 + sample_field(dome * 2.71) * 0.25;
-	vec3 sky = mix(vec3(0.05, 0.34, 0.84), vec3(0.53, 0.81, 0.96), 1.0 - smoothstep(0.0, 0.6, ray.y));
+	vec3 sky = mix(vec3(0.03, 0.31, 0.86), vec3(0.41, 0.74, 0.98), 1.0 - smoothstep(0.0, 0.6, ray.y));
 	sky = mix(sky, vec3(0.97, 0.98, 1.0), smoothstep(0.50, 0.68, cloud));
-	float sheen = pool * (0.78 - 0.34 * clamp(ray.y, 0.0, 1.0));
+	float sheen = pool * (0.91 - 0.38 * clamp(ray.y, 0.0, 1.0));
 	ALBEDO = mix(base, sky * 0.54, sheen);
-	EMISSION = sky * sheen * 0.38;
+	EMISSION = sky * sheen * 0.48;
 	ROUGHNESS = 0.9;
 }
 """
-	wet.set_shader_parameter("pattern", ImageTexture.create_from_image(noise))
+	_pattern = ImageTexture.create_from_image(noise)
+	wet.set_shader_parameter("pattern", _pattern)
 	surface.material_override = wet
 
 func _flower_banks() -> void:
@@ -304,8 +306,23 @@ func _tree(p: Vector3, h: float, pink: = false) -> void :
 		var a: = TAU * i / 3 + 0.5
 		var b: = p + Vector3(cos(a) * 0.25, 0.64, sin(a) * 0.25) * h
 		_pole(p + UP * 0.33 * h, b, h * 0.04, h * 0.02, WOOD, 5)
-		_puff(b, Vector3(0.31, 0.29, 0.31) * h, col.lerp(high, _rand(0, 0.52)), 8)
-	_puff(p + UP * h * 0.86, Vector3(0.4, 0.34, 0.4) * h, col.lerp(high, 0.74), 8)
+		_crown(b, Vector3(0.31, 0.29, 0.31) * h, col.lerp(high, _rand(0, 0.52)))
+	_crown(p + UP * h * 0.86, Vector3(0.4, 0.34, 0.4) * h, col.lerp(high, 0.74))
+
+
+func _crown(center: Vector3, radii: Vector3, tint: Color) -> void:
+	var start := _v.size()
+	_puff(center, radii, tint, 9)
+	for i in 5:
+		var angle := TAU * i / 5 + center.x
+		var sprig := Vector3(cos(angle) * 0.76, 0.2 * sin(angle * 2.0), sin(angle) * 0.76)
+		_puff(center + sprig * radii, radii * 0.42, tint.lerp(WHITE, 0.08), 5)
+	# Funde las ramas en un solo volumen conservando pequeñas sombras locales.
+	for i in range(start, _v.size()):
+		var radial := (_v[i] - center).normalized()
+		_n[i] = _n[i].lerp(radial, 0.78).normalized()
+		_c[i] = _c[i].darkened(clampf(0.13 - radial.y * 0.21, 0.0, 0.34))
+
 
 func _tower(p: Vector3) -> void :
 	for i in 6:
@@ -314,6 +331,14 @@ func _tower(p: Vector3) -> void :
 	_pole(p + 19 * UP, p + 22 * UP, 1.9, 1.9, Color("ffe16d"), 12)
 	_pole(p + 22 * UP, p + 25 * UP, 3, 0, CORAL, 12)
 	_pole(p + 24 * UP, p + 27 * UP, 0.15, 0.15, NAVY)
+	for i in 10:
+		var rail := Vector3.RIGHT.rotated(UP, i * TAU / 10)
+		var next := rail.rotated(UP, TAU / 10)
+		var foot := p + rail * 3 + UP * 19
+		_pole(foot, foot + UP, 0.075, 0.075, NAVY, 4)
+		_pole(foot + UP, p + next * 3 + UP * 20, 0.08, 0.08, NAVY, 4)
+		var post := p + rail * 1.92 + UP * 19
+		_pole(post, post + UP * 3, 0.1, 0.1, NAVY, 4)
 
 func _mill(p: Vector3, face: Vector3) -> void :
 	_pole(p - 3 * UP, p + 10 * UP, 3.7, 1.9, WHITE, 10)
@@ -366,6 +391,10 @@ func _land() -> void :
 		p.y = -8
 		_pole(p, p + UP * 9, 17, 11, Color("987768"), 9)
 		_pole(p + UP * 9, p + UP * 10, 11, 10, MEADOW, 9)
+		for j in 8:
+			var radial := Vector3.RIGHT.rotated(UP, TAU * j / 8)
+			_puff(p + radial * 12 + UP * 4, Vector3(6,5,6), Color("567d79"))
+			_puff(p + radial * 11 + UP * 7, Vector3(5,3,5), Color("86c63d"))
 		_tower(p + 10 * UP)
 		_tree(p + Vector3(5, 10, 3), 5.0)
 
@@ -426,10 +455,114 @@ func _volcanoes() -> void:
 			_puff(smoke, Vector3.ONE * (5 + j * 2), Color("60506a").lightened(j * 0.09), 7)
 	_finish("Calderas")
 
+# Compartimos la tabla de ruido con los charcos. Sin texturas externas ni
+# capturas de la ventana, incluso con el renderizador de compatibilidad.
+func _paint(mesh: MeshInstance3D, source: String) -> void:
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = source
+	mat.set_shader_parameter("pattern", _pattern)
+	mesh.material_override = mat
+
+
+func _summer_sky() -> void:
+	# La cúpula envuelve el circuito entero sin alcanzar el plano lejano.
+	var dome := SphereMesh.new()
+	dome.radius = 540.0
+	dome.height = 1080.0
+	dome.radial_segments = 32
+	dome.rings = 16
+	_clouds = MeshInstance3D.new()
+	_clouds.mesh = dome
+	_clouds.name = "Cumulus"
+	_clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_clouds)
+	_paint(_clouds, """
+shader_type spatial;
+render_mode unshaded, cull_front, fog_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec3 direction;
+void vertex() {
+	direction = VERTEX;
+}
+float field(vec2 p) {
+	return texture(pattern, p / 128.0).r;
+}
+float billows(vec2 p) {
+	return field(p)*0.51 + field(p*2.15)*0.26 + field(p*4.3)*0.15 + field(p*9.6)*0.08;
+}
+void fragment() {
+	vec3 d = normalize(direction);
+	float elevation = max(d.y, 0.0);
+	vec3 sky = mix(vec3(0.81,0.96,1.0), vec3(0.025,0.38,0.92), smoothstep(0.0,0.52,elevation));
+	sky = mix(sky, vec3(0.035,0.23,0.7), smoothstep(0.45,0.95,elevation));
+	vec2 p = d.xz * (2.6 / (elevation+0.096));
+	// Luz de borde y base azulada a partir de dos muestras de la misma nube.
+	float density = billows(p);
+	float light = clamp(0.6 + 4.0*(density-billows(p*0.957+vec2(0.1,0.0))),0.0,1.0);
+	vec3 cloud = mix(vec3(0.43,0.69,0.97),vec3(1.0,1.0,0.99),light);
+	float rim = 1.0-smoothstep(0.52,0.61,density);
+	cloud = mix(cloud,vec3(1.0),rim*0.66);
+	float cover = smoothstep(0.477,0.555,density) * smoothstep(0.0,0.115,elevation);
+	ALBEDO = mix(sky,cloud,cover);
+}
+""")
+
+
+func _groves() -> void:
+	# Luz moteada en el follaje. Dos proyecciones evitan líneas verticales
+	# en los flancos de las copas. Mantener planos los troncos y el faro.
+	var grove := _finish("Groves")
+	_paint(grove, """
+shader_type spatial;
+render_mode specular_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec4 canopy;
+void vertex() {
+	canopy = vec4(VERTEX.xz, VERTEX.yx) + vec4(VERTEX.yy,VERTEX.zz) * vec4(0.61,-0.83,0.42,0.95);
+}
+void fragment() {
+	float patches = texture(pattern,canopy.xy * (1.7/128.0)).r;
+	patches = mix(patches, texture(pattern,canopy.zw * (1.8/128.0)).r, 0.5);
+	float leaves = texture(pattern,canopy.zw * (8.5/128.0)).r;
+	leaves = mix(leaves, texture(pattern,canopy.xy * (9.0/128.0)).r, 0.5);
+	float detail = smoothstep(0.32,0.68,patches*0.47+leaves*0.53);
+	float grass = smoothstep(0.0,0.18,COLOR.g - COLOR.r);
+	float blossom = smoothstep(0.025,0.11,COLOR.b-COLOR.g)*smoothstep(0.5,0.72,COLOR.r);
+	vec3 shade = COLOR.rgb * mix(vec3(0.55,0.79,0.88),vec3(1.23,1.11,0.98),detail);
+	ALBEDO = mix(COLOR.rgb,shade,grass);
+	ALBEDO *= 1.0 + blossom * (detail - 0.5) * 0.45;
+	ROUGHNESS = 0.95;
+}
+""")
+
+
 func _sea() -> void :
 	var a: = Vector3(730, -8.6, 730)
 	var b: = Vector3(-730, -8.6, 730)
 	_quad(a, b, Vector3(-730, -8.6, -730), Vector3(730, -8.6, -730), Color("069fbb"))
+	var water := _finish("Ocean")
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_paint(water, """
+shader_type spatial;
+render_mode unshaded;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec2 sea;
+void vertex() {
+	sea = VERTEX.xz;
+}
+void fragment() {
+	vec2 p = sea * vec2(0.008,0.018);
+	float swell = texture(pattern,p + vec2(0.0,TIME*0.005)).r;
+	float chop = texture(pattern,p.yx*2.4 - vec2(TIME*0.011,0.0)).r;
+	float waves = swell * 0.64 + chop*0.36;
+	float reef = texture(pattern,sea*0.00055).r;
+	vec3 water = mix(vec3(0.01,0.39,0.77),vec3(0.06,0.90,0.84),reef*0.62+waves*0.38);
+	float grazing = pow(1.0-clamp(dot(VIEW,NORMAL),0.0,1.0),5.0);
+	water = mix(water,vec3(0.42,0.8,1.0),grazing*0.48);
+	ALBEDO = mix(water,vec3(0.92,1.0,1.0),smoothstep(0.74,0.90,waves));
+}
+""")
 	for i in 560:
 		var p: = pos(_rand(0, 800), _rand(17, 140))
 		p.y = -8.56
@@ -439,23 +572,46 @@ func _sea() -> void :
 	for i in range(0, 800, 37):
 		var p: = pos(i, _rand(51, 103))
 		p.y = -8.54
-		_pole(p, p + UP, 3.8, 4.7, WOOD, 8)
-		_pole(p, p + UP * 11, 0.13, 0.11, WHITE)
-		var side: = (_right(i) + Vector3.FORWARD * 0.35).normalized().cross(UP)
+		var broadside := (_right(i) + Vector3.FORWARD * 0.35).normalized()
+		var axis := broadside.cross(UP)
+		var paint := CORAL if i % 2 else Color("009fc9")
+		_pole(p, p + UP * 13, 0.12, 0.09, NAVY)
 		for j in [-1, 1]:
-			var end: Vector3 = side * j
-			var foot: = p + UP * 1.7
-			_tri(foot, foot + UP * 8, foot + end * 4, WHITE, _right(i) * j)
-			_tri(foot, foot + UP * 8, foot + end * 4, WHITE, - _right(i) * j)
-			_tri(foot, foot + end * 4, foot + end * 2 - UP * 0.6, CORAL, _right(i) * j)
+			var end: Vector3 = axis * j
+			var foot := p + UP * 2.2 + end * 0.18
+			var boom := end * (4.4 if j > 0 else 3.7)
+			var peak := foot + UP * (10.4 if j > 0 else 8.3)
+			var cabin := p + UP * 1.7
+			_tri(cabin - broadside * 1.45, cabin + broadside * 1.45, p + end * 6 + UP * 1.85, WOOD)
+			for side in [-1, 1]:
+				var face: Vector3 = broadside * side
+				var keel := p + UP * 0.1 + face
+				var deck := p + UP * 1.35 + face * 1.45
+				_quad(keel, p + end * 4.3, p + end * 6 + UP * 1.5, deck, NAVY, face)
+				_quad(deck, p + end * 6 + UP * 1.5, p + end * 6 + UP * 1.85, deck + UP * 0.35, WHITE, face)
+				var luff := foot.lerp(peak, 0.15)
+				var leech := (foot + boom).lerp(peak, 0.15)
+				_quad(foot, foot + boom, leech, luff, paint, face)
+				_tri(luff, leech, peak, WHITE, face)
 	for i in 22:
 		var angle: = TAU * i / 22
 		var p: = Vector3(cos(angle), 0, sin(angle)) * _rand(290, 400)
 		p.y = -10
 		var h: = _rand(24, 92)
-		_pole(p, p + UP * h, 55, 18, Color("23738a"), 8)
-		_pole(p + UP * h, p + UP * (h + 9), 18, 6, Color("8fc795"), 8)
-		_pole(p + Vector3(39, 0, 9), p + Vector3(39, h * 0.5, 9), 34, 11, Color("328795"), 7)
+		# Escarpes escalonados con vegetación y peñascos secundarios.
+		var top := p + UP * h
+		var ledge := p + UP * h * 0.73
+		_pole(p, ledge, 53, 39, Color("416f89"), 11)
+		_pole(ledge, ledge + UP * 3, 39, 36, MEADOW, 11)
+		_pole(ledge + Vector3(6,0,6), top, 31, 22, Color("537c88"), 9)
+		_puff(top, Vector3(23, 8, 23), Color("95d24c"), 9)
+		for k in 5:
+			var axis := Vector3.RIGHT.rotated(UP, k * TAU / 5 + i)
+			var base := p + axis * 42
+			var summit := base + UP * h * (0.45 + 0.18 * sin(k * 3.61 + i))
+			_pole(base, summit, 24, 16, Color("418197"), 7)
+			_puff(summit, Vector3(17, 7, 17), Color("6dc669"), 7)
+
 
 func build() -> void :
 	_rng.seed = 733
@@ -469,18 +625,10 @@ func build() -> void :
 	_sea()
 	_finish("Lagoon").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_land()
-	_finish("Groves")
+	_groves()
 	_cave()
 	_volcanoes()
-	for i in 48:
-		var angle: = TAU * i / 48
-		var p: = Vector3(cos(angle), 0, sin(angle)) * _rand(145, 355)
-		p.y = _rand(49, 109)
-		for j in 5:
-			var offset: = Vector3(8 * j, 0, 0).rotated(UP, - angle + PI * 0.5)
-			_puff(p + offset, Vector3(15, _rand(6, 16), 15), Color("fffefd"), 7)
-	_clouds = _finish("Cumulus")
-	_clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_summer_sky()
 	# Semilla independiente de la carretera y los obstáculos.
 	_rng.seed = 6021
 	_festival()
@@ -492,7 +640,7 @@ func build() -> void :
 
 func _process(delta: float) -> void :
 	if _clouds:
-		_clouds.rotate_y(delta * 0.006)
+		_clouds.rotate_y(delta * 0.0025)
 		_weather += delta
 		_current.set_shader_parameter("clock", _weather)
 		_surf.set_shader_parameter("clock", _weather)

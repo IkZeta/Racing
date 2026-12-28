@@ -6,6 +6,12 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 [Galería de las 36 formas](roadmap/arte/etapas/index.html) · Las pisadas cambian entre asfalto, pétalos, roca con eco y ceniza.
 
+## 0.2 Pre6
+
+H o cruceta arriba abre las [repeticiones](replay/README.md). Al terminar una carrera normal, V o Y reproduce la última. J o cruceta abajo abre los [cuatro retos](practice/README.md). También puedes pulsar los botones del menú con el ratón. Esc o B regresa desde el reproductor o el selector de retos. P o Start conserva el tutorial guiado.
+
+L o R3 abre la [sala LAN](net/README.md) para dos jugadores. Intro crea una partida y U permite unirse por IP local. El servidor solo arranca al crear la sala.
+
 ## Primera prueba de la 0.2
 
 [Escenarios y defensa en imágenes](roadmap/capturas/README.md). La costa, los cerezos, los cristales y la lava conservan la misma trazada. Al recibir un aviso, aparta al corredor al menos 1,8 m del punto de mira durante los 0,7 s anteriores al impacto o pulsa el bloqueo. Un bloqueo acertado tarda cinco segundos en recargarse. Las rocas se siguen saltando.

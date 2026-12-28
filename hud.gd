@@ -81,7 +81,13 @@ func title():
 	controls_line(583, [[key_of("jump"), "Saltar"], [key_of("dash"), "Impulso"], [key_of("block"), "Bloquear"]])
 	controls_line(616, [[key_of("attack"), "Atacar"], [key_of("evolve"), "Evolucionar"], ["START" if game.show_pad else "ESC", "Pausa"]])
 	text_at(68, 660, ("BACK" if game.show_pad else "O") + "   Cambiar controles", 18, AQUA)
-	text_at(330, 660, ("START" if game.show_pad else "P") + "   Practicar", 18, AQUA)
+	text_at(330, 660, ("START" if game.show_pad else "P") + "   Tutorial", 18, AQUA)
+	plate(65, 670, 225, 38, GLASS)
+	plate(325, 670, 180, 38, GLASS)
+	plate(534, 670, 162, 38, GLASS)
+	center(615, 696, ("R3" if game.show_pad else "L") + "    SALA LAN", 17, AQUA)
+	center(177, 696, ("↑" if game.show_pad else "H") + "    REPETICIONES", 17, WHITE)
+	center(415, 696, ("↓" if game.show_pad else "J") + "    RETOS", 17, SUN)
 	plate(790, 30, 446, 96)
 	text_at(820, 61, "DIFICULTAD", 18, WHITE, SPEED)
 	text_at(1136, 60, "LB / RB" if game.show_pad else "Q / E", 16, AQUA)
@@ -204,7 +210,8 @@ func ability(x, action, label, seconds, duration, tint):
 	var key = key_of(action)
 	var ready_now = seconds <= 0
 	var color = tint if ready_now else Color("bad0e4")
-	draw_set_transform(Vector2(x, 625))
+	var primary: bool = action == "dash" or action == "attack"
+	draw_set_transform(Vector2(x, 625 if primary else 641), 0.0, Vector2.ONE if primary else Vector2.ONE * 0.78)
 	disc(Vector2.ZERO, 39, GLASS)
 	disc(Vector2.ZERO, 28, INK.lerp(color, 0.19))
 	draw_arc(Vector2.ZERO, 34, -PI / 2, -PI / 2 + TAU * clampf(1.0 - seconds / duration, 0, 1), 56, color, 4, true)
@@ -226,12 +233,30 @@ func ability(x, action, label, seconds, duration, tint):
 	draw_set_transform(Vector2.ZERO)
 
 func wind_lines():
-	for k in 38:
-		var angle = 2.4 * k
-		var v = Vector2(cos(angle) * 1.8, sin(angle))
-		var t = fmod(game.clock * 1.9 + k * 0.732, 1.0)
-		var a = Vector2(640, 340) + v * (214.0 + 240 * t)
-		draw_line(a, a + v * (60 * t + 15), Color(0.82, 1, 1, 0.64 * t), 2.5 * t + 0.5, true)
+	var hero = game.race.racers[0]
+	var tint: Color = COLORS[hero.character].lerp(WHITE, 0.3)
+	var origin := Vector2(640.0 + game.camera_bank * 48.0, 318.0)
+	var power: float = game.rush_mix
+	# El anillo de arranque sale del centro antes de que se disipe la estela.
+	var u := clampf(game.impulse_age / 0.42, 0.0, 1.0)
+	if u < 1.0 and hero.incoming.is_empty():
+		var radius := 105.0 + 420.0 * u * u
+		var opacity := sin(PI * sqrt(u))
+		for k in 3:
+			var a := u * 1.6 + k * TAU / 3.0
+			draw_arc(origin, radius, a, a + 1.85, 44, Color(tint, opacity * 0.33), 12.0, true)
+			draw_arc(origin, radius, a, a + 1.65, 44, Color(WHITE, opacity * 0.86), 2.5, true)
+	for k in 60:
+		var ray := Vector2.from_angle(2.4 * k) * Vector2(1.78, 1.0)
+		var t := fmod(float(game.clock) * (1.7 + 0.17 * (k % 4)) + k * 0.732, 1.0)
+		if t < 0.005 or power < 0.02:
+			continue
+		var a := origin + ray * (157.0 + 278.0 * t)
+		var b := a + ray * (22.0 + 105.0 * t) * power
+		var ink := Color(tint if k % 3 == 0 else WHITE, power * 0.62 * sin(t * PI))
+		draw_line(a, b, ink, 0.8 + 1.7 * t, true)
+		if k % 4 == 0:
+			draw_line(a.lerp(b, 0.42), b, Color(tint, ink.a * 0.33), 5.0, true)
 
 func attack_hint():
 	var sim = game.race
@@ -341,7 +366,7 @@ func tutorial_results():
 func dashboard():
 	var sim = game.race
 	var p = sim.racers[0]
-	if p.boost > 0:
+	if game.rush_mix > 0.02 or game.impulse_age < 0.42:
 		wind_lines()
 	identity(p)
 	speedometer(p)
@@ -358,8 +383,8 @@ func dashboard():
 		else:
 			center(980, 82, "%d.º" % sim.rank_of(0), 42, SUN)
 			text_at(1017, 84, "/12", 17)
-	ability(902, "block", "BLOQUEO", p.block_cd, game.Race.BLOCK_COOLDOWN, AQUA)
-	ability(1002, "jump", "SALTO", 0, 1, WHITE)
+	ability(936, "block", "BLOQUEO", p.block_cd, game.Race.BLOCK_COOLDOWN, AQUA)
+	ability(1014, "jump", "SALTO", 0, 1, WHITE)
 	var dash_label = TRAVEL[game.Race.travel_kind(p.character)] if p.stage else "IMPULSO"
 	if game.Race.can_wire(p) or game.Race.travel_mode(p) == "wire":
 		dash_label = "CABLE"
@@ -445,7 +470,10 @@ func results():
 		text_at(495, y, NAMES[r.character], 18)
 		text_at(604, y, type_label(r.character,r.stage), 13, game.colors[i])
 		text_at(730, y, timer(r.finish) if r.finish > 0 else "En pista", 19)
-	center(640, 605, ("A   Repetir       B   Inicio" if game.show_pad else "ENTER   Repetir       ESC   Inicio"), 21, AQUA, BOLD)
+	var options := "A   Repetir       B   Inicio" if game.show_pad else "ENTER   Repetir       ESC   Inicio"
+	if game.get("saved_path"):
+		options += "       %s   Ver carrera" % ("Y" if game.show_pad else "V")
+	center(640, 605, options, fit(options, 20, 565), AQUA, BOLD)
 
 func _draw():
 	if game.phase == "title":

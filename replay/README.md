@@ -30,9 +30,9 @@ Las marcas de color de la línea de tiempo son las llegadas a meta.
 - `perspective.gd`: presenta la carrera desde cualquier puesto como si fuera el 0.
 - `replay.gd` y `overlay.gd`: escena y panel. `recorder.gd`: partida normal con grabación.
 
-## Integrarlo en el juego
+## Juego principal
 
-`recorder.gd` contiene todo lo necesario: crear la cinta con `Tape.begin(race)` antes del primer tick, llamar a `tape.add(race, {0: orden})` después de cada uno y a `tape.save()` en la meta. Al llevarlo a `main.gd` basta con mover esas líneas a `advance()`.
+El juego graba automáticamente las carreras normales. Pulsa H o cruceta arriba en el título, o V o Y tras cruzar la meta. Esc o B vuelve al inicio.
 
 ## Límites
 

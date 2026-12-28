@@ -243,7 +243,7 @@ func check_scene(made: Dictionary) -> void:
 
 # La partida normal guarda la carrera al llegar a meta y se puede volver a ver.
 func check_recorder() -> void:
-	game = load("res://replay/recorder.tscn").instantiate()
+	game = load("res://main.tscn").instantiate()
 	game.folder = FOLDER.path_join("juego")
 	root.add_child(game)
 	game.set_physics_process(false)
@@ -262,6 +262,8 @@ func check_recorder() -> void:
 	check(playback.mismatch == -1, "la partida se repite igual")
 	playback.seek(end.tick)
 	check(playback.race.snapshot() == end, "mismo resultado que en la partida")
+	game.restart("title")
+	check(game.saved_path.is_empty(), "se descarta el acceso al resultado anterior")
 	game.queue_free()
 	await create_timer(0.25).timeout
 

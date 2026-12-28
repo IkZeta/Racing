@@ -2,6 +2,7 @@ extends "res://tests/harness.gd"
 
 func run() -> void:
 	var game = load("res://main.tscn").instantiate()
+	game.folder = "" # No guardar la partida de prueba en la colección del jugador.
 	root.add_child(game)
 	game.set_physics_process(false)
 	for i in 12:

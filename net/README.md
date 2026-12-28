@@ -2,7 +2,7 @@
 
 ## Sala LAN para dos (T046)
 
-Dos jugadores en la misma red corren contra diez rivales de la IA. Es una escena independiente del menú:
+Dos jugadores en la misma red corren contra diez rivales de la IA. L o R3 abre la sala desde el título. Esc o B vuelve al inicio. También se puede abrir la escena directamente.
 
 ```sh
 godot --path . res://net/lobby.tscn             # partida en red local

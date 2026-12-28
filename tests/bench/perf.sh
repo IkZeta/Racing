@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 # Exporta el ejecutable x64 de Windows y mide una carrera completa por zona.
-# Uso, en Git Bash: GODOT=/ruta/a/godot tests/bench/perf.sh [libre|real|inicio] [ejecuciones]
+# Uso, en Git Bash: GODOT=/ruta/a/godot tests/bench/perf.sh [libre|real|inicio|vuelta] [ejecuciones]
 # Usa una carpeta de datos nueva: la primera ejecución mide un arranque sin
 # sombreadores en caché de Godot y las siguientes los reutilizan. En modo inicio
 # cada ejecución es una pareja: arranque en frío y arranque en caliente.
 # BIN=/ruta/Rafaga.exe mide un ejecutable ya exportado con export-release.
+# SIN=hud,Asphalt oculta partes para saber cuánto cuestan. Ver perf.gd.
 set -eu
 cd "$(dirname "$0")/../.."
 godot="${GODOT:-godot}"
 mode="${1:-libre}"
 case "$mode" in
-    libre|real|inicio) ;;
-    *) echo "Usa libre, real o inicio" >&2; exit 2 ;;
+    libre|real|inicio|vuelta) ;;
+    *) echo "Usa libre, real, inicio o vuelta" >&2; exit 2 ;;
 esac
 runs="${2:-1}"
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || { echo "Se necesita un número positivo de ejecuciones" >&2; exit 2; }
@@ -32,7 +33,7 @@ printf '[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_n
 
 measure() { # nombre del registro
     log="$out/perfil-$1.log"
-    "$out/Rafaga.exe" --log-file "$(cygpath -m "$PWD")/$log" -- "$mode" >/dev/null 2>&1 || true
+    "$out/Rafaga.exe" --log-file "$(cygpath -m "$PWD")/$log" -- "$mode" "--sin=${SIN:-}" >/dev/null 2>&1 || true
     if grep -E 'ERROR' "$log" || ! grep -q '^Inicio hasta' "$log"; then
         echo "Perfil incompleto o con errores: $log" >&2
         exit 1

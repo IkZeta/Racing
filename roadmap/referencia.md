@@ -8,10 +8,16 @@ Vídeo privado de 40 s a 1280 × 720 y 60 imágenes por segundo. Cada número f 
 | 3,67–4,18 s · f0220, f0228 | En menos de 0,15 s se abre un aro cálido, aparecen trazos en los bordes y el personaje ocupa menos pantalla. La estela dura más que el aro. | T049 separa arranque, velocidad sostenida y recuperación. Reservar la zona central para la pista. Mantener km/h calculados por la simulación. |
 | 4,5–6,5 s · f0330, f0390 | Partículas convergentes, destello de color y figura con otra altura y extremidades. La carrera sigue. | T020 y T052 distinguen anatomía y movimiento. Un pulso breve señala la evolución sin detener al corredor. |
 | 6,5–10 s · f0489 | Vegetación en primer plano, talud a media distancia, mar, acantilados y nubes lejanas. Las manchas húmedas alternan con asfalto oscuro. | T048 separa planos por contraste y niebla. Vegetación agrupada y brillos localizados. Mantener visibles piedras y orbes. |
-| 10,5–17 s · f0630, f0690, f0720, f0780, f0960 | Salto desde la carretera, entrada con espuma, tronco horizontal, doble estela y puntos de paso. Los veleros y el faro dan escala. | T049 usa espuma en V y una cámara baja. T050 compara la entrada y el avance. Reservar el rediseño del tramo de agua para una decisión de trazado. |
+| 10,5–17 s · f0630, f0690, f0720, f0780, f0960 | Salto desde la carretera, entrada con espuma, tronco horizontal, doble estela y puntos de paso. Los veleros y el faro dan escala. | T049 usa espuma en V y una cámara baja. T050 compara la entrada y el avance. En T054 la carretera sigue abierta al lado del agua. |
 | 18–23,5 s · f1200, f1310, f1390 | El plano lateral enseña la forma adulta. En vuelo se abre el horizonte y las puntas de las alas dejan trazos que difieren del rastro acuático. | Conservar el control y elevar la mirada en vuelo. T052 alternará aleteo y planeo. |
 | 24–29,9 s · f1470, f1550, f1674, f1734 | Pétalos, estelas verdes y oscurecimiento anticipan el impulso. El color informa del elemento y de la transición. | Unificar la paleta con la identidad del corredor. Evitar flashes a pantalla completa y preservar las advertencias. |
 | 30–40 s · f1914, f2000, f2214, f2364 | En agua y aire se repiten el anillo, las líneas divergentes y el retorno gradual. El indicador de velocidad permanece fijo. | T049 y T051 coordinan cámara, partículas y viento. T053 mide coste con doce corredores. |
+
+## Libertad de carrera
+
+Entre 8,70 y 9,70 s la carretera atraviesa una abertura en el acantilado junto a una cascada. El agua se ve debajo. A los 10,03 s aparece un aviso de distancia de acceso. A los 10,85 s la calzada continúa hacia los cerezos. A los 11,05 s la criatura cruza el borde derecho, vuela brevemente sobre el agua y deja una sombra separada antes de la espuma de las 12 s. Entre 12 y 17 s sigue orbes y aros entre veleros y arcos de roca. El corte de 17,36 s devuelve la acción a otra criatura en la carretera, cerca del mismo faro. No se ve el empalme final del agua.
+
+A los 20,80–21,30 s el vuelo se separa a la izquierda mientras el camino sigue entre cerezos. A los 25,57 s la ruta terrestre atraviesa esos árboles. A los 27,57 s hay un puente con banderines. Entre 33,80 y 34,75 s se ven mar, arrecifes y la carretera a distinta altura. La dirección del proyecto es que el corredor elija trayectorias entre referencias del paisaje. T054 abre la costa. T055 y T056 amplían después la navegación y el vuelo.
 
 ## Interfaz y jugabilidad
 

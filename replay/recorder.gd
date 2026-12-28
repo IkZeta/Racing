@@ -8,8 +8,15 @@ var saved_path := ""
 var _taped
 
 
+func restart(state) -> void:
+	saved_path = ""
+	tape = null
+	_taped = null
+	super(state)
+
+
 func advance(dt, cmd) -> void:
-	var normal: bool = not get("time_trial") and not (get("tutorial") and get("tutorial").active)
+	var normal: bool = not time_trial and not tutorial.active and not folder.is_empty()
 	if normal and race != _taped:
 		_taped = race
 		saved_path = ""
@@ -24,8 +31,44 @@ func advance(dt, cmd) -> void:
 		tape = null
 
 
+func _open_mode(replay: bool) -> void:
+	get_tree().change_scene_to_file("res://replay/replay.tscn" if replay else "res://practice/practice.tscn")
+
+
 func _unhandled_key_input(ev) -> void:
-	if phase == "results" and saved_path and ev.pressed and not ev.echo and ev.keycode == KEY_V:
-		get_tree().change_scene_to_file("res://replay/replay.tscn")
-		return
+	if focused and not controls_menu.visible and ev.pressed and not ev.echo:
+		if phase == "title" and ev.keycode == KEY_L:
+			get_tree().change_scene_to_file("res://net/lobby.tscn")
+			return
+		if phase == "title" and ev.keycode in [KEY_H, KEY_J]:
+			_open_mode(ev.keycode == KEY_H)
+			return
+		if phase == "results" and saved_path and ev.keycode == KEY_V:
+			_open_mode(true)
+			return
+	super(ev)
+
+
+func _input(ev) -> void:
+	if focused and not controls_menu.visible:
+		if ev is InputEventJoypadButton and ev.pressed:
+			if phase == "title" and ev.button_index == JOY_BUTTON_RIGHT_STICK:
+				get_tree().change_scene_to_file("res://net/lobby.tscn")
+				return
+			if phase == "title" and ev.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN]:
+				_open_mode(ev.button_index == JOY_BUTTON_DPAD_UP)
+				return
+			if phase == "results" and saved_path and ev.button_index == JOY_BUTTON_Y:
+				_open_mode(true)
+				return
+		if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if Rect2(534, 670, 162, 38).has_point(ev.position):
+				get_tree().change_scene_to_file("res://net/lobby.tscn")
+				return
+			if Rect2(65, 670, 225, 38).has_point(ev.position):
+				_open_mode(true)
+				return
+			if Rect2(325, 670, 180, 38).has_point(ev.position):
+				_open_mode(false)
+				return
 	super(ev)

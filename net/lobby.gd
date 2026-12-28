@@ -269,7 +269,7 @@ func back() -> void:
 	if screen == ADDRESS:
 		screen = MENU
 	elif screen == MENU:
-		get_tree().quit()
+		get_tree().change_scene_to_file("res://main.tscn")
 	elif in_race() and not leaving:
 		leaving = true
 		_clear_controls()

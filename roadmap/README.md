@@ -26,7 +26,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 
 ### Cola de Claude Code tras Pre5
 
-T036 a T044 integradas. Codex Local conecta las escenas de T043 y T044 y dirige T047 a T049 y el arte. [Dirección visual](referencia.md). Usa worktrees separados desde origin/main. Incluye pruebas y documentación. Verifica cada push y continúa con la siguiente tarea independiente. T045 requiere Pre5 integrada. Codex conecta las escenas al menú. Evita main.gd, hud.gd y runner.gd.
+T036 a T046 integradas. T046 verificada en localhost. Codex Local conecta las escenas de T043 y T044 y dirige T047 a T049 y el arte. [Dirección visual](referencia.md). Usa worktrees separados desde origin/main. Incluye pruebas y documentación. Verifica cada push y continúa con la siguiente tarea independiente. T045 requiere Pre5 integrada. Codex conecta las escenas al menú. Evita main.gd, hud.gd y runner.gd.
 
 | ID | Rama | Alcance |
 |---|---|---|
@@ -37,6 +37,7 @@ T036 a T044 integradas. Codex Local conecta las escenas de T043 y T044 y dirige 
 | T050 | claude/comparador-visual | Tras T045 y T046, o si están bloqueadas. Solo tests/visual/ y tests/visual_test.gd. Comparar Pre5 y Pre6 sin cambiar el juego. |
 | T051 | claude/audio-velocidad | Tras T050 o independiente. Solo audio/ y tests/speed_audio_test.gd. Entregar módulo con ejemplo de uso para que Codex Local lo conecte. |
 | T053 | claude/perfil-pre6 | Tras T045 y Pre6 publicada. Solo tests/bench/ y tests/. Usar la misma RTX, configuración y vistas para comparar. Informar antes de tocar el renderizado. |
+| T057 | claude/rutas-abiertas | Tras T054. Solo tests/routes/ y tests/routes_test.gd. Comparar IA, cambios de superficie y restauración. |
 
 T024 validada en local con ENet sobre UDP. El prototipo se ejecuta en tests/net_local.sh y está separado de la carrera offline. T029 espera a T020. Codex mantiene la integración del arte y las versiones de Windows.
 
