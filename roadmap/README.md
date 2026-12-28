@@ -26,7 +26,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 
 ### Cola de Claude Code tras Pre5
 
-T036 a T045 integradas. T046 en revisión. Codex Local conecta las escenas de T043 y T044 y dirige T047 a T049 y el arte. [Dirección visual](referencia.md). Usa worktrees separados desde origin/main. Incluye pruebas y documentación. Verifica cada push y continúa con la siguiente tarea independiente. T045 requiere Pre5 integrada. Codex conecta las escenas al menú. Evita main.gd, hud.gd y runner.gd.
+T036 a T046 integradas. T046 verificada en localhost. Codex Local conecta las escenas de T043 y T044 y dirige T047 a T049 y el arte. [Dirección visual](referencia.md). Usa worktrees separados desde origin/main. Incluye pruebas y documentación. Verifica cada push y continúa con la siguiente tarea independiente. T045 requiere Pre5 integrada. Codex conecta las escenas al menú. Evita main.gd, hud.gd y runner.gd.
 
 | ID | Rama | Alcance |
 |---|---|---|
