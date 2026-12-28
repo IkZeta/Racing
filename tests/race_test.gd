@@ -8,6 +8,7 @@ func run() -> void:
 		check(r.racers.size() == 12, "doce corredores")
 		r.racers[1].distance = 1.0
 		r._attack(0)
+		r._resolve_attack(1, Race.ATTACK_DELAY, false)
 		check(r.racers[1].stun > 0.0, "el ataque del personaje %d aturde" % i)
 		check(r._ai(1, 100.0).throttle == 1.0, "la IA rezagada acelera a fondo")
 	var race = Race.new(7)

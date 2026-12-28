@@ -23,6 +23,7 @@ func elements() -> void:
 		for defender in range(3):
 			var race = duel(attacker, defender + 3)
 			race._attack(0)
+			race._resolve_attack(1, Race.ATTACK_DELAY, false)
 			check(is_equal_approx(race.racers[1].stun, durations[attacker][defender]),
 				"duración del golpe de %d contra %d" % [attacker, defender + 3])
 
@@ -44,6 +45,9 @@ func protection(race: RefCounted, seconds: float, label: String) -> void:
 	race._act(1, TICK, {})
 	check(target.guard == 0.0, label + ": protección agotada")
 	race._act(2, TICK, {"attack": true})
+	check(not target.incoming.is_empty(), label + ": aviso tras la protección")
+	if not target.incoming.is_empty():
+		race._resolve_attack(1, Race.ATTACK_DELAY, false)
 	check(target.stun > 0.0 and race.racers[2].attack_cd > 0.0, label + ": vulnerable otra vez")
 
 
@@ -51,6 +55,7 @@ func run() -> void:
 	elements()
 	var race = duel(0, 5)
 	race._attack(0)
+	race._resolve_attack(1, Race.ATTACK_DELAY, false)
 	protection(race, 2.2, "inmunidad tras impacto")
 
 	race = duel(0, 1)

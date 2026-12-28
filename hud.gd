@@ -49,7 +49,7 @@ func title():
 	plate(303, 441 + pulse, 117, 39, INK, 7)
 	center(361, 467 + pulse, ("A  ›" if game.show_pad else "ENTER  ›"), 19, WHITE)
 	text_at(68, 562, ("RT   Acelerar       Stick   Moverse       LT   Frenar" if game.show_pad else "W   Acelerar       A / D   Moverse       S   Frenar"), 18)
-	text_at(68, 599, ("A   Saltar       RB   Impulso" if game.show_pad else "ESPACIO   Saltar       SHIFT   Impulso"), 18)
+	text_at(68, 599, ("A   Saltar       RB   Impulso       LB   Bloquear" if game.show_pad else "ESPACIO   Saltar       SHIFT   Impulso       C   Bloquear"), 18)
 	text_at(68, 636, ("X   Atacar       Y   Evolucionar       START   Pausa" if game.show_pad else "F   Atacar       E   Evolucionar       ESC   Pausa"), 18)
 	plate(790, 30, 446, 96)
 	text_at(820, 61, "DIFICULTAD", 18, WHITE, SPEED)
@@ -112,6 +112,32 @@ func attack_hint():
 	text_at(1103, 606, "ALCANCE %d m" % limit, 15, WHITE, BOLD)
 
 
+func incoming_hint(p):
+	var shot = p.incoming
+	var clear: bool = absf(p.lane - shot.lane) >= game.Race.DODGE_WIDTH
+	var tint := AQUA if clear else Color("ff715b")
+	var name_tag: String = NAMES[game.race.racers[shot.source].character].to_upper()
+	var label := "FUERA DE ALCANCE" if clear else "ATAQUE DE " + name_tag
+	var tip := "Mantén el carril" if clear else ("Stick    Esquivar" if game.show_pad else "A / D    Esquivar")
+	if not clear and p.block_cd <= 0.0:
+		tip += "       LB    Bloquear" if game.show_pad else "       C    Bloquear"
+	plate(441, 80, 398, 77, GLASS, 13)
+	plate(441, 80, 19, 77, tint, 13)
+	center(640, 111, label, 23, tint)
+	center(640, 139, tip, 17, WHITE, BOLD)
+	var left: float = clampf(shot.remaining / game.Race.ATTACK_DELAY, 0.0, 1.0)
+	draw_rect(Rect2(465, 153, 350 * left, 4), tint)
+	# Indicar las salidas posibles incluso en los bordes de la pista.
+	if not clear:
+		for side in [-1, 1]:
+			if absf(shot.lane + side * game.Race.DODGE_WIDTH) > game.Race.EDGE:
+				continue
+			var x: float = 640.0 + side * (114.0 + 34.0 * (1.0 - left))
+			var chevron := PackedVector2Array([Vector2(x, 417), Vector2(x + 16 * side, 434), Vector2(x, 451)])
+			draw_polyline(chevron, INK, 12, true)
+			draw_polyline(chevron, tint, 6, true)
+
+
 func dashboard():
 	var sim = game.race
 	var p = sim.racers[0]
@@ -142,12 +168,15 @@ func dashboard():
 	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
 	if pct > 0.02:
 		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
+	ability(463, ("LB" if game.show_pad else "C"), "BLOQUEO", p.block_cd, AQUA)
 	ability(662, ("A" if game.show_pad else "ESP"), "SALTO", 0, WHITE)
 	ability(861, ("RB" if game.show_pad else "SHIFT"), "IMPULSO", p.dash_cd, SUN)
 	ability(1060, ("X" if game.show_pad else "F"), "RÁFAGA", p.attack_cd, AQUA)
 	if game.phase == "racing":
 		attack_hint()
-	if game.message_left > 0:
+	if game.phase == "racing" and not p.incoming.is_empty():
+		incoming_hint(p)
+	elif game.message_left > 0:
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
 	if game.phase == "count":
 		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)

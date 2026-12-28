@@ -23,10 +23,10 @@ var clock: = 0.0
 var message: = ""
 var message_left: = 0.0
 var presses: = {}
-var input_keys: = {KEY_SPACE: "jump", KEY_SHIFT: "dash", KEY_F: "attack", KEY_E: "evolve"}
+var input_keys: = {KEY_SPACE: "jump", KEY_SHIFT: "dash", KEY_F: "attack", KEY_E: "evolve", KEY_C: "block"}
 
 const PAD_ACTIONS := {
-	JOY_BUTTON_A: "jump", JOY_BUTTON_X: "attack",
+	JOY_BUTTON_A: "jump", JOY_BUTTON_X: "attack", JOY_BUTTON_LEFT_SHOULDER: "block",
 	JOY_BUTTON_Y: "evolve", JOY_BUTTON_RIGHT_SHOULDER: "dash"
 }
 var resume_phase := "racing"
@@ -327,7 +327,7 @@ func advance(dt, cmd):
 		effects.event(event, actors, colors)
 		if a == 0 or b == 0:
 			if event.kind == "attack":
-				effects.sound("cast" + str(Race.ELEMENTS[race.racers[a].character]))
+				effects.sound("alert" if b == 0 else "cast" + str(Race.ELEMENTS[race.racers[a].character]))
 			else:
 				effects.sound(event.kind)
 			match event.kind:
@@ -337,6 +337,8 @@ func advance(dt, cmd):
 						notify_player("¡Salta las rocas!" if a == 0 else "Golpe de " + Hud.NAMES[race.racers[a].character])
 					else:
 						notify_player("¡Impacto en " + Hud.NAMES[race.racers[b].character] + "!")
+				"block": notify_player("¡Bloqueado!" if b == 0 else "Bloqueo de " + Hud.NAMES[race.racers[b].character])
+				"dodge": notify_player("¡Esquivado!" if b == 0 else Hud.NAMES[race.racers[b].character] + " ha esquivado")
 				"finish": phase = "results"
 
 func update_camera(hero, dt):

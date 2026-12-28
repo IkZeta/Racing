@@ -29,6 +29,9 @@ func expect_target(label: String, rivals: Array, expected: int, character := 0) 
 			targets.append(event.target)
 	check(targets == ([] if expected == -1 else [expected]), "%s: objetivos %s" % [label, targets])
 	for i in range(1, race.racers.size()):
+		check(race.racers[i].incoming.is_empty() == (i != expected), "%s: aviso al puesto %d" % [label, i])
+		if not race.racers[i].incoming.is_empty():
+			race._resolve_attack(i, Race.ATTACK_DELAY, false)
 		check((race.racers[i].stun > 0.0) == (i == expected), "%s: aturdimiento del puesto %d" % [label, i])
 	check((race.racers[0].attack_cd > 0.0) == (expected != -1), "%s: recarga" % label)
 	if expected == -1:
@@ -56,6 +59,9 @@ func run() -> void:
 	for i in range(1, race.racers.size()):
 		idle[i] = {}
 	race.step(TICK, {"attack": true}, idle)
+	check(race.racers[2].stun == 0.0 and not race.racers[2].incoming.is_empty(), "avisar antes de aturdir")
+	for tick in range(roundi(Race.ATTACK_DELAY / TICK) - 1):
+		race.step(TICK, {}, idle)
 	check(race.racers[1].stun == 0.0 and race.racers[2].stun > 0.0, "ataque desde step()")
 
 	# Comportamiento acordado: el escudo no protege de las rocas.

@@ -59,6 +59,7 @@ func build(track, race, scale_factor):
 
 	var presets = {"tick": [550, 470, 0.12], "go": [760, 1160, 0.34], "pickup": [740, 1550, 0.15], "jump": [200, 590, 0.14], "attack": [1040, 145, 0.23], "hit": [148, 42, 0.31], "evolve": [380, 1670, 0.75], "dash": [108, 430, 0.28], "finish": [310, 1140, 0.6]}
 	presets.merge({"cast0": [330, 1750, 0.22], "cast1": [245, 42, 0.36], "cast2": [870, 240, 0.32], "step": [145, 44, 0.075]})
+	presets.merge({"alert": [1150, 620, 0.19], "block": [280, 1370, 0.24], "dodge": [580, 110, 0.13]})
 	build_wind()
 	for key in presets:
 		var preset = presets[key]
@@ -90,15 +91,17 @@ func event(e, actors, colors):
 		var bolt = box(self, Vector3(0.19, 0.19, origin.distance_to(dest)), colors[e.source], (origin + dest) / 2)
 		bolt.look_at(dest)
 		shots.append({"node": bolt, "remaining": 0.16, "beam": true})
-	elif e.kind in ["evolve", "hit", "dash", "pickup"]:
+	elif e.kind in ["evolve", "hit", "dash", "pickup", "block", "dodge"]:
 		var ring: = TorusMesh.new()
 		ring.inner_radius = 0.72
 		ring.outer_radius = 0.82
 		ring.rings = 24
 		ring.ring_segments = 6
 		var color = Color("ffce32") if e.kind in ["pickup", "evolve"] else colors[e.source]
+		if e.kind in ["block", "dodge"]:
+			color = Color("55ffe2")
 		var shock = model(self, ring, color, dest)
-		if e.kind == "dash":
+		if e.kind in ["dash", "block"]:
 			shock.basis = actors[e.source].basis
 			shock.rotate_object_local(Vector3.RIGHT, PI / 2)
 		shots.append({"node": shock, "remaining": 0.38, "beam": false})

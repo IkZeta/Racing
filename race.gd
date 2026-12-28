@@ -14,7 +14,11 @@ const SKILLS := [
 const DASH_COOLDOWN: = 4.0
 const ATTACK_COOLDOWN: = 3.5
 const ATTACK_RANGE: = 30.0
-const TIMERS: = ["boost", "stun", "attack_cd", "dash_cd", "guard"]
+const ATTACK_DELAY := 0.7
+const DODGE_WIDTH := 1.8
+const BLOCK_COOLDOWN := 5.0
+const DEFENSE_GUARD := 0.8
+const TIMERS: = ["boost", "stun", "attack_cd", "dash_cd", "guard", "block_cd"]
 
 var racers: Array = []
 var items: Array = []
@@ -33,7 +37,8 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 			"distance": floorf(i / 3.0) * 3.0, "lane": [0.0, -3.4, 3.4][i % 3],
 			"speed": 0.0, "height": 0.0, "vertical": 0.0, "steer": 0.0, 
 			"energy": 0.0, "evolved": false, "boost": 0.0, "stun": 0.0, 
-			"attack_cd": 0.0, "dash_cd": 0.0, "guard": 0.0, "finish": 0.0
+			"attack_cd": 0.0, "dash_cd": 0.0, "guard": 0.0, "finish": 0.0,
+			"block_cd": 0.0, "incoming": {}
 		})
 
 
@@ -91,6 +96,8 @@ func step(dt: float, command: Dictionary, peer_commands: Dictionary = {}) -> voi
 		for i in range(racers.size()):
 			if racers[i].finish == 0.0:
 				_move(i, tick, inputs[i])
+				if not racers[i].incoming.is_empty():
+					_resolve_attack(i, tick, inputs[i].get("block", false))
 		elapsed += tick
 
 
@@ -129,7 +136,8 @@ func attack_target(i: int) -> int:
 	for j in range(racers.size()):
 		var rival: Dictionary = racers[j]
 		var gap: float = rival.distance - r.distance
-		if gap > 0.0 and gap <= nearest and rival.finish == 0.0 and rival.guard == 0.0:
+		if gap > 0.0 and gap <= nearest and rival.finish == 0.0 and rival.guard == 0.0 \
+				and rival.incoming.is_empty():
 			nearest = gap
 			target = j
 	return target
@@ -141,16 +149,46 @@ func _attack(i: int) -> void:
 		return
 	var r: Dictionary = racers[i]
 	r.attack_cd = 2.8 if r.character == 8 else ATTACK_COOLDOWN
+	# El tiro fija el carril al disparar. Un solo aviso por corredor, también en red.
+	racers[target].incoming = {"source": i, "lane": racers[target].lane, "remaining": ATTACK_DELAY}
 	_event("attack", i, target)
-	var advantage: bool = (ELEMENTS[racers[target].character] + 1) % 3 == ELEMENTS[r.character]
+
+
+func _resolve_attack(target: int, dt: float, block: bool) -> void:
+	var r: Dictionary = racers[target]
+	var shot: Dictionary = r.incoming
+	var source: int = shot.source
+	if r.finish > 0.0:
+		r.incoming = {}
+		return
+	# El escudo propio de Brasa tiene prioridad sobre el bloqueo manual.
+	# Solo se consume la pulsación si el aviso ya era visible al empezar el tick.
+	if r.guard > 0.0 or (block and r.block_cd == 0.0 and r.stun == 0.0 and shot.remaining < ATTACK_DELAY):
+		if r.guard == 0.0:
+			r.block_cd = BLOCK_COOLDOWN
+			r.guard = DEFENSE_GUARD
+		r.incoming = {}
+		_event("block", source, target)
+		return
+	shot.remaining -= dt
+	if shot.remaining > 1e-7:
+		return
+	r.incoming = {}
+	if absf(r.lane - shot.lane) >= DODGE_WIDTH:
+		r.guard = DEFENSE_GUARD
+		_event("dodge", source, target)
+		return
+	var attacker: Dictionary = racers[source]
+	var advantage: bool = (ELEMENTS[r.character] + 1) % 3 == ELEMENTS[attacker.character]
 	var stun := 0.65 if advantage else 0.4
-	_hit(i, target, stun + (0.12 if r.character == 6 else 0.0))
-	if r.character == 5:
-		r.boost = maxf(r.boost, 0.45)
+	_hit(source, target, stun + (0.12 if attacker.character == 6 else 0.0))
+	if attacker.character == 5 and attacker.finish == 0.0:
+		attacker.boost = maxf(attacker.boost, 0.45)
 
 
 func _hit(source: int, target: int, duration: float) -> void :
 	var r: Dictionary = racers[target]
+	r.incoming = {}
 	r.stun = duration * (0.65 if r.character == 9 else 1.0)
 	r.guard = 2.2
 	r.speed *= 0.65
