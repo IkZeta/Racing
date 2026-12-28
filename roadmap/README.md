@@ -13,7 +13,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T015 | claude/comparar-corredores | Claude Code | [Medición base](../tests/bench/T015.md) tras T026. Simulación en tests/ |
 | T012 | claude/perfil-windows | Claude Code | [Perfil medido en RTX 4060 Ti](../tests/bench/T012.md) con Godot 4.7.2 |
 | T027 | claude/ia-competitiva | Claude Code | [Tres dificultades comparadas](../tests/bench/T027.md) e integradas con [selector](capturas/dificultad.png) |
-| T014 | claude/rendimiento-vista | Claude Code | Partir de main con T027 incluida. El cierre requiere el equipo de referencia |
+| T014 | claude/rendimiento-vista | Claude Code | [Primer ajuste integrado](../tests/bench/T014.md). Sigue disponible la prueba del primer desvanecimiento en Windows |
 | T013 | codex/camara | Codex | Visibilidad, pruebas y capturas |
 | T016 | codex/defensas | Codex | Pruebas elementales en tests/element_test.gd |
 | T017 | codex/objetivo | Codex | Consulta compartida de objetivo en race.gd y lectura en hud.gd |
@@ -21,9 +21,10 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 
 ### Entregas y próximos pasos
 
-- T027 integrada. Claude puede continuar con T014 en claude/rendimiento-vista desde origin/main. Usar Normal y la semilla 0 para las mediciones comparables. Los arranques desde el menú varían la semilla en cada carrera.
-- T012 registró picos al cambiar la transparencia de los rivales. En T014, comparar el coste de mantener disponible el material transparente, comprobar que se conserva la visibilidad de T013 y repetir la medición en el equipo acordado. La prueba en RTX 4060 Ti no cierra T014.
-- Codex revisará las ramas y comprobará los resultados antes de integrarlos. [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos. T018 sigue necesitando un equipo Windows limpio.
+- T014 sigue abierta. Codex integró `eb4b9b2` con T027 y verificó las seis vistas de cámara sin diferencias. El ajuste evita los tirones repetidos en las pruebas de la RTX 4060 Ti. Queda por investigar el primer desvanecimiento, que en una prueba aislada tardó 148 ms.
+- **Siguiente trabajo autorizado para Claude Code en T014.** Actualizar `claude/rendimiento-vista` desde `origin/main` conservando los cambios locales. Incorporar en `tests/bench/` la medición del primer desvanecimiento y los posteriores. Repetir con la IA actual en Windows en el equipo disponible. Distinguir la primera ejecución de las siguientes y conservar los datos de partida. Si se reproduce el tirón, probar la preparación del material durante la carga en `runner.gd` o `main.gd`. Medir también el coste de inicio y conservar el cambio solo si mejora el resultado sin degradar las seis vistas. Entregar el informe y las pruebas en la misma rama. Esta parte puede avanzar sin una GTX 1050 Ti.
+- Para cerrar T014 sigue haciendo falta el equipo de referencia. El medidor fija Nilo, Normal y semilla 0. T018 requiere un Windows limpio. T019 espera a las dos validaciones. Las tareas de la 0.2 siguen provisionales.
+- Codex mantiene el tablero en main. [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
 
 ### Seguimiento en la sesión local de Claude
 

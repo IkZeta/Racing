@@ -17,15 +17,16 @@ let filter='',owner='',expand=false;
 $('version').innerHTML=unique(tasks.map(t=>t.version)).map(v=>'<option value="'+esc(v)+'">Versión '+esc(v)+'</option>').join('');
 for(const [h,date,title,a,d] of changes)$('log').innerHTML+='<a class="log" target="_blank" rel="noopener" href="'+link(h)+'" title="'+esc(date+' · '+title)+'"><b>'+esc(h)+'</b><span>'+esc(title)+'</span><i>+'+a+'</i><u>−'+d+'</u></a>';
 function badge(t){return '<small class="s'+states.indexOf(t.status)+'">'+esc(t.status)+'</small>'}
+function progressNote(t){return t.progress?'<p>'+esc(t.progress)+'</p>':''}
 function show(id){
  const t=tasks.find(x=>x.id===id);
- $('info').innerHTML='<em>'+esc(id)+'</em>　'+badge(t)+'<h2>'+esc(t.title)+'</h2><p>'+esc(t.phase+' / '+t.category+' · '+t.owner)+'</p><small>Criterio de cierre</small><p>'+esc(t.acceptance)+'</p>'+(t.commit?'<a target="_blank" rel="noopener" href="'+link(t.commit)+'">Ver commit '+esc(t.commit)+' ↗</a>':'<small>Sin commit de cierre</small>');
+ $('info').innerHTML='<em>'+esc(id)+'</em>　'+badge(t)+'<h2>'+esc(t.title)+'</h2><p>'+esc(t.phase+' / '+t.category+' · '+t.owner)+'</p>'+progressNote(t)+'<small>Criterio de cierre</small><p>'+esc(t.acceptance)+'</p>'+(t.commit?'<a target="_blank" rel="noopener" href="'+link(t.commit)+'">Ver commit '+esc(t.commit)+' ↗</a>':'<small>Sin commit de cierre</small>');
  $('card').showModal()
 }
 function render(){
  const list=tasks.filter(t=>t.version===$('version').value), phases=unique(list.map(t=>t.phase)), focus=list.find(t=>t.status===states[1])||list.find(t=>t.status===states[2])||list.find(t=>t.status===states[3]);
  const byPhase=p=>list.filter(t=>t.phase===p), pct=Math.round(done(list)*100/list.length);
- $('focusCard').innerHTML=focus?'<small>'+(focus.status===states[1]?'Ahora mismo · En curso':focus.status===states[3]?'Propuesta futura':'Siguiente tarea')+'</small><h2><em>'+esc(focus.id)+'</em> '+esc(focus.title)+'</h2><p>'+esc(focus.phase+' · '+focus.owner)+'</p><button data-id="'+esc(focus.id)+'">Ver ficha ↗</button>':'Versión completada';
+ $('focusCard').innerHTML=focus?'<small>'+(focus.status===states[1]?'En curso':focus.status===states[3]?'Propuesta futura':'Siguiente tarea')+'</small><h2><em>'+esc(focus.id)+'</em> '+esc(focus.title)+'</h2><p>'+esc(focus.phase+' · '+focus.owner)+'</p>'+progressNote(focus)+'<button data-id="'+esc(focus.id)+'">Ver ficha ↗</button>':'Versión completada';
  $('stats').innerHTML='<small>Ráfaga '+esc($('version').value)+'</small><p><big>'+pct+'%</big>　'+done(list)+' de '+list.length+' tareas</p><progress value="'+pct+'" max="100"></progress>Fases completadas　<b>'+phases.filter(p=>byPhase(p).every(t=>t.status===states[0])).length+' / '+phases.length+'</b>';
  $('filters').innerHTML=['',...states].map((s,i)=>'<button data-state="'+i+'" class="'+(s===filter?'on':'s'+(i-1))+'">'+(s||'Todas')+' · '+list.filter(t=>!s||t.status===s).length+'</button>').join('')+'<select class="right" aria-label="Responsable" id="owner"><option value="">Todo el equipo</option>'+unique(list.map(t=>t.owner)).map(o=>'<option '+(o===owner?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select><button id="expand">'+(expand?'Plegar':'Desplegar')+' todo</button>';
  $('owner').onchange=e=>{owner=e.target.value;render()};
