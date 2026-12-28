@@ -1,24 +1,53 @@
 #!/usr/bin/env bash
 # Exporta el ejecutable x64 de Windows y mide una carrera completa por zona.
-# Uso, en Git Bash: GODOT=/ruta/a/godot tests/bench/perf.sh [libre|real]
+# Uso, en Git Bash: GODOT=/ruta/a/godot tests/bench/perf.sh [libre|real|inicio] [ejecuciones]
+# Usa una carpeta de datos nueva: la primera ejecución mide un arranque sin
+# sombreadores en caché de Godot y las siguientes los reutilizan. En modo inicio
+# cada ejecución es una pareja: arranque en frío y arranque en caliente.
+# BIN=/ruta/Rafaga.exe mide un ejecutable ya exportado con export-release.
 set -eu
 cd "$(dirname "$0")/../.."
 godot="${GODOT:-godot}"
 mode="${1:-libre}"
 case "$mode" in
-    libre|real) ;;
-    *) echo "Usa libre o real" >&2; exit 2 ;;
+    libre|real|inicio) ;;
+    *) echo "Usa libre, real o inicio" >&2; exit 2 ;;
 esac
+runs="${2:-1}"
+[[ "$runs" =~ ^[1-9][0-9]*$ ]] || { echo "Se necesita un número positivo de ejecuciones" >&2; exit 2; }
 mkdir -p build/perfil
 out="$(mktemp -d build/perfil/run.XXXXXXXX)"
 echo "Resultados en $out"
-"$godot" --headless --import >"$out/import.log" 2>&1
-"$godot" --headless --export-release "Windows Desktop" "$out/Rafaga.exe" >"$out/export.log" 2>&1 || { cat "$out/export.log"; exit 1; }
-printf '[autoload]\nPerfil="*%s/tests/bench/perf.gd"\n' "$(cygpath -m "$PWD")" >"$out/override.cfg"
-echo "Revisión: $(git rev-parse --short HEAD)"
-"$out/Rafaga.exe" --log-file "$(cygpath -m "$PWD")/$out/perfil.log" -- "$mode" >/dev/null 2>&1
-sed -n '/^Modo:/,/^Por tick/p' "$out/perfil.log"
-if grep -E 'ERROR' "$out/perfil.log" || ! grep -q '^Por tick:' "$out/perfil.log"; then
-    echo "Perfil incompleto o con errores" >&2
-    exit 1
+if [ -n "${BIN:-}" ]; then
+    cp "$BIN" "${BIN%.exe}.pck" "$out/"
+else
+    "$godot" --headless --import >"$out/import.log" 2>&1
+    "$godot" --headless --export-release "Windows Desktop" "$out/Rafaga.exe" >"$out/export.log" 2>&1 || { cat "$out/export.log"; exit 1; }
+    echo "Revisión: $(git describe --always --dirty)"
 fi
+data="Rafaga-$(basename "$out")"
+trap 'rm -rf "${APPDATA:?}/$data"' EXIT
+printf '[application]\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="%s"\n[autoload]\nPerfil="*%s/tests/bench/perf.gd"\n' \
+    "$data" "$(cygpath -m "$PWD")" >"$out/override.cfg"
+
+measure() { # nombre del registro
+    log="$out/perfil-$1.log"
+    "$out/Rafaga.exe" --log-file "$(cygpath -m "$PWD")/$log" -- "$mode" >/dev/null 2>&1 || true
+    if grep -E 'ERROR' "$log" || ! grep -q '^Inicio hasta' "$log"; then
+        echo "Perfil incompleto o con errores: $log" >&2
+        exit 1
+    fi
+}
+for ((run = 1; run <= runs; run++)); do
+    if [ "$mode" = inicio ]; then
+        rm -rf "${APPDATA:?}/$data"
+        for state in frio caliente; do
+            measure "$run-$state"
+            echo "$run $state | $(sed -n 's/^Desvanecimientos sin otro.*: \[\([^],]*\).*/primer desvanecimiento \1 ms/p' "$log") | $(sed -n 's/^Inicio hasta el segundo fotograma: /inicio /p' "$log") $(sed -n 's/^Peores fotogramas/| peores/p' "$log")"
+        done
+    else
+        measure "$run"
+        printf '\nEjecución %d\n' "$run"
+        sed -n '/^Modo:/,/^Inicio hasta/p' "$log"
+    fi
+done

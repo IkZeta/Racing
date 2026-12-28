@@ -69,6 +69,7 @@ func _ready():
 	add_child(camera)
 	camera.far = 750
 	camera.current = true
+	roster[0].warm_up_fade(camera)
 	var overlay: = CanvasLayer.new()
 	add_child(overlay)
 	ui.game = self
