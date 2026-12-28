@@ -13,7 +13,7 @@ const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff"), Color("
 const LEVELS := ["FÁCIL", "NORMAL", "DIFÍCIL"]
 const LEVELS_RECT := Rect2(803, 74, 420, 42)
 const LEVEL_WIDTH := LEVELS_RECT.size.x / 3.0
-const TRAVEL := {"air": "VUELO", "water": "SURF", "dig": "TÚNEL"}
+const TRAVEL := {"wire": "CABLE", "air": "VUELO", "water": "SURF", "dig": "TÚNEL"}
 const FORMS := ["CRÍA", "JUVENIL", "ADULTA"]
 const RUNNER_RECT := Rect2(790, 555, 446, 93)
 const FORMS_RECT := Rect2(803, 648, 420, 40)
@@ -32,6 +32,9 @@ func center(x, y, value, px, color = WHITE, font = SPEED, border = 0):
 
 func plate(x, y, w, h, color = GLASS, tilt = 9):
 	draw_colored_polygon(PackedVector2Array([Vector2(x + tilt, y), Vector2(x + w, y), Vector2(x + w - tilt, y + h), Vector2(x, y + h)]), color)
+
+func type_label(id, stage):
+	return game.Race.Affinity.label(game.Race.ELEMENTS[id], id, stage)
 
 func title():
 	for x in range(0, 780, 4):
@@ -70,7 +73,7 @@ func title():
 	center(836, 615, "‹", 44, SUN)
 	center(1189, 615, "›", 44, SUN)
 	center(1013, 586, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 25)
-	center(1013, 613, TYPES[game.Race.ELEMENTS[id]] + "  •  " + game.Race.SKILLS[id] + "  •  " + TRAVEL[game.Race.travel_kind(id)], 17, COLORS[id], BOLD)
+	center(1013, 613, type_label(id, game.preview_stage) + "  •  " + game.Race.SKILLS[id] + "  •  " + TRAVEL[game.Race.travel_kind(id)], 15, COLORS[id], BOLD)
 	center(1013, 637, "Stick   Corredor      Y   Ver etapas" if game.show_pad else "A / D   Corredor      V   Ver etapas", 16, WHITE, BOLD)
 	for i in FORMS.size():
 		var x := FORMS_RECT.position.x + i * FORM_WIDTH
@@ -181,7 +184,12 @@ func dashboard():
 		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
 	ability(463, ("LB" if game.show_pad else "C"), "BLOQUEO", p.block_cd, AQUA)
 	ability(662, ("A" if game.show_pad else "ESP"), "SALTO", 0, WHITE)
-	ability(861, ("RB" if game.show_pad else "SHIFT"), TRAVEL[game.Race.travel_kind(p.character)] if p.stage else "IMPULSO", p.dash_cd, SUN)
+	var dash_label = TRAVEL[game.Race.travel_kind(p.character)] if p.stage else "IMPULSO"
+	if game.Race.can_wire(p) or game.Race.travel_mode(p) == "wire":
+		dash_label = "CABLE"
+		if p.dash_cd <= 0 and p.incoming.is_empty() and game.phase == "racing":
+			center(640, 196, ("RB" if game.show_pad else "SHIFT") + "   /   SUBIR AL CABLE", 19, SUN, SPEED, 6)
+	ability(861, ("RB" if game.show_pad else "SHIFT"), dash_label, p.dash_cd, SUN)
 	ability(1060, ("X" if game.show_pad else "F"), "RÁFAGA", p.attack_cd, AQUA)
 	if game.phase == "racing":
 		attack_hint()
@@ -207,7 +215,7 @@ func results():
 			plate(408, y - 21, 470, 27, Color("235172"))
 		text_at(431, y, str(rank) + ".º", 19, game.colors[i], SPEED)
 		text_at(495, y, NAMES[r.character], 18)
-		text_at(604, y, TYPES[sim.ELEMENTS[r.character]], 15, game.colors[i])
+		text_at(604, y, type_label(r.character,r.stage), 13, game.colors[i])
 		text_at(730, y, timer(r.finish) if r.finish > 0 else "En pista", 19)
 	center(640, 605, ("A   Repetir       B   Inicio" if game.show_pad else "ENTER   Repetir       ESC   Inicio"), 21, AQUA, BOLD)
 

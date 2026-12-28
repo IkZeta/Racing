@@ -1,10 +1,11 @@
 extends RefCounted
 
+const Affinity = preload("res://affinities.gd")
 const Ai = preload("res://ai.gd")
 const LENGTH: = 800.0
 const LAPS := 3
 const TICK := 1.0 / 60.0
-const SNAPSHOT_VERSION := 2
+const SNAPSHOT_VERSION := 3
 const FINISH := LENGTH * LAPS
 const EDGE: = 5.3
 const ELEMENTS := [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]
@@ -26,6 +27,9 @@ const TRAVEL_KINDS := [
 	"water", "air", "dig", "air", "water", "dig"
 ]
 const TRAVEL_DURATION := [0.0, 0.8, 1.25]
+const WIRE_SPANS := [Vector2(30, 165), Vector2(610, 760)]
+const WIRE_HEIGHT := 3.2
+const WIRE_CHARACTERS := [5, 11]
 const TIMERS: = ["travel_left", "boost", "stun", "attack_cd", "dash_cd", "guard", "block_cd"]
 
 var racers: Array = []
@@ -47,7 +51,7 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 			"speed": 0.0, "height": 0.0, "vertical": 0.0, "steer": 0.0, 
 			"energy": 0.0, "evolved": false, "boost": 0.0, "stun": 0.0, 
 			"attack_cd": 0.0, "dash_cd": 0.0, "guard": 0.0, "finish": 0.0,
-			"block_cd": 0.0, "incoming": {}, "travel_left": 0.0
+			"block_cd": 0.0, "incoming": {}, "travel_left": 0.0, "wire": {}
 		})
 
 
@@ -198,6 +202,14 @@ func _valid_racer(r: Variant) -> bool:
 	for key in TIMERS:
 		if r[key] < 0.0:
 			return false
+	var wire: Dictionary = r.wire
+	if not wire.is_empty():
+		if not _same_shape(wire, {"lane": 0.0, "height": 0.0, "duration": 0.0}) \
+				or r.character not in WIRE_CHARACTERS or r.travel_left <= 0.0 \
+				or wire.duration not in [TRAVEL_DURATION[1], TRAVEL_DURATION[2]] \
+				or wire.duration > TRAVEL_DURATION[r.stage] or r.travel_left > wire.duration \
+				or absf(wire.lane) > EDGE or wire.height < 0.0:
+			return false
 	var shot: Dictionary = r.incoming
 	return shot.is_empty() or (_same_shape(shot, {"source": 0, "lane": 0.0, "remaining": 0.0}) \
 		and shot.source >= 0 and shot.source < racers.size() and absf(shot.lane) <= EDGE \
@@ -220,11 +232,32 @@ static func travel_kind(character: int) -> String:
 	return TRAVEL_KINDS[character]
 
 
+# El enganche se decide una vez al pulsar impulso. Se reserva espacio para
+# recorrer todo el trayecto a velocidad máxima, más un paso de margen.
+static func can_wire(r: Dictionary) -> bool:
+	if r.character not in WIRE_CHARACTERS or r.stage == 0:
+		return false
+	var offset := fmod(r.distance, LENGTH)
+	var reach: float = maxf(32.0, r.speed) * (TRAVEL_DURATION[r.stage] + TICK)
+	for span in WIRE_SPANS:
+		if offset >= span.x and offset + reach <= span.y:
+			return true
+	return false
+
+
+static func wire_progress(r: Dictionary) -> float:
+	if r.wire.is_empty():
+		return 0.0
+	return clampf(1.0 - r.travel_left / r.wire.duration, 0.0, 1.0)
+
+
 # Solo el impulso manual (o su equivalente de IA) activa el desplazamiento.
 # Un salto suspende el túnel o la corriente hasta volver a tocar el suelo.
 static func travel_mode(r: Dictionary) -> String:
 	if r.travel_left <= 0.000001 or r.finish > 0.0:
 		return ""
+	if not r.wire.is_empty():
+		return "wire"
 	var mode := travel_kind(r.character)
 	return mode if mode == "air" or r.height == 0.0 else ""
 
@@ -248,6 +281,8 @@ func _act(i: int, dt: float, cmd: Dictionary) -> void :
 		if r.character == 1:
 			r.guard = maxf(r.guard, 1.0)
 		r.travel_left = TRAVEL_DURATION[r.stage]
+		if can_wire(r):
+			r.wire = {"lane": r.lane, "height": r.height, "duration": r.travel_left}
 		r.dash_cd = 3.2 if r.character == 4 else DASH_COOLDOWN
 		_event("dash", i, i)
 	if cmd.get("attack", false) and r.attack_cd == 0.0:
@@ -308,7 +343,7 @@ func _resolve_attack(target: int, dt: float, block: bool) -> void:
 		_event("dodge", source, target)
 		return
 	var attacker: Dictionary = racers[source]
-	var advantage: bool = (ELEMENTS[r.character] + 1) % 3 == ELEMENTS[attacker.character]
+	var advantage: bool = Affinity.advantage(ELEMENTS, attacker, r)
 	var stun := 0.65 if advantage else 0.4
 	_hit(source, target, stun + (0.12 if attacker.character == 6 else 0.0))
 	if attacker.character == 5 and attacker.finish == 0.0:
@@ -323,28 +358,41 @@ func _hit(source: int, target: int, duration: float) -> void :
 	r.speed *= 0.65
 	r.boost = 0.0
 	r.travel_left = 0.0
+	r.wire = {}
 	_event("hit", source, target)
 
 
 func _move(i: int, dt: float, cmd: Dictionary) -> void :
 	var r: Dictionary = racers[i]
-	var steer: = clampf(cmd.get("steer", 0.0), -1.0, 1.0)
-	var mode := travel_mode(r)
-	var surf: bool = mode == "water" and r.vertical == 0.0
-	var lateral := 11.0 if r.character == 7 else 9.0
-	r.steer = move_toward(r.steer, steer, (15.0 if surf else 10.0) * dt)
-	r.lane = clampf(r.lane + r.steer * (12.0 if surf else lateral) * dt, -EDGE, EDGE)
-	r.vertical -= 23.0 * dt
-	var prior_height: float = r.height
-	r.height = maxf(0.0, prior_height + r.vertical * dt)
-	# El vuelo sostiene al corredor sin recortar un salto más alto.
-	if mode == "air" and r.vertical <= 0.0:
-		var altitude := 1.45 if r.stage == 1 else 2.1
-		if r.height <= altitude:
-			r.height = minf(altitude, prior_height + 7.0 * dt)
-			r.vertical = 0.0
-	if r.height == 0.0:
+	if not r.wire.is_empty():
+		# La altura y el carril también se simulan en el servidor y en las repeticiones.
+		var t := wire_progress(r)
+		var up := smoothstep(0.0, 0.23, t)
+		var down := smoothstep(0.77, 1.0, t)
+		r.lane = r.wire.lane * (1.0 - up + down)
+		r.height = lerpf(r.wire.height, WIRE_HEIGHT, up) * (1.0 - down)
 		r.vertical = 0.0
+		r.steer = 0.0
+		if r.travel_left <= 0.000001:
+			r.wire = {}
+	else:
+		var steer: = clampf(cmd.get("steer", 0.0), -1.0, 1.0)
+		var mode := travel_mode(r)
+		var surf: bool = mode == "water" and r.vertical == 0.0
+		var lateral := 11.0 if r.character == 7 else 9.0
+		r.steer = move_toward(r.steer, steer, (15.0 if surf else 10.0) * dt)
+		r.lane = clampf(r.lane + r.steer * (12.0 if surf else lateral) * dt, -EDGE, EDGE)
+		r.vertical -= 23.0 * dt
+		var prior_height: float = r.height
+		r.height = maxf(0.0, prior_height + r.vertical * dt)
+		# El vuelo sostiene al corredor sin recortar un salto más alto.
+		if mode == "air" and r.vertical <= 0.0:
+			var altitude := 1.45 if r.stage == 1 else 2.1
+			if r.height <= altitude:
+				r.height = minf(altitude, prior_height + 7.0 * dt)
+				r.vertical = 0.0
+		if r.height == 0.0:
+			r.vertical = 0.0
 	var top: float = 22.0 + r.stage * 1.5
 	var goal: = top * clampf(cmd.get("throttle", 0.0), 0.0, 1.0)
 	if r.boost > 0.0:
@@ -380,7 +428,7 @@ func _cross_items(i: int, before: float) -> void :
 		if absf(item.lane - r.lane) > width:
 			continue
 		if item.kind == "rock":
-			if travel_mode(r) == "dig":
+			if travel_mode(r) in ["wire", "dig"]:
 				continue
 			if r.height < 0.8:
 				_hit(i, i, 0.55)

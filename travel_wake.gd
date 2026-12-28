@@ -41,5 +41,8 @@ func draw_travel(mode: String, clock: float, tint: Color):
 					part(i,Vector3(s*0.22,0.03,i*0.2-0.6),Vector3(0.82,0.46,0.91)*(1-i*0.045),earth)
 				else:
 					part(i,Vector3(s*(0.21+t),arc*0.82,t*1.6),Vector3.ONE*0.25*fade,tint if i%3==0 else earth)
+			"wire":
+				var spark := Color("ffed31") if i%4 < 2 else Color("83ffff")
+				part(i,Vector3(s*(0.1+arc*0.39),0.14+sin(i+clock*32)*0.18,t*3),Vector3(0.13,0.12,0.62)*fade,spark)
 			"air":
 				part(i,Vector3(s*(0.8+0.32*t),0.86+0.21*sin(clock*10-t*4),t*2.6),Vector3(0.047,0.047,0.7)*fade,Color.WHITE if i%4<2 else tint)

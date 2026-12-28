@@ -70,7 +70,7 @@ static func _worth_attacking(race, i: int) -> bool:
 	var me: Dictionary = race.racers[i]
 	var rival: Dictionary = race.racers[target]
 	return rival.distance - me.distance < CLOSE or me.distance > race.LENGTH * (race.LAPS - 1) \
-		or (race.ELEMENTS[rival.character] + 1) % 3 == race.ELEMENTS[me.character]
+		or race.Affinity.advantage(race.ELEMENTS, me, rival)
 
 
 # Ruido reproducible entre 0 y 1 a partir de semilla, puesto y momento.

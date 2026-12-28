@@ -433,11 +433,13 @@ func update_view(dt):
 		var stage = preview_stage if phase == "title" and i == 0 else r.stage
 		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
 		var mode := Race.travel_mode(r)
-		actor.pose_travel(mode, clock)
+		actor.pose_travel("air" if mode == "wire" else mode, clock)
 		var wake = wakes[i]
 		wake.transform = actor.transform
 		wake.draw_travel(mode if opacity > 0.4 else "", clock, colors[i])
-		if mode == "dig":
+		if mode == "wire":
+			actor.position.y -= 1.24 * Race.wire_progress(r)
+		elif mode == "dig":
 			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
 			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
 			shadows[i].hide()

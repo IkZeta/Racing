@@ -20,6 +20,7 @@ var _clouds: MeshInstance3D
 var _balloons: MeshInstance3D
 var _petals: MeshInstance3D
 var _sparks: MeshInstance3D
+var _current: ShaderMaterial
 var _weather := 0.0
 var _material: = StandardMaterial3D.new()
 
@@ -403,11 +404,13 @@ func build() -> void :
 	_garden()
 	_geode()
 	_furnace()
+	_power_lines()
 
 func _process(delta: float) -> void :
 	if _clouds:
 		_clouds.rotate_y(delta * 0.006)
 		_weather += delta
+		_current.set_shader_parameter("clock", _weather)
 		_balloons.position.y = sin(_weather * 0.62) * 0.7
 		_petals.position = Vector3(sin(_weather * 1.15), sin(_weather * 1.7) * 0.33, cos(_weather * 0.8))
 		_sparks.position = Vector3(0, sin(_weather * 2.8) * 0.42, cos(_weather * 1.9) * 0.33)
@@ -426,7 +429,7 @@ func _luminous(label: String) -> MeshInstance3D:
 
 func _festival() -> void:
 	# Banderines de regata y palmeras en la costa.
-	for s in [30, 104, 151, 746, 775]:
+	for s in [22, 104, 151, 746, 775]:
 		for side in [-1, 1]:
 			var foot := pos(s, side * 7.8)
 			_pole(foot, foot + UP * 9.4, 0.17, 0.11, NAVY)
@@ -589,3 +592,122 @@ func _furnace() -> void:
 				var v := UP * _rand(0.08, 0.25) + u
 				_quad(p - u, p + v, p + u, p - v, Color("ff7b32") if i else Color("ffeb75"), u.cross(UP))
 	_sparks = _luminous("Embers")
+
+
+# Torres de celosía. El borde interior de las zapatas queda fuera del arcén.
+func _pylon(s: float, side: float) -> void:
+	var right := _right(s)
+	var fwd := right.cross(UP)
+	var foot := pos(s, side * 8.85)
+	var steel := Color("7096b2")
+	var edge := Color("b9d7e2")
+	var corners := [right+fwd, right-fwd, -right-fwd, -right+fwd]
+	var ring: Array[Vector3] = []
+	for v in corners:
+		var base: Vector3 = foot + v * 1.26
+		_pole(base - UP*0.4, base + UP*0.69, 0.41, 0.31, NAVY, 5)
+		_pole(base + UP*0.69, base + UP*0.92, 0.32, 0.28, SAND, 5)
+		ring.append(base + UP*0.92)
+	for level in 4:
+		var next: Array[Vector3] = []
+		for v in corners:
+			next.append(foot + UP * (2.8 + level*1.74) + v * (1.01 - level*0.187))
+		for i in 4:
+			var j := (i+1)%4
+			_pole(ring[i], next[i], 0.114, 0.088, NAVY, 4)
+			_pole(next[i], next[j], 0.087, 0.087, steel, 4)
+			_pole(ring[i], next[j], 0.066, 0.066, edge, 3)
+			_pole(ring[j], next[i], 0.066, 0.066, steel, 3)
+		ring = next
+	# Dos vigas abiertas con diagonales y cadenas de aisladores de porcelana.
+	var fork := foot + UP*8.02
+	for sign_x in [-1, 1]:
+		var axis: Vector3 = right * sign_x
+		var tip := fork + axis*3.35 + UP*3.35
+		var heel := fork + axis*0.44
+		var inner := fork + UP*0.98
+		_pole(heel, tip, 0.165, 0.11, NAVY, 5)
+		_pole(inner, tip + UP*0.51, 0.14, 0.09, steel, 5)
+		for j in 4:
+			var a := heel.lerp(tip,j*0.25)
+			var b := inner.lerp(tip + UP*0.51, j*0.25)
+			_pole(a, b, 0.065, 0.065, edge, 3)
+			_pole(b, heel.lerp(tip,(j+1)*0.25), 0.068, 0.068, steel, 3)
+		var pin := tip + axis*0.4
+		_pole(tip - axis*0.45, pin + axis*0.19, 0.142, 0.142, CORAL)
+		_pole(pin, pin-UP*1.28, 0.081, 0.081, NAVY, 4)
+		for j in 4:
+			var disk := pin - UP*(0.24 + j*0.23)
+			_pole(disk,disk+UP*0.14,0.218,0.124,MINT if j%2 else WHITE)
+		if sign_x == -side:
+			_pole(pin-UP*1.28,pos(s)+UP*3.2,0.043,0.043,NAVY,4)
+		var beacon := tip + UP*0.51
+		_puff(beacon, Vector3.ONE*0.22, CORAL)
+
+
+func _hook_sign(s: float, side: float) -> void:
+	var p := pos(s,side*6.92)
+	var x := _right(s)
+	var face := UP.cross(x)
+	_pole(p,p+UP*2.7,0.115,0.09,NAVY)
+	var center := p+UP*2.78
+	for layer in 2:
+		var c := center + face*0.025*layer
+		var r := 1.12 - 0.15*layer
+		_quad(c-UP*r,c+x*r,c+UP*r,c-x*r,SAND if layer==0 else NAVY,face)
+	# Rayo quebrado sobre el rombo y chevrones de entrada en la calzada.
+	var b := center + face*0.06
+	_quad(b+UP*0.63,b+x*0.33+UP*0.63,b-x*0.04,b-x*0.36-UP*0.09,MINT,face)
+	_tri(b+x*0.33+UP*0.13,b-x*0.23,b-x*0.21-UP*0.65,MINT,face)
+	for i in 3:
+		var d := s - 5 + i*2
+		var h := UP*0.046
+		_quad(pos(d,side*1.46)+h,pos(d+0.59,side*1.46)+h,
+			pos(d+1.38)+h,pos(d+0.79)+h,MINT)
+
+
+func _power_lines() -> void:
+	var spans := [Vector2i(30,165),Vector2i(610,760)]
+	for span in spans:
+		for s in [span.x, span.y]:
+			for side in [-1,1]:
+				_pylon(s,side)
+	_finish("Torres")
+	for span in spans:
+		for side in [-1,1]:
+			_hook_sign(span.x,side)
+	_luminous("Enganche")
+	# Se codifica la distancia longitudinal en el rojo para mover los pulsos
+	# siguiendo las curvas de la pista. Los dos tramos se dibujan en una llamada.
+	for span in spans:
+		for s in range(span.x,span.y):
+			var count := _v.size()
+			var a := pos(s)+UP*3.2
+			var b := pos(s+1)+UP*3.2
+			_pole(a,b,0.073,0.073,WHITE,6)
+			for i in range(count,_v.size()):
+				_c[i] = Color(((s-span.x) + (1.0 if _v[i].distance_squared_to(b)<0.1 else 0.0))/160.0,0,0)
+	var cable := _finish("Cable")
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded;
+uniform float clock;
+varying float meters;
+void vertex() {
+	meters = COLOR.r * 160.0;
+}
+void fragment() {
+	// El cable puede pasar por la cámara al seguir la línea central.
+	if (length(VERTEX) < 3.0) { discard; }
+	float phase = fract(meters * 0.125 - clock * 1.9);
+	float spark = smoothstep(0.65, 1.0, phase);
+	float rim = smoothstep(0.0, 0.55, abs(dot(NORMAL, VIEW)));
+	vec3 core = mix(vec3(0.03,0.85,1.0), vec3(1.0,1.0,0.78), spark);
+	ALBEDO = mix(vec3(0.02,0.13,0.40),core,rim);
+}
+"""
+	_current = ShaderMaterial.new()
+	_current.shader = shader
+	cable.material_override = _current
+	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
