@@ -2,6 +2,12 @@
 
 Abre [index.html](index.html) desde la carpeta local en tu navegador. El HTML funciona sin servidor. Los porcentajes cuentan tareas terminadas por versión, sin ponderarlas por horas. Las fases son grupos de trabajo y pueden solaparse.
 
+## Entrega actual
+
+[Pre6, pruebas, límites y continuidad](continuidad.md) · [Referencia visual](referencia.md) · [Asfalto y bahía](capturas/pre6/orilla.png) · [Surf](capturas/pre6/surf.png)
+
+Codex Local dirige e integra. Actualiza tasks.json y ejecuta python roadmap/build.py al empezar, avanzar y terminar cada tarea. En el equipo de integración el generador sustituye el HTML local de forma atómica. El sincronizador de Windows mantiene la consulta de main cada 60 segundos. Tras publicar, comprobar el hash de main y que git hash-object --no-filters del HTML del escritorio coincide con git rev-parse HEAD:roadmap/index.html.
+
 ## Relevo de las versiones 0.1 y 0.2
 
 Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json en main. La tabla fija las dependencias y qué archivos puede tocar cada agente. Cada participante revisa las novedades al iniciar una sesión y tras cada entrega.

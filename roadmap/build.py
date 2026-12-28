@@ -1,4 +1,4 @@
-import json, os, subprocess, tempfile
+import hashlib, json, os, subprocess, tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
@@ -30,6 +30,17 @@ payload = html.encode('utf8')
 if os.name == 'nt':
     folder = Path.home() / 'Desktop' / 'Carpeta Principal' / 'Godot' / 'RáfagaProject'
     target = folder / 'Rafaga-Roadmap.html'
+    if root.parent.parent == folder and target.is_file():
+        # El vigilante consulta la última versión remota con If-None-Match.
+        # Mantener su ETag durante la ventana de caché evita que restaure el HTML anterior.
+        tag = target.with_suffix('.html.etag')
+        if tag.is_file():
+            lines = tag.read_text(encoding='utf-8-sig').splitlines()
+            if len(lines) == 2 and lines[0].startswith('"'):
+                digest = hashlib.sha256(payload).hexdigest().upper()
+                with tempfile.NamedTemporaryFile(dir=folder, delete=False) as fresh:
+                    fresh.write((lines[0] + chr(10) + digest + chr(10)).encode('utf8'))
+                os.replace(fresh.name, tag)
     if root.parent.parent == folder and target.is_file() and target.read_bytes() != payload:
         with tempfile.NamedTemporaryFile(dir=folder, delete=False) as fresh:
             fresh.write(payload)

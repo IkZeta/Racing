@@ -67,6 +67,8 @@ La simulación admite al jugador local en cualquier puesto con `step(dt, orden, 
 
 `tests/lan_test.gd` abre dos partidas de `net/lobby.tscn` en un proceso y las conecta por `127.0.0.1` con sus teclas: sala, carrera y clasificación. `tests/lan_leave_test.gd` prueba revancha, marcha, regreso y cierre. Las dos adelantan a los corredores hasta cerca de la meta para acabar antes. No escucha en la red local, así que no hace saltar el cortafuegos. Uso y límites en `net/README.md`.
 
+Las pruebas de red se ejecutan de una en una antes del lote paralelo. Conservan sus plazos de reloj real y la comprobación de los doce puestos. Los procesos locales evitan así competir con la carga de escenas del resto de la suite.
+
 ## Bahía y navegación de Pre6
 
 Las pruebas bay_test y pre6_test cubren el cambio de superficie en ambos sentidos, la vuelta gradual a tierra, la restauración y la navegación entre escenas. Para capturar las vistas de 720p usa Godot con --resolution 1280x720 --script tests/pre6_test.gd -- --captures.
