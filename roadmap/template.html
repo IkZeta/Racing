@@ -15,6 +15,8 @@ const states=['Hecho','En curso','Comprometido','Provisional'], unique=a=>[...ne
 const link=h=>'https://github.com/IkZeta/Racing/commit/'+encodeURIComponent(h);
 let filter='',owner='',expand=false;
 $('version').innerHTML=unique(tasks.map(t=>t.version)).map(v=>'<option value="'+esc(v)+'">Versión '+esc(v)+'</option>').join('');
+const activeVersion=tasks.find(t=>t.status==='En curso')||tasks.find(t=>t.status==='Comprometido');
+if(activeVersion) $('version').value=activeVersion.version;
 for(const [h,date,title,a,d] of changes)$('log').innerHTML+='<a class="log" target="_blank" rel="noopener" href="'+link(h)+'" title="'+esc(date+' · '+title)+'"><b>'+esc(h)+'</b><span>'+esc(title)+'</span><i>+'+a+'</i><u>−'+d+'</u></a>';
 function badge(t){return '<small class="s'+states.indexOf(t.status)+'">'+esc(t.status)+'</small>'}
 function progressNote(t){return t.progress?'<p>'+esc(t.progress)+'</p>':''}

@@ -4,6 +4,10 @@
 
 Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y las criaturas con GDScript. La versión editable recuperada está en ab945d4. Conserva intacto recovery/Rafaga.pck.
 
+## Primera prueba de la 0.2
+
+[Escenarios y defensa en imágenes](roadmap/capturas/README.md). La costa, los cerezos, los cristales y la lava conservan la misma trazada. Al recibir un aviso, aparta al corredor al menos 1,8 m del punto de mira durante los 0,7 s anteriores al impacto o pulsa el bloqueo. Un bloqueo acertado tarda cinco segundos en recargarse. Las rocas se siguen saltando.
+
 ## Controles y pausa
 
 | Acción | Teclado | Mando estándar (Xbox) |
@@ -14,6 +18,7 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 | Correr / frenar | W/S o ↑/↓ | RT progresivo / LT |
 | Saltar / atacar | Espacio / F | A / X |
 | Evolucionar / impulso | E / Mayús | Y / RB |
+| Bloquear durante un aviso | C | LB |
 | Pausar o reanudar | Esc | Start |
 | Repetir durante carrera, pausa o resultados | R | Back |
 | Volver al título | Q en pausa, Esc en resultados o cuenta | B en pausa o resultados |

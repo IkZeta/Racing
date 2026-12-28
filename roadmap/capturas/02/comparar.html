@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ráfaga · Costa del Faro</title>
+<style>
+*{box-sizing:border-box}body{background:#071225;color:#fff;font:16px system-ui;margin:0}main{max-width:1180px;margin:auto;padding:3vh 3vw}header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}h1{font:italic 900 clamp(27px,4vw,47px) system-ui;margin:0;letter-spacing:-.05em}h1 i{color:#55ffe2}small,b{font:bold 13px monospace;letter-spacing:.1em}small{color:#55ffe2}nav{margin:2vh 0;gap:6px}button{color:#dde7ff;border:1px solid #293d62;background:#102040;font:700 15px system-ui;padding:.6em 1em;cursor:pointer}button[aria-pressed=true]{background:#ffdf45;color:#0d1b3a}button:hover{border-color:#55ffe2}figure{position:relative;aspect-ratio:16/9;margin:0;background:#101e43;overflow:hidden}img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0}#new{clip-path:inset(0 0 0 var(--pos))}figure i{position:absolute;left:var(--pos);height:100%;border-left:2px solid white;filter:drop-shadow(0 1px 5px #101e43)}figure i:before{content:'‹ ›';position:absolute;top:50%;left:0;transform:translate(-50%,-50%);background:#ffdf45;color:#101e43;font:bold 22px system-ui;border-radius:100px;padding:4px 10px;white-space:nowrap}input{margin:0;position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:ew-resize}figure:focus-within{outline:2px solid #55ffe2}footer{margin-top:12px;justify-content:space-between;color:#91accc;font-size:14px}b{color:#ffdf45}p{line-height:1.55;color:#d9e9ff}@media(max-width:640px){footer span{display:none}button{font-size:13px}header{gap:4px}}
+</style>
+<main><header><h1><i>///</i> RÁFAGA</h1><small>COSTA DEL FARO　/　1280 × 720</small></header>
+<nav aria-label="Sector"></nav>
+<figure><img id="old" alt=""><img id="new" alt=""><i></i><input aria-label="Posición del separador entre capturas" type="range" min="0" max="100" value="36"></figure>
+<footer><b id="a"></b><span>Arrastra el separador para comparar</span><b id="b"></b></footer><p aria-live="polite"></p></main>
+<script>
+const views=[
+ ['Costa','costa','Palmeras, veleros y globos marcan la subida hacia el faro.'],
+ ['Cerezos','cerezos','Los pórticos y faroles siguen la curva entre pétalos.'],
+ ['Cristales','cristales','Los arcos de amatista y los bordes de color turquesa dibujan la trazada.'],
+ ['Volcanes','lava','Ríos de lava, columnas de basalto y brasas en la última recta.'],
+ ['Bloqueo','amenaza','Durante el aviso, cambia de carril con A/D o bloquea con C. Con mando, usa el stick o LB. El bloqueo se recarga en cinco segundos.']
+];
+const $=q=>document.querySelector(q);
+function show(index){
+ const [title,path,note]=views[index], defense=path==='amenaza';
+ $('#old').src=defense?'amenaza.png':'antes/'+path+'.png';
+ $('#new').src=defense?'bloqueo.png':path+'.png';
+ $('#a').textContent=defense?'AVISO':'0.1 RC1';
+ $('#b').textContent=defense?'BLOQUEO':'0.2 PREVIA';
+ $('#old').alt=title+' · '+$('#a').textContent;
+ $('#new').alt=title+' · '+$('#b').textContent;
+ $('p').textContent=note;
+ document.querySelectorAll('button').forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)));
+}
+views.forEach(([label],i)=>{const btn=document.createElement('button');btn.textContent=label;btn.onclick=()=>show(i);$('nav').append(btn)});
+const slider=$('input');
+slider.oninput=()=>$('figure').style.setProperty('--pos',slider.value+'%');
+slider.oninput();show(1);
+</script></html>

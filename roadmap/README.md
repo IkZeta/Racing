@@ -25,8 +25,8 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 ### Entregas y próximos pasos
 
 - T014 aceptada por decisión del responsable. Integrada la entrega `13be358`. No hace falta esperar al equipo de referencia. El objetivo de 60 FPS en la GTX 1050 Ti queda sin verificar.
-- **Claude Code está autorizado a empezar T023 de la 0.2 ahora.** Crear `claude/repeticion-entradas` desde origin/main. Limitar los cambios a pruebas de repetición y documentación en tests/. Registrar la parrilla, el nivel, la semilla y las órdenes por paso. Verificar estados intermedios, resultado final y detección de una orden alterada. Mantener el formato extensible para el bloqueo de T031. Incorporar origin/main antes de entregar para probar con la simulación más reciente. No modificar el juego ni el tablero. T029 y T030 siguen provisionales.
-- T018 y T019 completadas. [0.1 RC1 y sus límites](../tests/windows/README.md). La prioridad de la 0.2 son los cuatro escenarios y la defensa activa. En T020 se mantiene la escala de la primera versión con materiales de fantasía.
+- **Claude Code está autorizado a empezar T023 de la 0.2 ahora.** Crear `claude/repeticion-entradas` desde origin/main. Limitar los cambios a pruebas de repetición y documentación en tests/. Registrar la parrilla, el nivel, la semilla y las órdenes por paso. Verificar estados intermedios, resultado final y detección de una orden alterada. Incluir el comando `block` y los campos `block_cd` e `incoming` que incorpora T031 al actualizar desde main. Incorporar origin/main antes de entregar para probar con la simulación más reciente. No modificar el juego ni el tablero. T029 y T030 siguen provisionales.
+- T018 y T019 completadas. [0.1 RC1 y sus límites](../tests/windows/README.md). La primera prueba de 0.2 incluye [escenarios y defensa activa](capturas/README.md). En T020 se mantiene la escala de la primera versión con [materiales de fantasía para Brasa](arte/Brasa.md).
 - [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
 
 ### Seguimiento en la sesión local de Claude

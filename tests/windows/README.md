@@ -25,3 +25,11 @@ python3 tests/windows/package.py
 ```
 
 En una máquina limpia de Windows con Python, copia solo el ZIP y `tests/windows/verify.py` y `verify.gd` en la misma carpeta. Ejecuta `py -3 verify.py Rafaga-Windows-x64.zip`. En Linux el script usa Godot para probar únicamente el PCK. Usa solo archivos de confianza, ya que el script ejecuta el programa contenido en el ZIP.
+
+## Primera prueba de 0.2
+
+Revisión `3aef5c1`. [Validación y descarga en Windows](https://github.com/IkZeta/Racing/actions/runs/52277738811) con los mismos límites de gráficos y sonido. El archivo `Rafaga-0.2-pre1-Windows.zip` coincide con el artefacto de Actions.
+
+```text
+22e65294fe0fa3409b8938f8abac3d6137fbd75a7ac973e2fb9f9fd6ea46a2f5
+```
