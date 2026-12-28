@@ -7,7 +7,10 @@ const TICK := 1.0 / 60.0
 func finish(level: int, race_seed: int) -> RefCounted:
 	var race = Race.new(0, level, race_seed)
 	for tick in 8000:
-		race.step(TICK, race._ai(0, race.racers[0].distance))
+		var lead := 0.0
+		for rival in race.racers:
+			lead = maxf(lead, rival.distance)
+		race.step(TICK, race._ai(0, lead))
 	return race
 
 
@@ -53,8 +56,13 @@ func run() -> void:
 			throttles[race._ai(i, 100.0).throttle] = true
 		check(throttles.size() == 1, "nivel %d: acelerador independiente del puesto" % level)
 
+	var behind = ready_race(Ai.EASY)
+	check(behind._ai(0, 30.0).throttle < behind._ai(0, 110.0).throttle, "el piloto 0 acelera para remontar")
 	var race = ready_race()
 	check(count(race, "dash") > 0, "impulsa cuando está disponible")
+	race.racers[0].energy = 100.0
+	check(count(race, "evolve") > 0 and count(race, "dash") == 0, "evolucionar conserva la recarga de impulso")
+	race.racers[0].energy = 0.0
 	race.racers[0].boost = 1.0
 	check(count(race, "dash") == 0, "no impulsa con un turbo activo")
 	race.racers[0].boost = 0.0

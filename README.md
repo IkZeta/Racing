@@ -8,6 +8,7 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 | Acción | Teclado | Mando estándar (Xbox) |
 |---|---|---|
+| Dificultad en el menú | Q/E o clic en el nivel | LB/RB |
 | Seleccionar o girar | A/D o ←/→ | Stick izquierdo o cruceta horizontal |
 | Empezar o repetir desde resultados | Intro | A |
 | Correr / frenar | W/S o ↑/↓ | RT progresivo / LT |

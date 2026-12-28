@@ -12,6 +12,7 @@ var camera: = Camera3D.new()
 var ui = Hud.new()
 var effects = Effects.new()
 var selected := 0
+var difficulty := Race.Ai.NORMAL
 var roster := []
 var colors := []
 var actors: = []
@@ -108,7 +109,8 @@ func setup_world():
 	add_child(sun)
 
 func restart(state):
-	race = Race.new(selected)
+	# Entradas directas de pruebas y perfiles conservan la semilla de referencia.
+	race = Race.new(selected, difficulty, randi() if state == "count" else 0)
 	for i in actors.size():
 		var id = race.racers[i].character
 		actors[i] = roster[id]
@@ -121,6 +123,11 @@ func restart(state):
 	if phase == "count":
 		effects.sound("tick")
 	update_view(0.0)
+
+func select_difficulty(level: int):
+	difficulty = wrapi(level, Race.Ai.EASY, Race.Ai.HARD + 1)
+	effects.sound("tick")
+	ui.queue_redraw()
 
 func select_runner(direction):
 	selected = wrapi(selected + direction, 0, roster.size())
@@ -183,6 +190,8 @@ func _pad_button(ev):
 		restart("count")
 	elif phase == "title" and button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		select_runner(-1 if button == JOY_BUTTON_DPAD_LEFT else 1)
+	elif phase == "title" and button in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		select_difficulty(difficulty + (-1 if button == JOY_BUTTON_LEFT_SHOULDER else 1))
 	elif PAD_ACTIONS.has(button):
 		_queue_action(PAD_ACTIONS[button])
 	ui.queue_redraw()
@@ -204,7 +213,9 @@ func _input(ev):
 				select_runner(1 if ev.axis_value > 0 else -1)
 	if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		show_pad = false
-		if Rect2(798, 570, 430, 110).has_point(ev.position):
+		if Hud.LEVELS_RECT.has_point(ev.position):
+			select_difficulty(floori((ev.position.x - Hud.LEVELS_RECT.position.x) / Hud.LEVEL_WIDTH))
+		elif Rect2(798, 570, 430, 110).has_point(ev.position):
 			select_runner(-1 if ev.position.x < 1013 else 1)
 		elif Rect2(63, 425, 388, 72).has_point(ev.position):
 			restart("count")
@@ -225,6 +236,8 @@ func _unhandled_key_input(ev):
 	var key = ev.keycode
 	if phase == "title" and key in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
 		select_runner(-1 if key in [KEY_LEFT, KEY_A] else 1)
+	if phase == "title" and key in [KEY_Q, KEY_E]:
+		select_difficulty(difficulty + (-1 if key == KEY_Q else 1))
 	if key == KEY_M:
 		effects.set_muted(not effects.muted)
 	if key == KEY_ENTER or key == KEY_KP_ENTER:

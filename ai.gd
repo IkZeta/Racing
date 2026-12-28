@@ -50,14 +50,15 @@ static func decide(race, i: int, lead: float) -> Dictionary:
 	# El turbo no se acumula: impulsar justo antes de pisar un turbo lo malgasta.
 	var pad_ahead: bool = sharp and offset < PAD and PAD - offset < r.speed * 0.5
 	var ready: bool = r.stun == 0.0 and r.boost == 0.0
-	var dash: bool = ready and r.dash_cd == 0.0 and not pad_ahead and r.speed > 15.0 \
+	var evolve: bool = ready and r.stage < 2 and r.energy >= 100.0
+	var dash: bool = ready and not evolve and r.dash_cd == 0.0 and not pad_ahead and r.speed > 15.0 \
 		and _noise(race.rng_seed, i, 2000 + window) < skill
 	var attack: bool = r.stun == 0.0 and r.attack_cd == 0.0 \
 		and _noise(race.rng_seed, i, 5000 + window) < profile.attack and _worth_attacking(race, i)
 	return {
 		"steer": clampf((lane - r.lane) * 1.4, -1.0, 1.0),
 		"throttle": lerpf(profile.throttle, 1.0, urgency),
-		"jump": jump, "dash": dash, "evolve": ready, "attack": attack
+		"jump": jump, "dash": dash, "evolve": evolve, "attack": attack
 	}
 
 

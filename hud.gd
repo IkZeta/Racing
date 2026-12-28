@@ -10,6 +10,9 @@ const WHITE = Color.WHITE
 const NAMES = ["Nilo", "Brasa", "Cala", "Ocaso", "Brote", "Chispa", "Coral", "Nube", "Risco", "Sombra", "Loto", "Cobre"]
 const TYPES = ["VIENTO", "FUEGO", "AGUA"]
 const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff"), Color("91ef75"), Color("ffd43b"), Color("ff91ba"), Color("abdbfd"), Color("f2b586"), Color("b4a7ff"), Color("f499ef"), Color("ffad54")]
+const LEVELS := ["FÁCIL", "NORMAL", "DIFÍCIL"]
+const LEVELS_RECT := Rect2(803, 74, 420, 42)
+const LEVEL_WIDTH := LEVELS_RECT.size.x / 3.0
 var game
 
 func text_at(x, y, value, px, color = WHITE, font = BOLD, border = 0):
@@ -48,6 +51,14 @@ func title():
 	text_at(68, 562, ("RT   Acelerar       Stick   Moverse       LT   Frenar" if game.show_pad else "W   Acelerar       A / D   Moverse       S   Frenar"), 18)
 	text_at(68, 599, ("A   Saltar       RB   Impulso" if game.show_pad else "ESPACIO   Saltar       SHIFT   Impulso"), 18)
 	text_at(68, 636, ("X   Atacar       Y   Evolucionar       START   Pausa" if game.show_pad else "F   Atacar       E   Evolucionar       ESC   Pausa"), 18)
+	plate(790, 30, 446, 96)
+	text_at(820, 61, "DIFICULTAD", 18, WHITE, SPEED)
+	text_at(1136, 60, "LB / RB" if game.show_pad else "Q / E", 16, AQUA)
+	for i in LEVELS.size():
+		var x := LEVELS_RECT.position.x + i * LEVEL_WIDTH
+		var active = i == game.difficulty
+		plate(x, LEVELS_RECT.position.y, LEVEL_WIDTH, LEVELS_RECT.size.y, SUN if active else INK)
+		center(x + LEVEL_WIDTH * 0.5, 102, LEVELS[i], 18, INK if active else WHITE)
 	var id = game.selected
 	plate(798, 570, 430, 110)
 	center(836, 635, "‹", 44, SUN)
@@ -146,7 +157,7 @@ func results():
 	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
 	plate(332, 80, 616, 556, GLASS, 40)
 	center(640, 163, "¡META!", 64, SUN, SPEED)
-	center(640, 205, "COSTA DEL FARO    /    CLASIFICACIÓN", 17)
+	center(640, 205, "COSTA DEL FARO    /    " + LEVELS[game.difficulty] + "    /    CLASIFICACIÓN", 17)
 	var sim = game.race
 	for i in sim.racers.size():
 		var r = sim.racers[i]

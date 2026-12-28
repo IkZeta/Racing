@@ -9,6 +9,7 @@ Capturas de Godot 4.7.2 a 1280 × 720 con renderizado por software en Linux. Rev
 | T013 | [Salto de Cala](salto.png) | El rival en el suelo no desaparece aunque comparta el carril con la jugadora. |
 | T013 | [Cruce](cruce.png) y [cueva](cueva.png) | Los modelos en la misma trayectoria no tapan al jugador al superar al rival. |
 | T017 | [Volcán](volcan.png) | El indicador superior marca al rival y el panel inferior indica su nombre, la distancia y el alcance. |
+| T027 | [Dificultad](dificultad.png) | El menú resalta Difícil después de pulsar RB desde Normal con un mando simulado. |
 | T028 | [Mando](mando.png) y [teclado](teclado.png) | Los textos de controles cambian con el dispositivo usado. Prueba con eventos sintéticos. |
 
 Las seis posiciones de carrera se reproducen con [camera_test.gd](../../tests/camera_test.gd) siguiendo [las instrucciones](../../tests/README.md). La prueba de mando físico sigue pendiente.
