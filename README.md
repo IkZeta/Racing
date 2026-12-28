@@ -47,3 +47,20 @@ Comprueba que cada prueba indique OK. Las autocomprobaciones fail_* deben devolv
 ## Colaboración
 
 Trabaja desde main actualizado y usa una rama por tarea. Separa los cambios en race.gd (simulación), runner.gd (criaturas), track.gd (circuito) y main.gd (integración). Race.step admite comandos externos por índice de corredor. La red y la sincronización aún están pendientes.
+
+## 0.2 Pre4 · Especialidades
+
+En el menú, G alterna entre doce especies y seis parejas. Al elegir parejas, se repiten las seis especies consecutivas a partir de la elegida. Cada participante tiene control, energía y animación propios. V o Y previsualizan las etapas. Sal como cría, completa la energía y evoluciona con E o Y. Activa la especialidad con Mayús o RB durante 0,8 s en juvenil y 1,25 s en adulta.
+
+| Corredores | Especialidad |
+|---|---|
+| Nilo, Brasa, Nube y Sombra | [Vuelo](roadmap/capturas/pre4/modalidad1.png) por encima de rocas. Despega con antelación. |
+| Cala, Ocaso, Coral y Loto | [Surf](roadmap/capturas/pre4/modalidad2.png) con más giro y atracción de orbes. En la laguna de 80 a 178 m se activa gratis desde la forma juvenil. |
+| Brote, Chispa, Risco y Cobre | [Túnel](roadmap/capturas/pre4/modalidad8.png) bajo rocas y ataques. Saltar interrumpe la inmersión. |
+| Chispa y Cobre | [Cable](roadmap/capturas/pre4/modalidad5.png) en lugar de túnel cuando aparece el aviso. Tramos de 30 a 165 y de 610 a 760 m. Hace falta recorrido para volver al carril inicial. |
+
+Desde la etapa juvenil, esquivar con Viento da impulso, un impacto de Fuego reduce 0,8 s la recarga del impulso y un bloqueo manual de Agua la reduce 1 s. Rayo domina Agua y es vulnerable a Viento. Se aplica una sola ventaja por golpe.
+
+En la etapa adulta, Brasa y Sombra combinan Fuego y Viento para recortar 1,25 s la recarga del ataque al esquivar. Cala combina Agua y Viento para acelerar al bloquear. Al bajar del cable, Chispa (Rayo y Agua) recibe escudo y Cobre (Rayo y Fuego) recibe turbo. Las rocas siguen ignorando el escudo.
+
+Los modelos animados de esta versión se construyen en Godot. El [prototipo de red](net/README.md) es una prueba local separada del juego.
