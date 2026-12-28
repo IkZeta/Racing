@@ -15,6 +15,10 @@ var selected := 0
 var preview_stage := 0
 var difficulty := Race.Ai.NORMAL
 var roster := []
+var wakes := []
+var twins := []
+var mixed := false
+const Wake = preload("res://travel_wake.gd")
 var colors := []
 var actors: = []
 var shadows: = []
@@ -51,6 +55,9 @@ func _ready():
 		actor.scale = Vector3.ONE * RUNNER_SCALE
 		roster.append(actor)
 		actors.append(actor)
+		var wake = Wake.new()
+		add_child(wake)
+		wakes.append(wake)
 		colors.append(Hud.COLORS[i])
 		var shadow: = MeshInstance3D.new()
 		var disc: = CylinderMesh.new()
@@ -113,9 +120,24 @@ func setup_world():
 func restart(state):
 	# Entradas directas de pruebas y perfiles conservan la semilla de referencia.
 	race = Race.new(selected, difficulty, randi() if state == "count" else 0)
+	for twin in twins:
+		twin.hide()
+		twin.queue_free()
+	twins.clear()
+	for original in roster:
+		original.hide()
 	for i in actors.size():
+		if mixed and state != "title" and i >= 6:
+			race.racers[i].character = race.racers[i-6].character
 		var id = race.racers[i].character
 		actors[i] = roster[id]
+		if mixed and state != "title" and i >= 6:
+			var twin = Runner.new()
+			add_child(twin)
+			twin.build(id)
+			twin.scale = Vector3.ONE * RUNNER_SCALE
+			twins.append(twin)
+			actors[i] = twin
 		colors[i] = Hud.COLORS[id]
 	if phase == "title" and state == "count":
 		# Se puede preparar la salida con el acelerador mientras se elige piloto.
@@ -265,6 +287,8 @@ func _unhandled_key_input(ev):
 		select_runner(-1 if key in [KEY_LEFT, KEY_A] else 1)
 	if phase == "title" and key in [KEY_Q, KEY_E]:
 		select_difficulty(difficulty + (-1 if key == KEY_Q else 1))
+	if phase == "title" and key == KEY_G:
+		mixed = not mixed
 	if phase == "title" and key == KEY_V:
 		preview_form(preview_stage + 1)
 	if key == KEY_M:
@@ -399,6 +423,7 @@ func update_view(dt):
 		actor.set_opacity(opacity)
 		shadows[i].visible = actor.visible
 		if not actor.visible:
+			wakes[i].hide()
 			continue
 		var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
 		shadows[i].position = pt + Vector3.UP * 0.04
@@ -407,6 +432,17 @@ func update_view(dt):
 		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
 		var stage = preview_stage if phase == "title" and i == 0 else r.stage
 		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
+		var mode := Race.travel_mode(r)
+		actor.pose_travel(mode, clock)
+		var wake = wakes[i]
+		wake.transform = actor.transform
+		wake.draw_travel(mode if opacity > 0.4 else "", clock, colors[i])
+		if mode == "dig":
+			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
+			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
+			shadows[i].hide()
+		elif mode == "water":
+			actor.position.y -= 0.22
 	effects.ambience(Track.zone_at(hero.distance), hero, dt, phase)
 	effects.sync(race, clock, dt, phase)
 	ui.queue_redraw()

@@ -13,6 +13,7 @@ const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff"), Color("
 const LEVELS := ["FÁCIL", "NORMAL", "DIFÍCIL"]
 const LEVELS_RECT := Rect2(803, 74, 420, 42)
 const LEVEL_WIDTH := LEVELS_RECT.size.x / 3.0
+const TRAVEL := {"air": "VUELO", "water": "SURF", "dig": "TÚNEL"}
 const FORMS := ["CRÍA", "JUVENIL", "ADULTA"]
 const RUNNER_RECT := Rect2(790, 555, 446, 93)
 const FORMS_RECT := Rect2(803, 648, 420, 40)
@@ -46,6 +47,7 @@ func title():
 	plate(469, 261, 42, 6, AQUA, 6)
 	text_at(68, 332, "Costa del Faro", 33, WHITE, SPEED, 4)
 	text_at(70, 367, "3 vueltas     •     2,4 km     •     12 corredores", 19)
+	text_at(70, 399, "G    Parrilla   /   " + ("6 parejas" if game.mixed else "12 especies"), 17, AQUA)
 	var pulse = sin(game.clock * 3.0) * 3
 	plate(63, 431 + pulse, 388, 72, INK, 16)
 	plate(63, 425 + pulse, 388, 72, SUN, 16)
@@ -68,7 +70,7 @@ func title():
 	center(836, 615, "‹", 44, SUN)
 	center(1189, 615, "›", 44, SUN)
 	center(1013, 586, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 25)
-	center(1013, 613, TYPES[game.Race.ELEMENTS[id]] + "   •   " + game.Race.SKILLS[id], 17, COLORS[id], BOLD)
+	center(1013, 613, TYPES[game.Race.ELEMENTS[id]] + "  •  " + game.Race.SKILLS[id] + "  •  " + TRAVEL[game.Race.travel_kind(id)], 17, COLORS[id], BOLD)
 	center(1013, 637, "Stick   Corredor      Y   Ver etapas" if game.show_pad else "A / D   Corredor      V   Ver etapas", 16, WHITE, BOLD)
 	for i in FORMS.size():
 		var x := FORMS_RECT.position.x + i * FORM_WIDTH
@@ -179,7 +181,7 @@ func dashboard():
 		plate(56, 663, 253 * pct, 9, SUN if ready_now else AQUA, 3)
 	ability(463, ("LB" if game.show_pad else "C"), "BLOQUEO", p.block_cd, AQUA)
 	ability(662, ("A" if game.show_pad else "ESP"), "SALTO", 0, WHITE)
-	ability(861, ("RB" if game.show_pad else "SHIFT"), "IMPULSO", p.dash_cd, SUN)
+	ability(861, ("RB" if game.show_pad else "SHIFT"), TRAVEL[game.Race.travel_kind(p.character)] if p.stage else "IMPULSO", p.dash_cd, SUN)
 	ability(1060, ("X" if game.show_pad else "F"), "RÁFAGA", p.attack_cd, AQUA)
 	if game.phase == "racing":
 		attack_hint()

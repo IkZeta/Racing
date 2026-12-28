@@ -251,7 +251,7 @@ func ambience(zone, hero, dt, phase):
 	var pitch = {"coast": 0.88, "cherry": 1.4, "cave": 0.54, "volcano": 0.28}[zone]
 	wind.pitch_scale = lerpf(wind.pitch_scale, pitch, minf(dt * 3, 1))
 	wind.volume_db = -16 + minf(hero.speed * 0.3, 10)
-	if hero.height > 0 or hero.stun > 0:
+	if hero.height > 0 or hero.stun > 0 or hero.get("travel_left", 0.0) > 0.0:
 		return
 	stride += dt * hero.speed
 	if stride >= 4.2:

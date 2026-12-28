@@ -1,0 +1,45 @@
+extends MultiMeshInstance3D
+# Una sola llamada de dibujo por estela. El eje +Z apunta hacia atrás.
+const COUNT := 24
+
+func _init():
+	var ball := SphereMesh.new()
+	ball.radial_segments = 8
+	ball.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	ball.material = mat
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.mesh = ball
+	multimesh.instance_count = COUNT
+	visible = false
+
+func part(i: int, pos: Vector3, size: Vector3, color: Color):
+	multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(size), pos))
+	multimesh.set_instance_color(i, color)
+
+func draw_travel(mode: String, clock: float, tint: Color):
+	visible = not mode.is_empty()
+	if not visible:
+		return
+	for i in COUNT:
+		var s := -1.0 if i % 2 == 0 else 1.0
+		var t := fmod(float(i / 2) / 12.0 + clock * 1.9, 1.0)
+		var arc := 4 * t * (1 - t)
+		var fade := 1 - t
+		match mode:
+			"water":
+				if i < 12:
+					part(i, Vector3(0,0.07 + 0.06*sin(i+clock*12),i*0.24-0.8), Vector3(1.42-i*0.065,0.36,0.74),Color("068fde").lerp(Color("58fffa"),i/12.0))
+				else:
+					part(i,Vector3(s*(0.39+t),0.14+arc*0.45,t*2.1),Vector3(0.19,0.26,0.62)*fade,Color("d9ffff"))
+			"dig":
+				var earth := Color("75412e") if i%4 < 2 else Color("b76235")
+				if i < 12:
+					part(i,Vector3(s*0.22,0.03,i*0.2-0.6),Vector3(0.82,0.46,0.91)*(1-i*0.045),earth)
+				else:
+					part(i,Vector3(s*(0.21+t),arc*0.82,t*1.6),Vector3.ONE*0.25*fade,tint if i%3==0 else earth)
+			"air":
+				part(i,Vector3(s*(0.8+0.32*t),0.86+0.21*sin(clock*10-t*4),t*2.6),Vector3(0.047,0.047,0.7)*fade,Color.WHITE if i%4<2 else tint)
