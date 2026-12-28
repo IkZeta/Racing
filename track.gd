@@ -21,6 +21,8 @@ var _balloons: MeshInstance3D
 var _petals: MeshInstance3D
 var _sparks: MeshInstance3D
 var _current: ShaderMaterial
+var _surf: ShaderMaterial
+var _buoys: MeshInstance3D
 var _weather := 0.0
 var _material: = StandardMaterial3D.new()
 
@@ -76,10 +78,12 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, out: = UP
 	_tri(a, b, c, col, out)
 	_tri(a, c, d, col, out)
 
-func _finish(label: String) -> MeshInstance3D:
+func _finish(label: String, uv := PackedVector2Array()) -> MeshInstance3D:
 	var arrays: = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = _v
+	if not uv.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_NORMAL] = _n
 	arrays[Mesh.ARRAY_COLOR] = _c
 	var m: = MeshInstance3D.new()
@@ -155,10 +159,16 @@ func _road() -> void :
 		var q: = pos(i + 2)
 		var u: = _right(i)
 		var v: = _right(i + 2)
-		_quad(p - 6 * u, p + 6 * u, q + 6 * v, q - 6 * v, road)
+		var lagoon := i >= 80 and i < 178
+		if not lagoon:
+			_quad(p - 6 * u, p + 6 * u, q + 6 * v, q - 6 * v, road)
 		for side in [-1, 1]:
 			var a: Vector3 = side * u
 			var b: Vector3 = side * v
+			if lagoon:
+				_quad(p + 8*a, p + 11*a, q + 11*b, q + 8*b, SAND)
+				_quad(p + 11*a, p + 15*a - UP*0.8, q + 15*b - UP*0.8, q + 11*b, verge.darkened(0.18))
+				continue
 			_quad(p + 6 * a, p + 6.6 * a, q + 6.6 * b, q + 6 * b, trim if i % 4 == 0 else curb)
 			_quad(p + 6.6 * a, p + 11 * a, q + 11 * b, q + 6.6 * b, verge)
 			_quad(p + 11 * a, p + 15 * a - UP * 0.8, q + 15 * b - UP * 0.8, q + 11 * b, verge.darkened(0.18))
@@ -174,7 +184,7 @@ func _road() -> void :
 		_quad(p1, p2, q2, q1, Color("8d7568").darkened(_rand(0, 0.1)), u)
 		_quad(p2, p2 + 5 * u - 2 * UP, q2 + 5 * v - 2 * UP, q2, SAND)
 		_tri(p - 15 * u - UP * 0.8, Vector3(0, 4, 0), q - 15 * v - UP * 0.8, Color("70b756"))
-		if i % 4 == 0:
+		if not lagoon and i % 4 == 0:
 			for side in [1, -1]:
 				if side == -1 and i % 100 > 32:
 					continue
@@ -264,11 +274,13 @@ func _land() -> void :
 		if i > 120 and i < 200:
 			_tree(pos(i, 11.8), _rand(4, 7))
 		for side in [-1, 1]:
-			var p: = pos(i + _rand(0, 4), side * _rand(8.5, 10.8))
+			var p: = pos(i + _rand(0, 4), side * _rand(10.3 if i >= 77 and i < 182 else 8.5, 10.8))
 			_puff(p, Vector3(1.7, 1.3, 1.9) * _rand(0.5, 1.5), Color("589d39"))
 			_puff(p + Vector3(0.6, 0.4, 0.7), Vector3(1, 1, 1), Color("95cf42"))
 			for j in 5:
 				var fl: = pos(i + _rand(0, 7), side * _rand(6.78, 8.2))
+				if i >= 77 and i < 182:
+					fl += side * _right(i) * 2.4
 				_puff(fl + 0.11 * UP, Vector3(0.13, 0.22, 0.13), [SAND, WHITE, CORAL][j % 3], 4)
 	for i in range(0, LENGTH, 21):
 		var p: = pos(i, - _rand(28, 52))
@@ -405,12 +417,15 @@ func build() -> void :
 	_geode()
 	_furnace()
 	_power_lines()
+	_tidal_channel()
 
 func _process(delta: float) -> void :
 	if _clouds:
 		_clouds.rotate_y(delta * 0.006)
 		_weather += delta
 		_current.set_shader_parameter("clock", _weather)
+		_surf.set_shader_parameter("clock", _weather)
+		_buoys.position.y = sin(_weather * 3.8) * 0.058
 		_balloons.position.y = sin(_weather * 0.62) * 0.7
 		_petals.position = Vector3(sin(_weather * 1.15), sin(_weather * 1.7) * 0.33, cos(_weather * 0.8))
 		_sparks.position = Vector3(0, sin(_weather * 2.8) * 0.42, cos(_weather * 1.9) * 0.33)
@@ -431,13 +446,14 @@ func _festival() -> void:
 	# Banderines de regata y palmeras en la costa.
 	for s in [22, 104, 151, 746, 775]:
 		for side in [-1, 1]:
-			var foot := pos(s, side * 7.8)
+			var foot := pos(s, side * (8.4 if s in [104, 151] else 7.8))
 			_pole(foot, foot + UP * 9.4, 0.17, 0.11, NAVY)
 			_puff(foot + UP * 9.5, Vector3.ONE * 0.25, SAND)
 		for j in 18:
-			var x := (j - 9) * 7.8 / 9.0
+			var half := 8.4 if s in [104, 151] else 7.8
+			var x := (j - 9) * half / 9.0
 			var a := pos(s, x) + UP * (7.5 + 0.024 * x * x)
-			var b := pos(s, x + 7.8 / 9) + UP * (7.5 + 0.024 * pow(x + 7.8 / 9, 2))
+			var b := pos(s, x + half / 9) + UP * (7.5 + 0.024 * pow(x + half / 9, 2))
 			_pole(a, b, 0.038, 0.038, NAVY, 3)
 			var tip := (a + b) * 0.5 - UP * (0.82 if j % 2 else 1.14)
 			var col: Color = [CORAL, WHITE, MINT, SAND][j % 4]
@@ -711,3 +727,65 @@ void fragment() {
 	_current.shader = shader
 	cable.material_override = _current
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# El agua comparte las secciones de dos metros de la carretera. Las UV en
+# metros permiten mover la espuma sin desplazar la superficie física.
+func _tidal_channel() -> void:
+	var uv := PackedVector2Array()
+	for s in range(80,178,2):
+		var a := pos(s,-8)
+		var b := pos(s,8)
+		var c := pos(s+2,8)
+		var d := pos(s+2,-8)
+		_quad(a,b,c,d,WHITE)
+		for j in range(_v.size()-6,_v.size()):
+			var vertex := _v[j]
+			uv.append(Vector2(-8 if vertex == a or vertex == d else 8, s if vertex == a or vertex == b else s+2))
+	var water := _finish("Canal",uv)
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode unshaded;
+uniform float clock;
+void fragment() {
+	vec2 p = UV;
+	float crest = sin(p.y*4.4 + p.x*1.3 + clock*2.7);
+	float ripple = sin(p.y*8.6 - p.x*3.2 - clock*3.1 + crest);
+	float swell = sin(p.x*2.1 + p.y*0.63 + clock*1.8);
+	float wave = crest*0.43 + ripple*0.18 + swell*0.39;
+	vec3 normal = normalize(vec3(swell*0.072,1.0,wave*0.14));
+	vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
+	vec3 ray = reflect(-eye, normal);
+	// Cielo estilizado y nubes reflejadas sin leer el búfer de pantalla.
+	vec2 sky = ray.xz * (4.0 / max(0.25, ray.y + 0.22));
+	float cloud = sin(sky.x + clock*0.16) + cos(sky.y) + 0.5*sin(2.4*sky.x + sky.y);
+	float fresnel = pow(1.0-clamp(dot(eye,normal),0.0,1.0),3.0);
+	vec3 deep = vec3(0.014,0.44,0.76);
+	vec3 shallow = vec3(0.025,0.86,0.78);
+	vec3 sea = mix(deep,shallow,0.28 + 0.52*smoothstep(3.0,8.0,abs(p.x)) + 0.2*wave);
+	vec3 reflection = mix(vec3(0.13,0.64,1.0),vec3(0.89,1.0,1.0),smoothstep(0.85,1.56,cloud));
+	sea = mix(sea,reflection,0.21 + 0.60*fresnel);
+	// Orillas y dos bandas discontinuas que señalan el límite del carril.
+	float edge = min(8.0-abs(p.x), min(p.y-80.0,178.0-p.y));
+	float foam = 1.0-smoothstep(0.18,0.51,edge+0.38*wave);
+	float stripe = abs(abs(p.x)-5.77+0.07*wave);
+	float line = (1.0-smoothstep(0.042,0.12,stripe))*smoothstep(-0.2,0.22,sin(p.y*1.55-clock));
+	float shimmer = smoothstep(0.77,0.95,wave);
+	ALBEDO = mix(sea, vec3(0.89,1.0,0.99), max(max(foam,line),shimmer));
+}
+"""
+	_surf = ShaderMaterial.new()
+	_surf.shader = shader
+	water.material_override = _surf
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for s in range(81,178,8):
+		for side in [-1,1]:
+			var p := pos(s,6.21*side)
+			var tint := CORAL if side > 0 else Color("ffc332")
+			_pole(p-UP*0.31,p+UP*0.19,0.24,0.45,NAVY,8)
+			_pole(p+UP*0.19,p+UP*0.51,0.45,0.32,tint,8)
+			_pole(p+UP*0.51,p+UP*0.64,0.32,0.27,WHITE,8)
+			_pole(p+UP*0.64,p+UP*0.93,0.27,0.13,tint,8)
+			_puff(p+UP,Vector3.ONE*0.136,WHITE)
+	_buoys = _finish("Boyas")

@@ -360,7 +360,14 @@ func advance(dt, cmd):
 		effects.sound("jump")
 	if before < 100 and player.energy == 100:
 		notify_player("¡Listo!   %s   Evolucionar" % ("Y" if show_pad else "E"))
+	var combo := ""
 	for event in race.events:
+		if event.source == 0:
+			match event.kind:
+				"gust": combo = "Ciclón  ·  Contraataque" if player.stage == 2 and player.character in [1,9] else "Viento  ·  Aceleración"
+				"tide": combo = "Marea  ·  Menos recarga"
+				"ember": combo = "Fuego  ·  Menos recarga"
+				"charge": combo = "Rayo  ·  Escudo" if player.character == 5 else "Rayo  ·  Turbo"
 		var a = event.source
 		var b = event.target
 		effects.event(event, actors, colors)
@@ -380,6 +387,9 @@ func advance(dt, cmd):
 				"dodge": notify_player("¡Esquivado!" if b == 0 else Hud.NAMES[race.racers[b].character] + " ha esquivado")
 				"finish": phase = "results"
 
+	if combo and phase == "racing":
+		notify_player(combo)
+
 func update_camera(hero, dt):
 	var s = hero.distance
 	var x = hero.lane
@@ -389,10 +399,13 @@ func update_camera(hero, dt):
 		camera.position = track.pos(3.55, 1.52 + sin(clock * 0.35) * 0.22) + Vector3.UP * 1.16
 		camera.look_at(track.pos(0, 1.94) + Vector3.UP * 0.88)
 	else:
+		var mode := Race.travel_mode(hero)
 		var target = 77 if hero.boost > 0 else 62 + hero.speed * 0.22
+		if mode in ["air", "wire"]:
+			target = 81
 		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-6.0 * dt)) if dt else 62
-		var offset = hero.height * 0.46
-		camera.position = track.pos(s - 6.0, x * 0.72) + Vector3.UP * (3.25 + offset)
+		var offset = hero.height * 0.61
+		camera.position = track.pos(s - 6.0, x * 0.72) + Vector3.UP * (2.73 + offset)
 		camera.look_at(track.pos(s + 5.8, x * 0.78) + Vector3.UP * (0.78 + offset))
 		camera.rotate_object_local(Vector3.BACK, - hero.steer * 0.045)
 
@@ -436,9 +449,12 @@ func update_view(dt):
 		actor.pose_travel("air" if mode == "wire" else mode, clock)
 		var wake = wakes[i]
 		wake.transform = actor.transform
-		wake.draw_travel(mode if opacity > 0.4 else "", clock, colors[i])
+		var trail := mode
+		if trail.is_empty() and Race.lagoon(r) and r.speed > 2.0:
+			trail = "water"
+		wake.draw_travel(trail if opacity > 0.4 else "", clock, colors[i])
 		if mode == "wire":
-			actor.position.y -= 1.24 * Race.wire_progress(r)
+			actor.position.y -= 1.24 * clampf(r.height / Race.WIRE_HEIGHT, 0.0, 1.0)
 		elif mode == "dig":
 			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
 			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)

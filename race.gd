@@ -228,6 +228,10 @@ static func _same_shape(data: Variant, model: Dictionary) -> bool:
 	return true
 
 
+static func lagoon(r: Dictionary) -> bool:
+	var s := fmod(r.distance, LENGTH)
+	return s >= 80.0 and s < 178.0 and r.height == 0.0
+
 static func travel_kind(character: int) -> String:
 	return TRAVEL_KINDS[character]
 
@@ -254,6 +258,8 @@ static func wire_progress(r: Dictionary) -> float:
 # Solo el impulso manual (o su equivalente de IA) activa el desplazamiento.
 # Un salto suspende el túnel o la corriente hasta volver a tocar el suelo.
 static func travel_mode(r: Dictionary) -> String:
+	if r.finish == 0.0 and r.stun == 0.0 and r.stage > 0 and lagoon(r) and travel_kind(r.character) == "water":
+		return "water"
 	if r.travel_left <= 0.000001 or r.finish > 0.0:
 		return ""
 	if not r.wire.is_empty():
@@ -330,6 +336,11 @@ func _resolve_attack(target: int, dt: float, block: bool) -> void:
 	if r.guard > 0.0 or (block and r.block_cd == 0.0 and r.stun == 0.0 and shot.remaining < ATTACK_DELAY):
 		if r.guard == 0.0:
 			r.block_cd = BLOCK_COOLDOWN
+			if r.stage > 0 and Affinity.WATER in Affinity.types(ELEMENTS[r.character],r.character,r.stage):
+				r.dash_cd = maxf(0, r.dash_cd - 1.0)
+				if r.stage == 2 and r.character == 2:
+					r.boost = maxf(1.0, r.boost)
+				_event("tide", target, target)
 			r.guard = DEFENSE_GUARD
 		r.incoming = {}
 		_event("block", source, target)
@@ -340,12 +351,20 @@ func _resolve_attack(target: int, dt: float, block: bool) -> void:
 	r.incoming = {}
 	if absf(r.lane - shot.lane) >= DODGE_WIDTH or travel_mode(r) == "dig":
 		r.guard = DEFENSE_GUARD
+		if r.stage > 0 and Affinity.WIND in Affinity.types(ELEMENTS[r.character],r.character,r.stage):
+			r.boost = maxf(r.boost, 0.75)
+			if r.stage == 2 and r.character in [1,9]:
+				r.attack_cd = maxf(0, r.attack_cd - 1.25)
+			_event("gust", target, target)
 		_event("dodge", source, target)
 		return
 	var attacker: Dictionary = racers[source]
 	var advantage: bool = Affinity.advantage(ELEMENTS, attacker, r)
 	var stun := 0.65 if advantage else 0.4
 	_hit(source, target, stun + (0.12 if attacker.character == 6 else 0.0))
+	if attacker.stage > 0 and attacker.finish == 0.0 and Affinity.FIRE in Affinity.types(ELEMENTS[attacker.character],attacker.character,attacker.stage):
+		attacker.dash_cd = maxf(0, attacker.dash_cd - 0.8)
+		_event("ember", source, source)
 	if attacker.character == 5 and attacker.finish == 0.0:
 		attacker.boost = maxf(attacker.boost, 0.45)
 
@@ -375,6 +394,12 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		r.steer = 0.0
 		if r.travel_left <= 0.000001:
 			r.wire = {}
+			if r.stage == 2:
+				if r.character == 5:
+					r.guard = maxf(1.0, r.guard)
+				else:
+					r.boost = maxf(1.0, r.boost)
+				_event("charge", i, i)
 	else:
 		var steer: = clampf(cmd.get("steer", 0.0), -1.0, 1.0)
 		var mode := travel_mode(r)
