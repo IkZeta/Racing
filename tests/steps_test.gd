@@ -1,5 +1,6 @@
 extends "res://tests/harness.gd"
 const Track = preload("res://track.gd")
+const Tools = preload("res://tests/audio_tools.gd")
 const ZONES := ["coast", "cherry", "cave", "volcano"]
 const CUES := ["alert", "block", "dodge", "hit", "attack", "evolve", "finish"]
 const TICK := 1.0 / 60.0
@@ -23,40 +24,7 @@ func run() -> void:
 
 
 func samples(key: String) -> PackedFloat32Array:
-	var data: PackedByteArray = game.effects.sfx[key].stream.data
-	var wave := PackedFloat32Array()
-	for i in range(0, data.size(), 2):
-		wave.append(data.decode_s16(i) / 32768.0)
-	return wave
-
-
-func peak(wave: PackedFloat32Array) -> float:
-	var top := 0.0
-	for value in wave:
-		top = maxf(top, absf(value))
-	return top
-
-
-# Con una DFT de bandas logarítmicas: x es la frecuencia media ponderada por energía
-# e y el volumen en decibelios con ponderación A, relativo entre pisadas.
-func spectrum(wave: PackedFloat32Array) -> Vector2:
-	var total := 0.0
-	var sum := 0.0
-	var heard := 0.0
-	for band in 320:
-		var hz := 50.0 * pow(160.0, band / 319.0)
-		var bin := Vector2.ZERO
-		for i in wave.size():
-			bin += Vector2.from_angle(TAU * hz * i / 22050.0) * wave[i]
-		# El ancho de cada banda crece con su frecuencia.
-		var power := bin.length_squared() * hz
-		total += power
-		sum += power * log(hz)
-		var f := hz * hz
-		var weight := 12194.0 ** 2 * f * f / ((f + 20.6 ** 2) * (f + 12194.0 ** 2)
-			* sqrt((f + 107.7 ** 2) * (f + 737.9 ** 2))) * 1.2589
-		heard += power * weight * weight
-	return Vector2(exp(sum / total), 10.0 * log(heard) / log(10.0))
+	return Tools.samples(game.effects.sfx[key].stream)
 
 
 func check_waves() -> void:
@@ -64,11 +32,11 @@ func check_waves() -> void:
 	var levels := []
 	var quietest := INF
 	for cue in CUES:
-		quietest = minf(quietest, peak(samples(cue)))
+		quietest = minf(quietest, Tools.peak(samples(cue)))
 	for zone in ZONES:
 		var wave := samples("step_" + zone)
-		var top := peak(wave)
-		var measured := spectrum(wave)
+		var top := Tools.peak(wave)
+		var measured := Tools.spectrum(wave)
 		tones[zone] = measured.x
 		levels.append(measured.y)
 		print("%s: %.0f ms, %.0f Hz, %.1f dBA relativos, pico %.3f" %
@@ -88,7 +56,8 @@ func playing() -> Array:
 
 
 func hero(changes := {}) -> Dictionary:
-	return {"speed": 30.0, "height": 0.0, "stun": 0.0, "stage": 0}.merged(changes, true)
+	var racer: Dictionary = game.race.racers[0].duplicate(true)
+	return racer.merged({"speed": 30.0, "distance": 300.0}, true).merged(changes, true)
 
 
 # Medio segundo de carrera en una zona.

@@ -1,4 +1,5 @@
 extends Node3D
+const Race = preload("res://race.gd")
 var muted: = false
 var chest_height: = 1.0
 var markers: = []
@@ -62,6 +63,7 @@ func build(track, race, scale_factor):
 	presets.merge({"alert": [1150, 620, 0.19], "block": [280, 1370, 0.24], "dodge": [580, 110, 0.13]})
 	build_wind()
 	build_steps()
+	build_travel()
 	for key in presets:
 		var preset = presets[key]
 		var audio: = AudioStreamWAV.new()
@@ -151,7 +153,105 @@ const SURFACES := {
 	"cave": {"length": 0.24, "decay": 16.0, "tone": [920.0, 860.0, 1.0], "band": [1500.0, 6000.0, 0.25], "grit": 0.0, "echo": 0.45},
 	# Ceniza y grava: crujido de granos sobre un golpe grave.
 	"volcano": {"length": 0.15, "decay": 5.0, "tone": [80.0, 36.0, 0.5], "band": [220.0, 1300.0, 1.0], "grit": 0.9, "echo": 0.0},
+	# Laguna: chapoteo para quien la cruza corriendo.
+	"lagoon": {"length": 0.19, "decay": 5.0, "tone": [520.0, 210.0, 0.35], "band": [700.0, 3000.0, 1.0], "grit": 0.5, "echo": 0.0},
 }
+
+# Sonido continuo de cada modalidad, según Race.travel_mode. Todo se repite un número
+# entero de veces en el bucle para que no haya salto al volver a empezar.
+# band: ruido filtrado. pulses: golpes por bucle y profundidad. hum: tono y armónicos.
+# drops: burbujas o chispas sueltas, con cantidad, frecuencia y nivel.
+const LOOP_SECONDS := 1.2
+const LOOP_LOUDNESS := 0.03
+const LOOP_DB := -10.0
+const LOOP_FADE := 0.12
+const TRAVEL_SOUNDS := {
+	# Aleteo: aire grave a golpes.
+	"air": {"band": [180.0, 1100.0, 1.0], "pulses": [4, 0.8], "hum": [0.0, 1, 0.0], "drops": [0, 0.0, 0.0]},
+	# Tierra: retumbo y arañazos rápidos.
+	"dig": {"band": [40.0, 420.0, 1.0], "pulses": [9, 0.65], "hum": [50.0, 2, 0.25], "drops": [14, 170.0, 0.5]},
+	# Ola: espuma continua y burbujas.
+	"water": {"band": [900.0, 4500.0, 0.8], "pulses": [2, 0.35], "hum": [0.0, 1, 0.0], "drops": [18, 700.0, 0.3]},
+	# Cable: zumbido eléctrico con chispas.
+	"wire": {"band": [3000.0, 7000.0, 0.12], "pulses": [24, 0.3], "hum": [225.0, 12, 0.4], "drops": [22, 3200.0, 0.5]},
+}
+var travel_loops := {}
+var travel_levels := {}
+
+func build_travel():
+	for mode in TRAVEL_SOUNDS:
+		var audio := AudioStreamWAV.new()
+		audio.format = AudioStreamWAV.FORMAT_16_BITS
+		audio.mix_rate = STEP_RATE
+		audio.data = travel_wave(TRAVEL_SOUNDS[mode])
+		audio.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		audio.loop_end = int(audio.data.size() / 2.0)
+		var player := AudioStreamPlayer.new()
+		player.stream = audio
+		add_child(player)
+		travel_loops[mode] = player
+		travel_levels[mode] = 0.0
+
+func travel_wave(recipe: Dictionary) -> PackedByteArray:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 583
+	var count := int(LOOP_SECONDS * STEP_RATE)
+	var overlap := int(0.1 * STEP_RATE)
+	var band: Array = recipe.band
+	var low_mix := 1.0 - exp(-TAU * band[0] / STEP_RATE)
+	var high_mix := 1.0 - exp(-TAU * band[1] / STEP_RATE)
+	var low := 0.0
+	var high := 0.0
+	var noise := PackedFloat32Array()
+	noise.resize(count + overlap)
+	for i in noise.size():
+		high += (rng.randf_range(-1, 1) - high) * high_mix
+		low += (high - low) * low_mix
+		noise[i] = (high - low) * band[2] * 2.0
+	# El final sobrante se funde con el principio.
+	for i in overlap:
+		var t := float(i) / overlap
+		noise[i] = noise[i] * sqrt(t) + noise[count + i] * sqrt(1.0 - t)
+	var wave := noise.slice(0, count)
+	var pulses: Array = recipe.pulses
+	var hum: Array = recipe.hum
+	for i in count:
+		var turn := float(i) / count
+		var beat := 0.5 - 0.5 * cos(TAU * pulses[0] * turn)
+		wave[i] *= 1.0 - pulses[1] + pulses[1] * beat * beat
+		for k in range(1, hum[1] + 1):
+			if hum[2] > 0.0:
+				wave[i] += sin(TAU * hum[0] * LOOP_SECONDS * k * turn) * hum[2] / k
+	var drops: Array = recipe.drops
+	for k in drops[0]:
+		var start := rng.randi_range(0, count - 1)
+		var length := int(rng.randf_range(0.02, 0.05) * STEP_RATE)
+		var pitch: float = drops[1] * rng.randf_range(0.7, 1.6)
+		var level: float = drops[2] * rng.randf_range(0.4, 1.0)
+		for i in length:
+			var u := float(i) / length
+			wave[(start + i) % count] += sin(TAU * pitch * (1.0 + 0.6 * u) * i / STEP_RATE) * level * sin(PI * u)
+	return _to_pcm(wave, LOOP_LOUDNESS, count)
+
+# Entra y sale con un fundido breve. El viento baja bajo tierra.
+func travel_sound(hero, dt):
+	var active := Race.travel_mode(hero)
+	for mode in travel_loops:
+		var player: AudioStreamPlayer = travel_loops[mode]
+		travel_levels[mode] = move_toward(travel_levels[mode], float(mode == active), dt / LOOP_FADE)
+		if travel_levels[mode] <= 0.0:
+			player.stop()
+			continue
+		player.volume_db = LOOP_DB + linear_to_db(travel_levels[mode])
+		player.pitch_scale = clampf(0.75 + hero.speed * 0.01, 0.75, 1.15)
+		if not player.playing:
+			player.play()
+	wind.volume_db -= 10.0 * travel_levels.dig
+
+func stop_travel():
+	for mode in travel_loops:
+		travel_loops[mode].stop()
+		travel_levels[mode] = 0.0
 
 func build_steps():
 	for zone in SURFACES:
@@ -194,16 +294,21 @@ func step_wave(surface: Dictionary) -> PackedByteArray:
 	# Al sumar hacia delante, cada rebote incluye el anterior.
 	for i in range(delay, count):
 		wave[i] += wave[i - delay] * surface.echo
-	# Mismo volumen percibido: la energía se mide sin los graves, que se oyen menos,
-	# y en una ventana fija. Los extremos quedan a cero.
+	for i in count:
+		wave[i] *= minf(1, i / 40.0) * minf(1, (count - 1 - i) / 120.0)
+	return _to_pcm(wave, STEP_LOUDNESS, 0.1 * STEP_RATE)
+
+# Mismo volumen percibido: la energía se mide sin los graves, que se oyen menos,
+# y se reparte en una ventana fija.
+func _to_pcm(wave: PackedFloat32Array, loudness: float, window: float) -> PackedByteArray:
+	var count := wave.size()
 	var energy := 0.0
 	var bass := 0.0
 	var bass_mix := 1.0 - exp(-TAU * 700.0 / STEP_RATE)
 	for i in count:
-		wave[i] *= minf(1, i / 40.0) * minf(1, (count - 1 - i) / 120.0)
 		bass += (wave[i] - bass) * bass_mix
 		energy += (wave[i] - bass) ** 2
-	var gain := STEP_LOUDNESS / sqrt(energy / (0.1 * STEP_RATE))
+	var gain := loudness / sqrt(energy / window)
 	var bytes := PackedByteArray()
 	bytes.resize(count * 2)
 	for i in count:
@@ -233,6 +338,7 @@ func build_wind():
 
 func stop_audio():
 	wind.stop()
+	stop_travel()
 	for player in sfx.values():
 		player.stop()
 
@@ -244,6 +350,7 @@ func set_muted(value):
 func ambience(zone, hero, dt, phase):
 	if muted or phase != "racing":
 		wind.stop()
+		stop_travel()
 		stride = 0
 		return
 	if not wind.playing:
@@ -251,12 +358,13 @@ func ambience(zone, hero, dt, phase):
 	var pitch = {"coast": 0.88, "cherry": 1.4, "cave": 0.54, "volcano": 0.28}[zone]
 	wind.pitch_scale = lerpf(wind.pitch_scale, pitch, minf(dt * 3, 1))
 	wind.volume_db = -16 + minf(hero.speed * 0.3, 10)
-	if hero.height > 0 or hero.stun > 0 or hero.get("travel_left", 0.0) > 0.0:
+	travel_sound(hero, dt)
+	if hero.height > 0 or hero.stun > 0 or Race.travel_mode(hero):
 		return
 	stride += dt * hero.speed
 	if stride >= 4.2:
 		stride = fmod(stride, 4.2)
 		step_side = not step_side
-		var key = "step_" + zone
+		var key = "step_" + ("lagoon" if Race.lagoon(hero) else zone)
 		sfx[key].pitch_scale = (1.07 if step_side else 0.96) * (1.0 - hero.stage * 0.08)
 		sound(key)

@@ -34,6 +34,10 @@ mkdir -p build
 godot --headless --script tests/steps_test.gd -- --wav
 ```
 
+## Sonidos de vuelo, túnel, surf y cable
+
+`tests/travel_sound_test.gd` mide que los cuatro bucles se distinguen, no chasquean al repetirse y quedan por debajo de los avisos. Comprueba el fundido, la pausa, el silencio y que solo suena la modalidad activa. Con `-- --wav` guarda uno de cada en build/, igual que `steps_test.gd`.
+
 ## Comprobación gráfica opcional
 
 Con una pantalla disponible, ejecuta desde la raíz en Bash
