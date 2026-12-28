@@ -84,6 +84,8 @@ func title():
 	text_at(330, 660, ("START" if game.show_pad else "P") + "   Tutorial", 18, AQUA)
 	plate(65, 670, 225, 38, GLASS)
 	plate(325, 670, 180, 38, GLASS)
+	plate(534, 670, 162, 38, GLASS)
+	center(615, 696, ("R3" if game.show_pad else "L") + "    SALA LAN", 17, AQUA)
 	center(177, 696, ("↑" if game.show_pad else "H") + "    REPETICIONES", 17, WHITE)
 	center(415, 696, ("↓" if game.show_pad else "J") + "    RETOS", 17, SUN)
 	plate(790, 30, 446, 96)

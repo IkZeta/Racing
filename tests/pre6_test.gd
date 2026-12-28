@@ -82,5 +82,11 @@ func run() -> void:
 	key(KEY_ESCAPE)
 	await scene_changed
 	check(current_scene.scene_file_path == "res://main.tscn", "Esc vuelve desde retos")
+	key(KEY_L)
+	await scene_changed
+	check(current_scene.scene_file_path == "res://net/lobby.tscn" and current_scene.server == null, "LAN sin servidor al abrir")
+	key(KEY_ESCAPE)
+	await scene_changed
+	check(current_scene.scene_file_path == "res://main.tscn", "volver desde LAN")
 	unload_current_scene()
 	await create_timer(0.35).timeout

@@ -3,7 +3,7 @@ extends RefCounted
 # para que las pruebas puedan ir más deprisa que el reloj.
 const Protocol = preload("res://net/protocol.gd")
 const Race = preload("res://race.gd")
-# El prototipo no acepta ni crea conexiones fuera de este equipo.
+# Por defecto no se aceptan ni crean conexiones fuera de este equipo.
 const HOST := "127.0.0.1"
 const PORT := 24542
 
@@ -32,7 +32,8 @@ func simulate(trip: int, variation: int, lost: float, noise_seed: int) -> void:
 # Pares [remitente, bytes] que llegan en este tick. El remitente lo da ENet.
 func _receive() -> Array:
 	clock += 1
-	peer.poll()
+	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED:
+		peer.poll()
 	while peer.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED \
 			and peer.get_available_packet_count() > 0:
 		var sender := peer.get_packet_peer()

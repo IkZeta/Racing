@@ -1,12 +1,12 @@
 extends RefCounted
 # Mensajes del prototipo. Las órdenes usan un formato fijo de 3 bytes por tick para que
 # el servidor no tenga que interpretar datos arbitrarios de un cliente.
-const VERSION := 1
+const VERSION := 2
 const ACTIONS := ["jump", "dash", "attack", "evolve", "block"]
 const MAX_ORDERS := 10
 const MAX_STATE := 65536
 
-enum { START = 1, STATE, RESULT, ORDERS }
+enum { START = 1, STATE, RESULT, ORDERS, CHOICE, ROOM, EVENTS, REFUSED }
 
 
 static func encode_order(order: Dictionary) -> PackedByteArray:
@@ -24,6 +24,18 @@ static func decode_order(bytes: PackedByteArray, at := 0) -> Dictionary:
 	for i in ACTIONS.size():
 		order[ACTIONS[i]] = bool(bytes[at + 2] & (1 << i))
 	return order
+
+
+# Personaje y si está listo, en 3 bytes.
+static func encode_choice(character: int, ready: bool) -> PackedByteArray:
+	return PackedByteArray([CHOICE, character, int(ready)])
+
+
+# Vacío si el mensaje no es válido.
+static func decode_choice(bytes: PackedByteArray) -> Dictionary:
+	if bytes.size() != 3 or bytes[0] != CHOICE or bytes[1] >= 12 or bytes[2] > 1:
+		return {}
+	return {"character": bytes[1], "ready": bytes[2] == 1}
 
 
 # orders: órdenes ya codificadas de ticks consecutivos a partir de first.
