@@ -11,7 +11,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T025 | claude/pruebas-ci | Claude Code | Pruebas y automatización integradas |
 | T026 | claude/fix-ataque | Claude Code | Selección vulnerable integrada. El escudo sigue sin proteger de las rocas |
 | T015 | claude/comparar-corredores | Claude Code | [Medición base](../tests/bench/T015.md) tras T026. Simulación en tests/ |
-| T012 | claude/perfil-windows | Claude Code | Independiente. Medir el ejecutable de Windows por zona y documentar equipo y revisión |
+| T012 | claude/perfil-windows | Claude Code | [Perfil medido en RTX 4060 Ti](../tests/bench/T012.md) con Godot 4.7.2 |
 | T027 | claude/ia-competitiva | Claude Code | T015 y T017 integradas. Actualizar la rama con origin/main antes de modificar race.gd y ai.gd. Conservar attack_target y attack_range para el HUD |
 | T014 | claude/rendimiento-vista | Claude Code | Después de T012. main.gd disponible. Requiere el equipo de referencia |
 | T013 | codex/camara | Codex | Visibilidad, pruebas y capturas |
@@ -22,7 +22,7 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 ### Entregas y próximos pasos
 
 - Claude puede avanzar con T027 en la rama existente claude/ia-competitiva. Primero incorporar main sin forzar ni sobrescribir commits. Mantener el comportamiento de las rocas y los escudos. Tras ajustar la IA, comparar las tres dificultades con las mismas parrillas de T015.
-- T012 puede avanzar por separado en Windows. Anotar CPU, GPU, RAM, resolución, versión y resultados por zona. Dejar T014 abierta hasta medir en el equipo acordado.
+- T012 registró picos al cambiar la transparencia de los rivales. En T014, comparar el coste de mantener disponible el material transparente, comprobar que se conserva la visibilidad de T013 y repetir la medición en el equipo acordado. La prueba en RTX 4060 Ti no cierra T014.
 - Codex revisará las ramas y comprobará los resultados antes de integrarlos. [Capturas a 720p](capturas/README.md) de T013, T017 y T028. La prueba de mando usa eventos sintéticos. T018 sigue necesitando un equipo Windows limpio.
 
 ### Seguimiento en la sesión local de Claude
