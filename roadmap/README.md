@@ -6,8 +6,8 @@ Abre [index.html](index.html) desde la carpeta local en tu navegador. El HTML fu
 
 | Orden | Rama propuesta | Responsable | Alcance |
 |---|---|---|---|
-| P0 · T025 | claude/pruebas-ci | Claude Code | tests, .gitattributes y .github/workflows |
-| P0 · T026 | claude/fix-ataque | Claude Code | race.gd y prueba de regresión tras integrar T025 |
+| Hecho · T025 | claude/pruebas-ci | Claude Code | tests, .gitattributes y .github/workflows |
+| P0 · T026 | claude/fix-ataque | Claude Code | race.gd y prueba de regresión desde main con T025 integrada |
 | En paralelo · T013 | codex/camara | Codex | revisión de cámara en main.gd y capturas |
 | P1 · T015 y T027 | claude/ia-competitiva | Claude Code | medir antes de modificar race.gd y ai.gd |
 | P1 · T012 y T014 | claude/rendimiento-vista | Claude Code | medir antes de optimizar, coordinar main.gd tras T013 |
