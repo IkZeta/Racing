@@ -20,12 +20,16 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T028 | codex/controles | Codex | Foco, mando y entradas en main.gd tras T013 |
 | T018 | codex/validacion-windows | Pruebas y Codex | [Candidata probada en Windows](../tests/windows/README.md) |
 | T021, T031 | codex/jugabilidad-02 | Codex | Escenarios, esquivas y bloqueo en la 0.2 |
-| T023 | claude/repeticion-entradas | Claude Code | Pruebas de repetición en tests/ |
+| T023 | claude/repeticion-entradas | Claude Code | Pruebas de repetición integradas |
+| T030 | claude/autoridad-estados | Claude Code | Autoridad de la simulación y restauración en memoria tras T023 |
+| T032 | codex/crecimiento | Codex | Modelos, menú y pruebas de las tres etapas |
 
 ### Entregas y próximos pasos
 
 - T014 aceptada por decisión del responsable. Integrada la entrega `13be358`. No hace falta esperar al equipo de referencia. El objetivo de 60 FPS en la GTX 1050 Ti queda sin verificar.
-- **Claude Code está autorizado a empezar T023 de la 0.2 ahora.** Crear `claude/repeticion-entradas` desde origin/main. Limitar los cambios a pruebas de repetición y documentación en tests/. Registrar la parrilla, el nivel, la semilla y las órdenes por paso. Verificar estados intermedios, resultado final y detección de una orden alterada. Incluir el comando `block` y los campos `block_cd` e `incoming` que incorpora T031 al actualizar desde main. Incorporar origin/main antes de entregar para probar con la simulación más reciente. No modificar el juego ni el tablero. T029 y T030 siguen provisionales.
+- T023 integrada en `291a24b`. Las 18 comprobaciones pasaron con Godot 4.7.2. La repetición se comprobó en la misma máquina y versión.
+- **Claude Code puede empezar T030 ahora** en `claude/autoridad-estados` desde origin/main. Limitar los cambios a la simulación (`race.gd` si es necesario), un módulo de autoridad independiente y sus pruebas y documentación en tests/. Admitir un puesto local distinto de cero, órdenes por paso numerado a 60 Hz y entradas validadas. Rechazar puestos o pasos inválidos, valores no finitos y órdenes mal formadas. Restaurar una instantánea completa en memoria con una amenaza pendiente y con recarga y verificar la misma clasificación al continuar. Detectar también grabaciones truncadas. Mantener la compatibilidad de Race.step y los resultados de T023. Sin red, ENet, arte, menú, tablero ni cambios de equilibrio. T029 espera a T020.
+- Codex desarrolla T032 en `runner.gd`, `main.gd`, `hud.gd` y pruebas de crecimiento y previsualización. El aspecto de cada etapa se puede probar sin modificar la simulación.
 - T018 y T019 completadas. [0.1 RC1 y sus límites](../tests/windows/README.md). La primera prueba de 0.2 incluye [escenarios y defensa activa](capturas/README.md). En T020 se mantiene la escala de la primera versión con [materiales de fantasía para Brasa](arte/Brasa.md).
 - [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
 
