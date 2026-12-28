@@ -74,6 +74,33 @@ func wind_lines():
 		var a = Vector2(640, 340) + v * (214.0 + 240 * t)
 		draw_line(a, a + v * (60 * t + 15), Color(0.82, 1, 1, 0.64 * t), 2.5 * t + 0.5, true)
 
+func attack_hint():
+	var sim = game.race
+	var p = sim.racers[0]
+	var limit = int(sim.attack_range(0))
+	var index = sim.attack_target(0)
+	var label = "Sin objetivo"
+	var color = Color("b4c6d9")
+	if p.stun > 0.0:
+		label = "Aturdido"
+	elif p.attack_cd > 0.0:
+		label = "Recargando"
+	elif index >= 0:
+		var rival = sim.racers[index]
+		label = "%s  ·  %d m" % [NAMES[rival.character], ceili(rival.distance - p.distance)]
+		color = game.colors[index]
+		var point = game.actors[index].position + Vector3.UP * 1.95
+		if game.actors[index].visible and game.camera.is_position_in_frustum(point):
+			var tip = game.camera.unproject_position(point)
+			if tip.y > 120 and tip.y < 555:
+				var chevron = PackedVector2Array([tip + Vector2(-9, -6), tip, tip + Vector2(9, -6)])
+				draw_polyline(chevron, INK, 8, true)
+				draw_polyline(chevron, SUN, 4, true)
+	plate(930, 579, 318, 42)
+	text_at(951, 607, label, 18, color, BOLD)
+	text_at(1103, 606, "ALCANCE %d m" % limit, 15, WHITE, BOLD)
+
+
 func dashboard():
 	var sim = game.race
 	var p = sim.racers[0]
@@ -107,6 +134,8 @@ func dashboard():
 	ability(662, "ESP", "SALTO", 0, WHITE)
 	ability(861, "SHIFT", "IMPULSO", p.dash_cd, SUN)
 	ability(1060, "F", "RÁFAGA", p.attack_cd, AQUA)
+	if game.phase == "racing":
+		attack_hint()
 	if game.message_left > 0:
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
 	if game.phase == "count":

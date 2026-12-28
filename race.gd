@@ -113,9 +113,13 @@ func _act(i: int, dt: float, cmd: Dictionary) -> void :
 		_attack(i)
 
 
-func _attack(i: int) -> void :
+func attack_range(i: int) -> float:
+	return 42.0 if racers[i].character == 3 else ATTACK_RANGE
+
+
+func attack_target(i: int) -> int:
 	var r: Dictionary = racers[i]
-	var nearest := 42.0 if r.character == 3 else ATTACK_RANGE
+	var nearest := attack_range(i)
 	var target: = -1
 	for j in range(racers.size()):
 		var rival: Dictionary = racers[j]
@@ -123,8 +127,14 @@ func _attack(i: int) -> void :
 		if gap > 0.0 and gap <= nearest and rival.finish == 0.0 and rival.guard == 0.0:
 			nearest = gap
 			target = j
+	return target
+
+
+func _attack(i: int) -> void:
+	var target := attack_target(i)
 	if target == -1:
 		return
+	var r: Dictionary = racers[i]
 	r.attack_cd = 2.8 if r.character == 8 else ATTACK_COOLDOWN
 	_event("attack", i, target)
 	var advantage: bool = (ELEMENTS[racers[target].character] + 1) % 3 == ELEMENTS[r.character]

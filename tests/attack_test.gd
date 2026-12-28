@@ -20,6 +20,8 @@ func duel(rivals: Array, character := 0) -> RefCounted:
 
 func expect_target(label: String, rivals: Array, expected: int, character := 0) -> void:
 	var race = duel(rivals, character)
+	check(race.attack_target(0) == expected, label + ": objetivo anticipado")
+	check(race.events.is_empty() and race.racers[0].attack_cd == 0.0, label + ": consulta sin disparar")
 	race._attack(0)
 	var targets := []
 	for event in race.events:
