@@ -303,6 +303,14 @@ func _build_tail() -> void :
 	_leaf(Vector3( - 0.066, 0, - 0.131), Vector3(0.255, - 0.035, 0.535), 0.105, 0.037, _silk, _trim, 0.053)
 	_finish(_tip)
 
+func set_opacity(opacity: float) -> void:
+	visible = opacity > 0.0
+	if not visible or is_equal_approx(_material.albedo_color.a, opacity):
+		return
+	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH if opacity < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
+	_material.albedo_color.a = opacity
+
+
 func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		boosting: bool, stunned: bool) -> void :
 	var dt: = clampf(time - _previous_time, 0.0, 0.1)

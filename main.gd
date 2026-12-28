@@ -213,27 +213,7 @@ func advance(dt, cmd):
 						notify_player("¡Impacto en " + Hud.NAMES[race.racers[b].character] + "!")
 				"finish": phase = "results"
 
-func update_view(dt):
-	var hero = race.racers[0]
-	for i in race.racers.size():
-		var actor = actors[i]
-		var r = race.racers[i]
-		var gap = r.distance - hero.distance
-		var occluding = gap <= 0 and absf(r.lane - hero.lane * 0.9) < 1.45
-		actor.visible = i == 0 or (phase != "title" and r.finish == 0 and gap > -4 and gap < 155 and not occluding)
-		shadows[i].visible = actor.visible
-		if not actor.visible and phase == "title":
-			continue
-		var pt = track.pos(r.distance, r.lane)
-		var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
-		shadows[i].position = pt + Vector3.UP * 0.04
-		shadows[i].look_at(shadows[i].position + front)
-		actor.position = pt + Vector3.UP * (r.height + 0.02)
-		actor.look_at(actor.position + front)
-		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
-		if not actor.visible:
-			continue
-		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, r.stage, r.boost > 0, r.stun > 0)
+func update_camera(hero, dt):
 	var s = hero.distance
 	var x = hero.lane
 	if phase == "title":
@@ -247,6 +227,41 @@ func update_view(dt):
 		camera.position = track.pos(s - 6.0, x * 0.72) + Vector3.UP * (3.25 + offset)
 		camera.look_at(track.pos(s + 5.8, x * 0.78) + Vector3.UP * (0.78 + offset))
 		camera.rotate_object_local(Vector3.BACK, - hero.steer * 0.045)
-	effects.ambience(Track.zone_at(s), hero, dt, phase)
+
+
+# Only fade runners that intersect the line of sight to the player. A jump
+# can put two runners at the same track position but far apart on screen.
+func rival_opacity(center: Vector3, player: Vector3) -> float:
+	var nearest := Geometry3D.get_closest_point_to_segment(center, camera.position, player)
+	return smoothstep(0.52, 1.18, center.distance_to(nearest))
+
+
+func update_view(dt):
+	var hero = race.racers[0]
+	update_camera(hero, dt)
+	var chest := Vector3.UP * RUNNER_SCALE
+	for i in race.racers.size():
+		var actor = actors[i]
+		var r = race.racers[i]
+		var gap = r.distance - hero.distance
+		var pt = track.pos(r.distance, r.lane)
+		actor.position = pt + Vector3.UP * (r.height + 0.02)
+		var opacity := 1.0
+		if i != 0:
+			if phase == "title" or r.finish > 0 or gap <= -4 or gap >= 155:
+				opacity = 0.0
+			elif gap < 1.2:
+				opacity = rival_opacity(actor.position + chest, actors[0].position + chest)
+		actor.set_opacity(opacity)
+		shadows[i].visible = actor.visible
+		if not actor.visible:
+			continue
+		var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
+		shadows[i].position = pt + Vector3.UP * 0.04
+		shadows[i].look_at(shadows[i].position + front)
+		actor.look_at(actor.position + front)
+		actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
+		actor.pose(clock + i * 0.21, r.speed, r.height > 0.01, r.steer, r.stage, r.boost > 0, r.stun > 0)
+	effects.ambience(Track.zone_at(hero.distance), hero, dt, phase)
 	effects.sync(race, clock, dt, phase)
 	ui.queue_redraw()
