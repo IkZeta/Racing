@@ -4,7 +4,7 @@ const Ai = preload("res://ai.gd")
 const LENGTH: = 800.0
 const LAPS := 3
 const TICK := 1.0 / 60.0
-const SNAPSHOT_VERSION := 1
+const SNAPSHOT_VERSION := 2
 const FINISH := LENGTH * LAPS
 const EDGE: = 5.3
 const ELEMENTS := [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]
@@ -21,7 +21,12 @@ const DODGE_WIDTH := 1.8
 const BLOCK_COOLDOWN := 5.0
 const DEFENSE_GUARD := 0.8
 const ACTIONS := ["jump", "dash", "attack", "evolve", "block"]
-const TIMERS: = ["boost", "stun", "attack_cd", "dash_cd", "guard", "block_cd"]
+const TRAVEL_KINDS := [
+	"air", "air", "water", "water", "dig", "dig",
+	"water", "air", "dig", "air", "water", "dig"
+]
+const TRAVEL_DURATION := [0.0, 0.8, 1.25]
+const TIMERS: = ["travel_left", "boost", "stun", "attack_cd", "dash_cd", "guard", "block_cd"]
 
 var racers: Array = []
 var items: Array = []
@@ -42,7 +47,7 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 			"speed": 0.0, "height": 0.0, "vertical": 0.0, "steer": 0.0, 
 			"energy": 0.0, "evolved": false, "boost": 0.0, "stun": 0.0, 
 			"attack_cd": 0.0, "dash_cd": 0.0, "guard": 0.0, "finish": 0.0,
-			"block_cd": 0.0, "incoming": {}
+			"block_cd": 0.0, "incoming": {}, "travel_left": 0.0
 		})
 
 
@@ -188,7 +193,7 @@ func _valid_racer(r: Variant) -> bool:
 	if not _same_shape(r, racers[0]) or r.character < 0 or r.character >= ELEMENTS.size() \
 			or r.stage < 0 or r.stage > 2 or r.distance < 0.0 or r.distance > FINISH \
 			or absf(r.lane) > EDGE or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 \
-			or r.speed < 0.0 or r.height < 0.0 or r.finish < 0.0:
+			or r.travel_left > TRAVEL_DURATION[r.stage] or r.speed < 0.0 or r.height < 0.0 or r.finish < 0.0:
 		return false
 	for key in TIMERS:
 		if r[key] < 0.0:
@@ -211,6 +216,19 @@ static func _same_shape(data: Variant, model: Dictionary) -> bool:
 	return true
 
 
+static func travel_kind(character: int) -> String:
+	return TRAVEL_KINDS[character]
+
+
+# Solo el impulso manual (o su equivalente de IA) activa el desplazamiento.
+# Un salto suspende el túnel o la corriente hasta volver a tocar el suelo.
+static func travel_mode(r: Dictionary) -> String:
+	if r.travel_left <= 0.000001 or r.finish > 0.0:
+		return ""
+	var mode := travel_kind(r.character)
+	return mode if mode == "air" or r.height == 0.0 else ""
+
+
 func _act(i: int, dt: float, cmd: Dictionary) -> void :
 	var r: Dictionary = racers[i]
 	for key in TIMERS:
@@ -229,6 +247,7 @@ func _act(i: int, dt: float, cmd: Dictionary) -> void :
 		r.boost = maxf(1.35 if r.character == 0 else 1.0, r.boost)
 		if r.character == 1:
 			r.guard = maxf(r.guard, 1.0)
+		r.travel_left = TRAVEL_DURATION[r.stage]
 		r.dash_cd = 3.2 if r.character == 4 else DASH_COOLDOWN
 		_event("dash", i, i)
 	if cmd.get("attack", false) and r.attack_cd == 0.0:
@@ -284,7 +303,7 @@ func _resolve_attack(target: int, dt: float, block: bool) -> void:
 	if shot.remaining > 1e-7:
 		return
 	r.incoming = {}
-	if absf(r.lane - shot.lane) >= DODGE_WIDTH:
+	if absf(r.lane - shot.lane) >= DODGE_WIDTH or travel_mode(r) == "dig":
 		r.guard = DEFENSE_GUARD
 		_event("dodge", source, target)
 		return
@@ -303,16 +322,27 @@ func _hit(source: int, target: int, duration: float) -> void :
 	r.guard = 2.2
 	r.speed *= 0.65
 	r.boost = 0.0
+	r.travel_left = 0.0
 	_event("hit", source, target)
 
 
 func _move(i: int, dt: float, cmd: Dictionary) -> void :
 	var r: Dictionary = racers[i]
 	var steer: = clampf(cmd.get("steer", 0.0), -1.0, 1.0)
-	r.steer = move_toward(r.steer, steer, 10.0 * dt)
-	r.lane = clampf(r.lane + r.steer * (11.0 if r.character == 7 else 9.0) * dt, - EDGE, EDGE)
+	var mode := travel_mode(r)
+	var surf: bool = mode == "water" and r.vertical == 0.0
+	var lateral := 11.0 if r.character == 7 else 9.0
+	r.steer = move_toward(r.steer, steer, (15.0 if surf else 10.0) * dt)
+	r.lane = clampf(r.lane + r.steer * (12.0 if surf else lateral) * dt, -EDGE, EDGE)
 	r.vertical -= 23.0 * dt
-	r.height = maxf(0.0, r.height + r.vertical * dt)
+	var prior_height: float = r.height
+	r.height = maxf(0.0, prior_height + r.vertical * dt)
+	# El vuelo sostiene al corredor sin recortar un salto más alto.
+	if mode == "air" and r.vertical <= 0.0:
+		var altitude := 1.45 if r.stage == 1 else 2.1
+		if r.height <= altitude:
+			r.height = minf(altitude, prior_height + 7.0 * dt)
+			r.vertical = 0.0
 	if r.height == 0.0:
 		r.vertical = 0.0
 	var top: float = 22.0 + r.stage * 1.5
@@ -345,9 +375,13 @@ func _cross_items(i: int, before: float) -> void :
 		if mark <= before or mark > r.distance or item.taken & (1 << i):
 			continue
 		var width: = 1.6 if item.kind == "pad" else 1.25
+		if item.kind == "orb" and travel_mode(r) == "water":
+			width = 3.6
 		if absf(item.lane - r.lane) > width:
 			continue
 		if item.kind == "rock":
+			if travel_mode(r) == "dig":
+				continue
 			if r.height < 0.8:
 				_hit(i, i, 0.55)
 			elif r.evolved:

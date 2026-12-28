@@ -19,6 +19,11 @@ const PALETTES: = [
 ]
 
 var _kind: int
+var _digger: bool
+var _flier: bool
+var _adult_face: MeshInstance3D
+var _adult_tail: MeshInstance3D
+var _mature: Array[Node3D] = []
 var _fur: Color
 var _dark: Color
 var _light: Color
@@ -116,6 +121,8 @@ func _leaf(a: Vector3, b: Vector3, width: float, depth: float, color: Color,
 
 func build(index: int) -> void :
 	_kind = index
+	_digger = index in [4,5,8,11]
+	_flier = index in [0,1,7,9]
 	_phase = index * 1.4
 	_fur = Color(PALETTES[index][0])
 	_dark = Color(PALETTES[index][1])
@@ -143,6 +150,7 @@ func build(index: int) -> void :
 	_build_tail()
 	for sign_x in [-1.0, 1.0]:
 		_build_side(sign_x)
+	_build_adult()
 	pose(0.0, 0.0, false, 0.0, 0, false, false)
 
 func _build_head() -> void :
@@ -283,13 +291,111 @@ func _build_side(s: float) -> void :
 	var wing: = _joint(_rig, Vector3(0.196 * s, 0.432, 0.238))
 	_wings.append(wing)
 	_begin()
-	for i in 4:
-		var a: = Vector3(0.057 * i * s, 0, 0)
-		var b: = Vector3((1.24 - 0.12 * i) * s, 0.978 - 0.315 * i, 0.564 + 0.066 * i)
-		_leaf(a, b, 0.161, 0.094, _light, MILK, - 0.103)
-	_leaf(Vector3.ZERO, Vector3(0.87 * s, 0.521, 0.547), 0.176, 0.126, _dark, _fur, - 0.085)
-	_leaf(Vector3(0, 0, 0.098), Vector3(0.621 * s, 0.373, 0.601), 0.091, 0.082, _silk, MILK)
+	_build_fan(s)
 	_finish(wing)
+
+	# Manoplas juveniles que se abren en garras, rémiges o aletas.
+	_begin()
+	for i in 3:
+		var start := Vector3((0.07 + 0.06*i)*s, -0.29, -0.09)
+		if _digger:
+			_leaf(start, start + Vector3(0.06*s, -0.26, -0.22+0.04*i), 0.058, 0.065, _dark, MILK)
+		elif _flier:
+			_leaf(start, start + Vector3((0.29-0.051*i)*s, 0.06*i, 0.43), 0.076, 0.062, _light, MILK)
+		else:
+			_leaf(start, start + Vector3((0.32-0.073*i)*s, -0.13+0.06*i, 0.38), 0.115, 0.073, _dark, _light)
+	if _digger:
+		_oval(Vector3(0.095*s, -0.27, -0.08), Vector3(0.215,0.19,0.189), _dark)
+		_leaf(Vector3(0.1*s,-0.35,-0.17),Vector3(0.31*s,-0.08,0.12),0.105,0.09,_silk,_light)
+	_finish(arm)
+	_mature.append(arm.get_child(-1))
+
+
+func _build_fan(s: float) -> void:
+	var base := Vector3.ZERO
+	match _kind:
+		0, 1: # Nilo despliega plumas en guadaña, Brasa una llamarada ascendente.
+			for i in 5:
+				var tip := Vector3((1.42-0.13*i)*s, 0.78-0.24*i, 0.39+0.13*i)
+				if _kind == 1:
+					tip = Vector3((0.79+0.49*sin(i*0.76))*s, 1.24-0.32*i, 0.55)
+				_leaf(base, tip, 0.19, 0.099, _dark if _kind == 0 else _fur, MILK if _kind == 0 else _silk, -0.12)
+				_leaf(Vector3(0,0,0.12),tip*0.74+Vector3.BACK*0.16,0.125,0.073,_fur,_light,-0.12)
+		7: # nubes
+			for i in 4:
+				var at := Vector3((0.26+0.24*i)*s, 0.11+0.067*i*i, 0.32)
+				_oval(at,Vector3(0.31,0.32,0.21),MILK)
+				_oval(at+Vector3(0,-0.10,0.12),Vector3(0.26,0.21,0.14),_fur)
+		9: # membranas nocturnas
+			var elbow := Vector3(0.79*s,0.88,0.27)
+			_leaf(base,elbow,0.145,0.124,_dark,_silk)
+			for i in 4:
+				var tip := Vector3((1.46-0.32*i)*s, 0.52-0.23*i, 0.49)
+				_leaf(elbow,tip,0.24,0.063,_dark,_fur)
+				_leaf(elbow+Vector3.BACK*0.052,tip,0.034,0.035,_silk,_trim)
+		4, 5, 8, 11: # Brote, Chispa, Risco y Cobre
+			var at := Vector3(0.24*s,0.01,-0.09)
+			_oval(at,Vector3(0.36,0.34,0.38),_dark)
+			for i in 3:
+				var tip := Vector3((0.92-0.15*i)*s,0.1+0.23*i,0.3)
+				match _kind:
+					4: _leaf(at,tip,0.17,0.11,_fur,_light,0.14)
+					5: _leaf(at,tip,0.096,0.095,_silk,MILK)
+					8: _oval(tip*0.68,Vector3(0.245,0.22,0.24),_fur if i%2 else _light,6)
+					11: _oval(at+Vector3(0.12*s,-0.11*i,0.14*i),Vector3(0.39,0.18,0.33),_fur if i%2 else _light,8)
+		2, 3, 6, 10: # aleta de vela, raya, branquias y loto
+			var count := 2 if _kind in [2,3] else 5
+			for i in count:
+				var tip := Vector3((1.23-0.15*i)*s,0.24-0.28*i,0.9)
+				if _kind == 3:
+					tip = Vector3((1.4-0.38*i)*s,0.48-0.6*i,0.63)
+				if _kind in [6,10]:
+					tip = Vector3((1.12-0.09*absf(2-i))*s,0.68-0.28*i,0.49)
+				var width := 0.33 if count == 2 else (0.19 if _kind == 10 else 0.096)
+				_leaf(base,tip,width,0.105,_dark if _kind != 10 else _fur,_light,0.09)
+				_leaf(Vector3(0,0,0.12),tip+Vector3.BACK*0.05,0.034,0.035,_silk,MILK,0.09)
+
+
+func _build_adult() -> void:
+	# La cara cambia de malla al madurar. El hocico y la mirada se alargan.
+	_begin()
+	_oval(Vector3.ZERO,Vector3(0.535,0.414,0.49),_fur,20)
+	_oval(Vector3(0,-0.145,-0.232),Vector3(0.42,0.265,0.36),MILK,18)
+	if _flier:
+		_leaf(Vector3(0,-0.019,-0.428),Vector3(0,-0.218,-0.793),0.153,0.13,_silk,_trim)
+	elif _digger:
+		_oval(Vector3(0,-0.117,-0.525),Vector3(0.218,0.153,0.225),_dark)
+		_oval(Vector3(0,-0.068,-0.698),Vector3(0.111,0.074,0.076),INK)
+	else:
+		_oval(Vector3(0,-0.117,-0.473),Vector3(0.275,0.137,0.244),MILK)
+		_leaf(Vector3(0,0.27,-0.17),Vector3(0,0.52,0.48),0.096,0.207,_dark,_light)
+	for s in [-1.0,1.0]:
+		_oval(Vector3(0.221*s,0.017,-0.456),Vector3(0.124,0.093,0.063),Color.WHITE)
+		_oval(Vector3(0.201*s,0.013,-0.501),Vector3(0.073,0.088,0.041),INK)
+		_oval(Vector3(0.182*s,0.033,-0.538),Vector3.ONE*0.024,MILK,8)
+		_leaf(Vector3(0.06*s,0.036,-0.529),Vector3(0.48*s,0.226,-0.276),0.063,0.067,_dark,_light)
+		for i in 3:
+			_leaf(Vector3(0.31*s,-0.13,0),Vector3((0.61+0.05*i)*s,-0.4+0.22*i,0.28),0.124,0.105,_dark,_light)
+	_finish(_head)
+	_adult_face = _head.get_child(-1)
+
+	_begin()
+	for s in [-1.0,1.0]:
+		if _flier:
+			for i in 3:
+				_leaf(Vector3.ZERO,Vector3((0.22+0.13*i)*s,0.35-0.13*i,1.53-0.22*i),0.143,0.1,_dark,_silk if _kind==1 else _light)
+		elif _digger:
+			for i in 3:
+				_oval(Vector3(0.145*s,0.16+0.12*i,0.23+0.19*i),Vector3(0.218,0.29-0.051*i,0.26),_dark if i%2 else _fur,8)
+			_leaf(Vector3(0,0.3,0.51),Vector3(0.21*s,0.56,1.01),0.14,0.13,_dark,_light)
+		else:
+			_leaf(Vector3(0,0.18,0.59),Vector3(0.65*s,0.41,1.5),0.215,0.096,_dark,_silk,0.135)
+	if not _digger and not _flier:
+		_leaf(Vector3.ZERO,Vector3(0,0.24,1.18),0.282,0.232,_fur,_light)
+		_leaf(Vector3(0,0.19,0.23),Vector3(0,0.9,0.97),0.079,0.28,_dark,_light)
+	_finish(_tail)
+	_adult_tail = _tail.get_child(-1)
+
 
 func _build_tail() -> void :
 	_tail = _joint(_rig, Vector3(0, 0.103, 0.188))
@@ -381,6 +487,12 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	_tail.rotation = Vector3(0.165 * bounce + 0.097 * breath, 0.46 * swing - 0.55 - 0.286 * steer, 0.081 * swing)
 	_ribbon.rotation = Vector3(0.62 * (1.0 - run) + 0.107 * sin(time * 13.0), 0.109 * breath - 0.53 * steer, 0.19 * swing)
 	_tip.rotation.x = 0.289 * sin(time * 14.0 - 1.6)
+	_head.get_child(0).visible = stage < 2
+	_tail.get_child(0).visible = stage < 2
+	_adult_face.visible = stage == 2
+	_adult_tail.visible = stage == 2
+	for part in _mature:
+		part.visible = stage > 0
 	_crown.visible = stage >= 1
 	_crown.scale = Vector3(1, 0.74, 1) * (0.66 if stage == 1 else 1.0)
 	# Patas más largas y pecho más desarrollado. Mantener el apoyo de los pies.
@@ -394,7 +506,8 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	_rig.rotation.x -= stage * rush * 0.038
 	for i in 2:
 		_hips[i].scale.y = leg
-		_arms[i].scale.y = 1.0 + stage * 0.13
+		_arms[i].scale = Vector3.ONE * (1.0 + stage * (0.105 if _digger else 0.065))
+		_arms[i].position.x = (-1 if i == 0 else 1) * (0.316 + stage * (0.058 if _digger else 0.025))
 		_ears[i].scale = Vector3.ONE * (1.0 + 0.085 * stage)
 		var s: = -1.0 if i == 0 else 1.0
 		var stride: = s * swing
@@ -410,6 +523,30 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		elif boosting:
 			_arms[i].rotation.x = - 0.93 + 0.118 * stride
 		_wings[i].visible = stage >= 1
-		_wings[i].scale = Vector3.ONE * (0.32 if stage == 1 else 0.58)
+		_wings[i].scale = Vector3.ONE * (0.39 if stage == 1 else (0.79 if _digger else 0.87))
 		if stage >= 1:
 			_wings[i].rotation = Vector3(0.12, - 0.137 * s, s * (0.226 * sin(11.0 * time) + 0.041 * bounce))
+
+# Aplicar después de pose. La simulación y el desplazamiento del actor son externos.
+func pose_travel(mode: String, time: float) -> void:
+	if mode.is_empty():
+		return
+	var stroke := sin(time * 10.0 + _kind)
+	_rig.rotation.x = -0.63 if mode == "air" else -1.14
+	_head.rotation.x = -_rig.rotation.x * 0.79
+	_tail.rotation = Vector3(-0.57, stroke * 0.67, 0)
+	if mode == "water":
+		_rig.rotation.z += stroke * 0.17
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		_hips[i].rotation.x = -0.4 + side * stroke * 0.23
+		_knees[i].rotation.x = -0.42
+		match mode:
+			"air":
+				_wings[i].rotation = Vector3(0.18,-side * 0.26,side * (stroke * 0.65 - 0.14))
+				_arms[i].rotation = Vector3(-0.67,0,side * 1.05)
+			"dig":
+				_arms[i].rotation = Vector3(2.42 + side * 0.92 * stroke,0,0.41 * side)
+			"water":
+				_wings[i].rotation.x = stroke * 0.42
+				_arms[i].rotation = Vector3(0.58 * stroke,0,side * 0.93)
