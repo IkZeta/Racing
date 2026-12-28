@@ -36,6 +36,9 @@ var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _wings: Array[Node3D] = []
 var _material: = StandardMaterial3D.new()
+# Godot descarta un sombreador cuando ningún material lo usa. Esta copia mantiene
+# listo el translúcido, y evita un tirón cada vez que un rival se desvanece.
+static var _faded_shader: StandardMaterial3D
 var _surface: = SurfaceTool.new()
 var _vertex_offset: = 0
 var _phase: = 0.0
@@ -123,6 +126,11 @@ func build(index: int) -> void :
 	_material.vertex_color_is_srgb = true
 	_material.roughness = 0.78
 	_material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+	if _faded_shader == null:
+		_faded_shader = _material.duplicate()
+		_faded_shader.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+		# Sin esta consulta el sombreador no se crearía hasta usar el material.
+		_faded_shader.get_rid()
 	_rig = _joint(self, Vector3.UP * 0.56)
 	_begin()
 	_oval(Vector3(0, 0.27, 0), Vector3(0.358, 0.405, 0.326), _fur, 18)
