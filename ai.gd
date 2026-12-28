@@ -47,14 +47,19 @@ static func decide(race, i: int, lead: float) -> Dictionary:
 		lane = -side * 3.4
 	elif offset > PAD and offset < ROCK and r.evolved and sharp:
 		lane = 0.0
+	# Elegir mar o asfalto por afinidad. La decisión se conserva durante toda la bahía.
+	var coast := fmod(r.distance, 800.0)
+	var bay: bool = r.stage > 0 and race.travel_kind(r.character) == "water" and coast >= 65.0 and coast < 154.0
+	if bay:
+		lane = 10.0 if coast < 98.0 else (16.0 if coast < 123.0 else 12.0)
 	# Separación lateral para que no corran superpuestos.
 	lane += (_noise(race.rng_seed, i, 1) - 0.5) * 1.1
 
 	var to_rock := ROCK - offset
-	var jump: bool = to_rock > 0.0 and to_rock < r.speed * 0.36 and absf(r.lane - side * 3.4) > 1.4
+	var jump: bool = not bay and to_rock > 0.0 and to_rock < r.speed * 0.36 and absf(r.lane - side * 3.4) > 1.4
 
 	# El turbo no se acumula: impulsar justo antes de pisar un turbo lo malgasta.
-	var pad_ahead: bool = sharp and offset < PAD and PAD - offset < r.speed * 0.5
+	var pad_ahead: bool = not bay and sharp and offset < PAD and PAD - offset < r.speed * 0.5
 	var ready: bool = r.stun == 0.0 and r.boost == 0.0
 	var evolve: bool = ready and r.stage < 2 and r.energy >= 100.0
 	var dash: bool = r.stun == 0.0 and r.boost <= _spare_boost(race, r) and not evolve and r.dash_cd == 0.0 and not pad_ahead and r.speed > 15.0 \

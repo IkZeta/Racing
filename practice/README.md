@@ -9,7 +9,7 @@ godot --path . res://practice/practice.tscn
 | Reto | Tramo | Qué hay que hacer | Oro |
 |---|---|---|---|
 | Vuelo | 185–405 m | Dos campos de rocas más largos que un salto | 8,75 s |
-| Surf | 50–192 m | 5 de 6 orbes en zigzag, con rocas en medio | 6,40 s |
+| Surf | 50–192 m | Entrar al mar por la derecha y recoger 5 de 6 orbes en zigzag | 6,40 s |
 | Túnel | 400–605 m | Un muro y después dos seguidos, solo por debajo | 8,90 s |
 | Cable | 598–795 m | Pasar las rocas por el cable y recoger 2 orbes | 9,00 s |
 

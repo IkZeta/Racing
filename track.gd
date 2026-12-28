@@ -1,6 +1,7 @@
 extends Node3D
 
 
+const Race = preload("res://race.gd")
 const LENGTH: = 800
 const UP: = Vector3.UP
 const WHITE: = Color("fff7dd")
@@ -130,10 +131,8 @@ func _stripe(s: float, d: float, l: float, r: float, col: Color, h: = 0.0) -> vo
 	_quad(pos(s, l) + y, pos(s, r) + y, pos(s + d, r) + y, pos(s + d, l) + y, col)
 
 func _asphalt() -> void:
-	# La misma cinta y los mismos cortes que el arcén, sin cubrir la laguna.
+	# La carretera permanece abierta de extremo a extremo.
 	for i in range(0, LENGTH, 2):
-		if i >= 80 and i < 178:
-			continue
 		var tint := Color("364661")
 		match zone_at(i):
 			"cherry": tint = Color("59485e", 0.62)
@@ -191,7 +190,9 @@ func _flower_banks() -> void:
 	for i in range(-80, 380):
 		var cherry := i >= 200
 		for side in [-1, 1]:
-			var edge := 11.4 if i >= 80 and i < 178 else 6.72
+			if side == 1 and i >= 60 and i < 196:
+				continue
+			var edge := 6.72
 			var axis := _right(i)
 			var forward := UP.cross(axis)
 			var root := pos(i, side * (edge + patches.randf_range(0, 0.85))) - UP * (0.21 if edge > 11 else 0.05)
@@ -232,13 +233,14 @@ func _road() -> void :
 		var q: = pos(i + 2)
 		var u: = _right(i)
 		var v: = _right(i + 2)
-		var lagoon := i >= 80 and i < 178
+		var lagoon := i >= 60 and i < 196
 		for side in [-1, 1]:
 			var a: Vector3 = side * u
 			var b: Vector3 = side * v
-			if lagoon:
-				_quad(p + 8*a, p + 11*a, q + 11*b, q + 8*b, SAND)
-				_quad(p + 11*a, p + 15*a - UP*0.8, q + 15*b - UP*0.8, q + 11*b, verge.darkened(0.18))
+			if lagoon and side == 1:
+				_stripe(i, 2, 5.57, 5.83, MINT, 0.02)
+				if i % 12 == 0:
+					_stripe(i, 2, 2.85, 2.95, WHITE, 0.017)
 				continue
 			_quad(p + 6 * a, p + 6.6 * a, q + 6.6 * b, q + 6 * b, trim if i % 4 == 0 else curb)
 			_quad(p + 6.6 * a, p + 11 * a, q + 11 * b, q + 6.6 * b, verge)
@@ -246,8 +248,11 @@ func _road() -> void :
 			_stripe(i, 2, side * 5.58, side * 5.75, trim, 0.015)
 			if i % 6 == 2:
 				_stripe(i, 2, side * 2.85, side * 2.95, Color("bcc8ce"), 0.014)
-		var p1: = p + 15 * u - UP * 0.8
-		var q1: = q + 15 * v - UP * 0.8
+		var p1 := p + 15 * u - UP * 0.8
+		var q1 := q + 15 * v - UP * 0.8
+		if lagoon:
+			p1 = pos(i, Race.right_edge(i) + 10.0)
+			q1 = pos(i + 2, Race.right_edge(i + 2) + 10.0)
 		var p2: = p1 + 3 * u
 		var q2: = q1 + 3 * v
 		p2.y = -7
@@ -365,9 +370,11 @@ func _land() -> void :
 			continue
 		if i % 56 < 40:
 			_tree(pos(i, -_rand(10.3, 12.7)), _rand(4.0, 8.0))
-		if i > 120 and i < 200:
+		if i >= 196 and i < 200:
 			_tree(pos(i, 11.8), _rand(4, 7))
 		for side in [-1, 1]:
+			if side == 1 and i >= 56 and i < 196:
+				continue
 			var p: = pos(i + _rand(0, 4), side * _rand(10.3 if i >= 77 and i < 182 else 8.5, 10.8))
 			_puff(p, Vector3(1.7, 1.3, 1.9) * _rand(0.5, 1.5), Color("589d39"))
 			_puff(p + Vector3(0.6, 0.4, 0.7), Vector3(1, 1, 1), Color("95cf42"))
@@ -386,7 +393,7 @@ func _land() -> void :
 			_puff(p + UP * 2, Vector3(15, 9, 15), Color("97c942"), 7)
 	for i in [138, 175]:
 		_mill(pos(i, -18), _right(i))
-	for i in [68, 735]:
+	for i in [46, 735]:
 		var p: = pos(i, 32)
 		p.y = -8
 		_pole(p, p + UP * 9, 17, 11, Color("987768"), 9)
@@ -663,7 +670,7 @@ func _luminous(label: String) -> MeshInstance3D:
 
 func _festival() -> void:
 	# Banderines de regata y palmeras en la costa.
-	for s in [22, 104, 151, 746, 775]:
+	for s in [22, 746, 775]:
 		for side in [-1, 1]:
 			var foot := pos(s, side * (8.4 if s in [104, 151] else 7.8))
 			_pole(foot, foot + UP * 9.4, 0.17, 0.11, NAVY)
@@ -678,7 +685,7 @@ func _festival() -> void:
 			var col: Color = [CORAL, WHITE, MINT, SAND][j % 4]
 			_tri(a, b, tip, col, _right(s).cross(UP))
 			_tri(a, b, tip, col, -_right(s).cross(UP))
-	for s in [12, 28, 54, 74, 88, 112, 132, 731, 758, 784]:
+	for s in [12, 28, 54, 731, 758, 784]:
 		var p := pos(s, 10.1)
 		var crown := p + UP * _rand(5.2, 8.6) - _right(s) * 1.45
 		var elbow := p.lerp(crown, 0.55) + _right(s) * 0.4
@@ -833,7 +840,7 @@ func _furnace() -> void:
 func _pylon(s: float, side: float) -> void:
 	var right := _right(s)
 	var fwd := right.cross(UP)
-	var foot := pos(s, side * 8.85)
+	var foot := pos(s, 24.0 if s == 165 and side > 0 else side * 8.85)
 	var steel := Color("7096b2")
 	var edge := Color("b9d7e2")
 	var corners := [right+fwd, right-fwd, -right-fwd, -right+fwd]
@@ -952,15 +959,16 @@ void fragment() {
 # metros permiten mover la espuma sin desplazar la superficie física.
 func _tidal_channel() -> void:
 	var uv := PackedVector2Array()
-	for s in range(80,178,2):
-		var a := pos(s,-8)
-		var b := pos(s,8)
-		var c := pos(s+2,8)
-		var d := pos(s+2,-8)
+	for s in range(60,196,2):
+		var a := pos(s, Race.SHORE)
+		var b := pos(s, Race.right_edge(s) + 10.0)
+		var c := pos(s + 2, Race.right_edge(s + 2) + 10.0)
+		var d := pos(s + 2, Race.SHORE)
 		_quad(a,b,c,d,WHITE)
 		for j in range(_v.size()-6,_v.size()):
 			var vertex := _v[j]
-			uv.append(Vector2(-8 if vertex == a or vertex == d else 8, s if vertex == a or vertex == b else s+2))
+			var along := s if vertex == a or vertex == b else s + 2
+			uv.append(Vector2(0.0 if vertex == a or vertex == d else Race.right_edge(along) + 4.0, along))
 	var water := _finish("Canal",uv)
 	var shader := Shader.new()
 	shader.code = """
@@ -982,29 +990,26 @@ void fragment() {
 	float fresnel = pow(1.0-clamp(dot(eye,normal),0.0,1.0),3.0);
 	vec3 deep = vec3(0.014,0.44,0.76);
 	vec3 shallow = vec3(0.025,0.86,0.78);
-	vec3 sea = mix(deep,shallow,0.28 + 0.52*smoothstep(3.0,8.0,abs(p.x)) + 0.2*wave);
+	vec3 sea = mix(deep,shallow,0.12 + 0.59*(1.0-smoothstep(0.0,12.0,p.x)) + 0.2*wave);
 	vec3 reflection = mix(vec3(0.13,0.64,1.0),vec3(0.89,1.0,1.0),smoothstep(0.85,1.56,cloud));
 	sea = mix(sea,reflection,0.21 + 0.60*fresnel);
-	// Orillas y dos bandas discontinuas que señalan el límite del carril.
-	float edge = min(8.0-abs(p.x), min(p.y-80.0,178.0-p.y));
+	// Espuma en la orilla de la carretera.
+	float edge = min(p.x, min(p.y-60.0,196.0-p.y));
 	float foam = 1.0-smoothstep(0.18,0.51,edge+0.38*wave);
-	float stripe = abs(abs(p.x)-5.77+0.07*wave);
-	float line = (1.0-smoothstep(0.042,0.12,stripe))*smoothstep(-0.2,0.22,sin(p.y*1.55-clock));
 	float shimmer = smoothstep(0.77,0.95,wave);
-	ALBEDO = mix(sea, vec3(0.89,1.0,0.99), max(max(foam,line),shimmer));
+	ALBEDO = mix(sea, vec3(0.89,1.0,0.99), max(foam,shimmer));
 }
 """
 	_surf = ShaderMaterial.new()
 	_surf.shader = shader
 	water.material_override = _surf
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for s in range(81,178,8):
-		for side in [-1,1]:
-			var p := pos(s,6.21*side)
-			var tint := CORAL if side > 0 else Color("ffc332")
-			_pole(p-UP*0.31,p+UP*0.19,0.24,0.45,NAVY,8)
-			_pole(p+UP*0.19,p+UP*0.51,0.45,0.32,tint,8)
-			_pole(p+UP*0.51,p+UP*0.64,0.32,0.27,WHITE,8)
-			_pole(p+UP*0.64,p+UP*0.93,0.27,0.13,tint,8)
-			_puff(p+UP,Vector3.ONE*0.136,WHITE)
+	for s in range(66,196,6):
+		var p := pos(s, Race.right_edge(s) + 0.64)
+		var tint := CORAL if s >= 150 else Color("ffc332")
+		_pole(p-UP*0.31,p+UP*0.19,0.24,0.45,NAVY,8)
+		_pole(p+UP*0.19,p+UP*0.51,0.45,0.32,tint,8)
+		_pole(p+UP*0.51,p+UP*0.64,0.32,0.27,WHITE,8)
+		_pole(p+UP*0.64,p+UP*0.93,0.27,0.13,tint,8)
+		_puff(p+UP,Vector3.ONE*0.136,WHITE)
 	_buoys = _finish("Boyas")

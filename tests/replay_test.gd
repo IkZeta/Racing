@@ -93,6 +93,14 @@ func check_altered_orders(recording: Dictionary) -> void:
 			"la diferencia señala incoming")
 
 	var middle: int = recording.orders.size() / 2
+	# Al terminar un impulso, la velocidad baja incluso con el acelerador pisado.
+	# Usar un paso de crucero para que soltarlo tenga un efecto observable.
+	for offset in range(0, 600, 20):
+		var candidate := middle + offset
+		var me: Dictionary = Replay.state_at(recording, candidate - 1).racers[0]
+		if me.boost == 0.0 and me.stun == 0.0 and me.speed == 25.0 and not recording.orders[candidate][0].dash:
+			middle = candidate
+			break
 	var slowed := copy(recording)
 	slowed.orders[middle][0].throttle = 0.0
 	var late := Replay.replay(slowed)

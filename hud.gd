@@ -303,7 +303,8 @@ func incoming_hint(p):
 	# Indicar las salidas posibles incluso en los bordes de la pista.
 	if not clear:
 		for side in [-1, 1]:
-			if absf(shot.lane + side * game.Race.DODGE_WIDTH) > game.Race.EDGE:
+			var escape: float = shot.lane + side * game.Race.DODGE_WIDTH
+			if escape < -game.Race.EDGE or escape > game.Race.right_edge(p.distance):
 				continue
 			var x: float = 640.0 + side * (114.0 + 34.0 * (1.0 - left))
 			var chevron := PackedVector2Array([Vector2(x, 417), Vector2(x + 16 * side, 434), Vector2(x, 451)])
@@ -398,6 +399,14 @@ func dashboard():
 		incoming_hint(p)
 	elif game.message_left > 0:
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
+	elif game.phase == "racing" and not game.tutorial.active:
+		var coast := fmod(float(p.distance), game.Race.LENGTH)
+		if coast >= 26 and coast < 96 and p.lane <= game.Race.SHORE:
+			plate(491, 75, 298, 39)
+			center(640, 102, "ASFALTO   ↑     /     MAR   →   %d m" % ceili(65 - coast) if coast < 65 else "ASFALTO   ↑     /     MAR   →", 18, AQUA)
+		elif p.lane > game.Race.SHORE:
+			plate(522, 75, 236, 39)
+			center(640, 102, "←   VOLVER A TIERRA" if coast > 144 else "BAHÍA DEL FARO", 18, SUN if coast > 144 else AQUA)
 	if game.phase == "count":
 		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
 		var hint := "Mantén %s para acelerar" if game.time_trial else "Pulsa %s al ver TURBO y mantén"

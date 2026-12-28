@@ -8,11 +8,13 @@ func run():
 	me.stage = 2
 	me.character = 2
 	me.distance = 100.0
+	me.lane = 10.0
 	check(Race.travel_mode(me) == "water" and me.travel_left == 0.0, "surf libre en laguna")
 	me.incoming = {"source":1, "lane":0.0, "remaining":0.2}
 	me.dash_cd = 3.0
 	race._resolve_attack(0, Race.TICK, true)
 	check(me.boost == 1.0 and me.dash_cd == 2.0, "agua y viento convierten bloqueo en aceleración")
+	me.lane = 0.0
 	me.character = 1
 	me.guard = 0.0
 	me.attack_cd = 3.0

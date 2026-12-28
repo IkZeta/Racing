@@ -507,6 +507,8 @@ func advance(dt, cmd):
 func update_camera(hero, dt):
 	var s = hero.distance
 	var x = hero.lane
+	var ocean := smoothstep(3.0, 9.0, x)
+	var follow := lerpf(0.8, 1.0, ocean)
 	if phase == "title":
 		# Mismo encuadre para comparar el crecimiento sin ocultar patas ni crestas.
 		camera.fov = 59
@@ -540,9 +542,9 @@ func update_camera(hero, dt):
 		var angle := intro * 1.66
 		var chase := 5.2 if mode in ["air", "wire"] else 4.65
 		var radius := lerpf(chase + rush_mix * 0.32 + pulse * 0.26, 2.45, intro)
-		var rear = track.pos(s - radius * cos(angle), lerpf(x * 0.8, x, intro) + radius * sin(angle))
+		var rear = track.pos(s - radius * cos(angle), lerpf(x * follow, x, intro) + radius * sin(angle))
 		camera.position = rear + Vector3.UP * (lerpf(2.06 - 0.40 * surf_mix, 0.92, intro) + offset)
-		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * 0.83 + camera_bank * 0.88, x, intro))
+		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * lerpf(0.83, 1.0, ocean) + camera_bank * (0.88 + ocean * 1.35), x, intro))
 		camera.look_at(focus + Vector3.UP * (0.68 + offset - 0.22 * surf_mix))
 		camera.rotate_object_local(Vector3.BACK, -camera_bank * (0.092 if mode == "air" else 0.058))
 

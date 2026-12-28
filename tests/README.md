@@ -67,6 +67,10 @@ La simulación admite al jugador local en cualquier puesto con `step(dt, orden, 
 
 `tests/lan_test.gd` abre dos partidas de `net/lobby.tscn` en un proceso y las conecta por `127.0.0.1` con sus teclas: sala, carrera completa, revancha, marcha, regreso y cierre. No escucha en la red local, así que no hace saltar el cortafuegos. Uso y límites en `net/README.md`.
 
+## Bahía y navegación de Pre6
+
+Las pruebas bay_test y pre6_test cubren el cambio de superficie en ambos sentidos, la vuelta gradual a tierra, la restauración y la navegación entre escenas. Para capturar las vistas de 720p usa Godot con --resolution 1280x720 --script tests/pre6_test.gd -- --captures.
+
 ## Circuito de práctica
 
 `tests/practice_test.gd` supera los cuatro retos de `practice/` con todos los personajes admitidos y comprueba que no se ganan sin su modalidad. También prueba menú, reinicio, medallas y archivo guardado, en una ruta propia de `user://`. Reglas y límites en `practice/README.md`.

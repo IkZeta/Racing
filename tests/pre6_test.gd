@@ -53,7 +53,10 @@ func run() -> void:
 	game.selected = 2
 	game.restart("racing")
 	hero = game.race.racers[0]
-	hero.merge({"distance": 121.0, "speed": 27.0, "stage": 2}, true)
+	hero.merge({"distance": 78.0, "lane": 3.8, "speed": 23.0, "stage": 1}, true)
+	game.update_view(0.0)
+	await capture("orilla")
+	hero.merge({"distance": 121.0, "lane": 13.0, "speed": 27.0, "stage": 2}, true)
 	game.update_view(0.0)
 	check(game.surf_mix == 1 and game.wakes[0].visible, "postura y estela en la laguna")
 	await capture("surf")

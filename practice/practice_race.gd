@@ -7,8 +7,8 @@ const FIELD_STEP := 10.0
 const ROW := [-4.8, -2.4, 0.0, 2.4, 4.8]
 const FIELDS := [228.0, 352.0, 662.0]
 const WALLS := [440.0, 562.0, 584.0]
-const SURF_ORBS := [Vector2(90, -4.4), Vector2(106, 4.4), Vector2(122, -4.4),
-	Vector2(138, 4.4), Vector2(154, -4.4), Vector2(170, 4.4)]
+const SURF_ORBS := [Vector2(90, 8.0), Vector2(106, 16.0), Vector2(122, 8.0),
+	Vector2(138, 16.0), Vector2(154, 8.0), Vector2(170, 13.0)]
 const SURF_ROCKS := [98.0, 130.0, 162.0]
 const WIRE_ORBS := [Vector2(728, -3.4), Vector2(752, 3.4), Vector2(776, -3.4)]
 
@@ -28,7 +28,7 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 	for at in SURF_ORBS + WIRE_ORBS:
 		_place(at.x, at.y, "orb")
 	for s in SURF_ROCKS:
-		_place(s, 0.0, "rock")
+		_place(s, 8.5, "rock")
 
 
 # Coloca al corredor adulto, parado y con las habilidades listas en la salida del reto.

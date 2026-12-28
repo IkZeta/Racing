@@ -7,7 +7,7 @@ const LIST := [
 		"orbs": 0, "gold": 8.75, "text": "Los campos de rocas son más largos que un salto.\nDespega con {dash} justo antes de cada uno.",
 		"miss": "Tienes que volar"},
 	{"id": "water", "title": "SURF", "place": "Laguna", "start": 50.0, "end": 192.0,
-		"orbs": 5, "gold": 6.4, "text": "Zigzaguea por la laguna y recoge 5 de los 6 orbes.\nSurfeando giras más y los atraes.",
+		"orbs": 5, "gold": 6.4, "text": "Gira a la derecha y recoge 5 orbes en el mar.\nSurfeando giras más y los atraes.",
 		"miss": "Te faltan orbes"},
 	{"id": "dig", "title": "TÚNEL", "place": "Cueva de cristales", "start": 400.0, "end": 605.0,
 		"orbs": 0, "gold": 8.9, "text": "Los muros solo se cruzan por debajo.\nExcava con {dash}. Los dos últimos, de una vez.",

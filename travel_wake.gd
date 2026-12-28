@@ -42,6 +42,8 @@ func _warm_up():
 	camera.add_child(sample)
 	# Entre dos avisos de fotograma siempre se dibuja uno.
 	for i in 2:
+		if not is_inside_tree():
+			return
 		await get_tree().process_frame
 	if is_instance_valid(sample):
 		sample.queue_free()

@@ -83,7 +83,7 @@ func check_defense() -> void:
 	for character in 12:
 		var saved := 0
 		for race_seed in 40:
-			var race = setup(character, 2, 900.0, Ai.HARD, race_seed)
+			var race = setup(character, 2, 1100.0, Ai.HARD, race_seed) # Recta sin desvío de agua.
 			# En su carril y sin necesidad de cambiarlo: solo se salva si reacciona.
 			race.racers[0].dash_cd = 3.0
 			for step in 40:

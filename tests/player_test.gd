@@ -217,8 +217,9 @@ func check_scene(made: Dictionary) -> void:
 	await capture("repeticion_1x")
 
 	# Recorrer el final con otro corredor: la llegada no corta la repetición.
-	game.watch(5)
-	game.seek(playback.finishes[5] - 5)
+	var first: int = playback.finishes.find_key(playback.finishes.values().min())
+	game.watch(first)
+	game.seek(playback.finishes[first] - 5)
 	frames(30)
 	check(game.phase == "racing" and game.race.racers[0].finish > 0.0, "sigue tras la llegada")
 	game.seek(playback.total - 3)

@@ -46,7 +46,7 @@ func pupil(id: String) -> void:
 			if me.distance > 60.0:
 				tap(KEY_SHIFT)
 		"water":
-			target = -3.4 if me.distance > 125.0 else 0.0
+			target = 10.0 if me.distance < 98.0 else (16.0 if me.distance < 123.0 else 12.0)
 			if me.distance > 175.0:
 				tap(KEY_SHIFT)
 		"wire":

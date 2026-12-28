@@ -5,9 +5,12 @@ const Ai = preload("res://ai.gd")
 const LENGTH: = 800.0
 const LAPS := 3
 const TICK := 1.0 / 60.0
-const SNAPSHOT_VERSION := 3
+const SNAPSHOT_VERSION := 4
 const FINISH := LENGTH * LAPS
 const EDGE: = 5.3
+const SHORE := 6.0
+const BAY_EDGE := 23.0
+const BAY_ORBS := [Vector2(98, 10), Vector2(123, 16), Vector2(149, 12)]
 const ELEMENTS := [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]
 const SKILLS := [
 	"Turbo largo", "Escudo al correr", "Gran salto", "Ataque lejano",
@@ -64,6 +67,10 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 		if sector % 2 == 1:
 			_place(base + 71.0, - side * 3.4, "rock")
 		_place(base + 87.0, side * 3.4, "orb")
+
+
+	for at in BAY_ORBS:
+		_place(at.x, at.y, "orb")
 
 
 func _place(s: float, lane: float, kind: String) -> void :
@@ -196,7 +203,7 @@ func _valid_snapshot(data: Variant) -> bool:
 func _valid_racer(r: Variant) -> bool:
 	if not _same_shape(r, racers[0]) or r.character < 0 or r.character >= ELEMENTS.size() \
 			or r.stage < 0 or r.stage > 2 or r.distance < 0.0 or r.distance > FINISH \
-			or absf(r.lane) > EDGE or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 \
+			or r.lane < -EDGE or r.lane > right_edge(r.distance) or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 \
 			or r.travel_left > TRAVEL_DURATION[r.stage] or r.speed < 0.0 or r.height < 0.0 or r.finish < 0.0:
 		return false
 	for key in TIMERS:
@@ -212,7 +219,7 @@ func _valid_racer(r: Variant) -> bool:
 			return false
 	var shot: Dictionary = r.incoming
 	return shot.is_empty() or (_same_shape(shot, {"source": 0, "lane": 0.0, "remaining": 0.0}) \
-		and shot.source >= 0 and shot.source < racers.size() and absf(shot.lane) <= EDGE \
+		and shot.source >= 0 and shot.source < racers.size() and shot.lane >= -EDGE and shot.lane <= BAY_EDGE \
 		and shot.remaining > 0.0 and shot.remaining <= ATTACK_DELAY)
 
 
@@ -228,9 +235,14 @@ static func _same_shape(data: Variant, model: Dictionary) -> bool:
 	return true
 
 
+# La orilla se abre gradualmente. Se puede cruzar en ambos sentidos durante la vuelta.
+static func right_edge(distance: float) -> float:
+	var s := fmod(distance, LENGTH)
+	return EDGE + (BAY_EDGE - EDGE) * smoothstep(60.0, 100.0, s) * (1.0 - smoothstep(145.0, 196.0, s))
+
+
 static func lagoon(r: Dictionary) -> bool:
-	var s := fmod(r.distance, LENGTH)
-	return s >= 80.0 and s < 178.0 and r.height == 0.0
+	return r.lane > SHORE and r.height == 0.0
 
 static func travel_kind(character: int) -> String:
 	return TRAVEL_KINDS[character]
@@ -239,7 +251,7 @@ static func travel_kind(character: int) -> String:
 # El enganche se decide una vez al pulsar impulso. Se reserva espacio para
 # recorrer todo el trayecto a velocidad máxima, más un paso de margen.
 static func can_wire(r: Dictionary) -> bool:
-	if r.character not in WIRE_CHARACTERS or r.stage == 0:
+	if r.character not in WIRE_CHARACTERS or r.stage == 0 or r.lane > EDGE:
 		return false
 	var offset := fmod(r.distance, LENGTH)
 	var reach: float = maxf(32.0, r.speed) * (TRAVEL_DURATION[r.stage] + TICK)
@@ -306,6 +318,8 @@ func attack_target(i: int) -> int:
 	for j in range(racers.size()):
 		var rival: Dictionary = racers[j]
 		var gap: float = rival.distance - r.distance
+		if (r.lane > SHORE or rival.lane > SHORE) and absf(r.lane - rival.lane) > 10.6:
+			continue
 		if gap > 0.0 and gap <= nearest and rival.finish == 0.0 and rival.guard == 0.0 \
 				and rival.incoming.is_empty():
 			nearest = gap
@@ -406,7 +420,11 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		var surf: bool = mode == "water" and r.vertical == 0.0
 		var lateral := 11.0 if r.character == 7 else 9.0
 		r.steer = move_toward(r.steer, steer, (15.0 if surf else 10.0) * dt)
-		r.lane = clampf(r.lane + r.steer * (12.0 if surf else lateral) * dt, -EDGE, EDGE)
+		if right_edge(r.distance) > EDGE:
+			lateral = 17.0 if surf or mode == "air" else 14.0
+		elif surf:
+			lateral = 12.0
+		r.lane = clampf(r.lane + r.steer * lateral * dt, -EDGE, right_edge(r.distance))
 		r.vertical -= 23.0 * dt
 		var prior_height: float = r.height
 		r.height = maxf(0.0, prior_height + r.vertical * dt)
@@ -419,6 +437,8 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		if r.height == 0.0:
 			r.vertical = 0.0
 	var top: float = 22.0 + r.stage * 1.5
+	if lagoon(r):
+		top *= 1.10 if travel_mode(r) == "water" else 0.87
 	var goal: = top * clampf(cmd.get("throttle", 0.0), 0.0, 1.0)
 	if r.boost > 0.0:
 		goal += 7.0
@@ -430,6 +450,8 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 	var before: float = r.distance
 	var travel: float = r.speed * dt
 	r.distance = minf(FINISH, before + travel)
+	if r.lane > EDGE:
+		r.lane = minf(r.lane, right_edge(r.distance))
 	if floori(before / LENGTH) != floori(r.distance / LENGTH):
 		for item in items:
 			item.taken &= ~ (1 << i)

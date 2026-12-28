@@ -21,7 +21,7 @@ const LESSONS := [
 		"character": 0, "stage": 1, "at": 25.0, "speed": 15.0, "limit": 71.0, "late": "Despega más cerca y por el centro"},
 	{"id": "dig", "title": "Brote excava", "text": "Pulsa {dash} poco antes de la roca\ny pasa por debajo. No saltes.",
 		"character": 4, "stage": 1, "at": 25.0, "speed": 15.0, "limit": 71.0, "late": "Excava más cerca y por el centro"},
-	{"id": "water", "title": "Cala surfea", "text": "En el agua surfea sola y atrae los orbes.\nEsquiva las rocas y usa {dash}. Recoge 3.",
+	{"id": "water", "title": "Cala surfea", "text": "Gira al mar por la derecha y usa {dash}.\nSigue la curva de los 3 orbes del agua.",
 		"character": 2, "stage": 1, "at": 72.0, "speed": 18.0, "limit": 192.0, "late": "Necesitas 3 orbes y un impulso"},
 	{"id": "wire", "title": "Cobre sube al cable", "text": "Pulsa {evolve} para ser adulta y después {dash}\ncuando aparezca el aviso del cable.",
 		"character": 11, "stage": 1, "energy": 100.0, "at": 34.0, "speed": 15.0, "limit": 166.0, "late": "Evoluciona antes de engancharte"}
@@ -140,7 +140,7 @@ func _judge(race, me: Dictionary, before: float) -> void:
 			if race.racers[1].incoming.is_empty() and (gap <= 0.0 or gap > 40.0):
 				return _end("fail", "El rival se queda atrás. Frena un poco" if gap <= 0.0 else "Se escapa. Acércate más")
 		"water":
-			if _orbs(race) >= 3 and _seen.has("dash"):
+			if race.items.filter(func(item): return item.kind == "orb" and item.lane > Race.SHORE and item.taken & 1).size() >= 3 and _seen.has("dash"):
 				return _end("done")
 		"wire":
 			if _seen.has("charge"):

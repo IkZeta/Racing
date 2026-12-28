@@ -8,6 +8,10 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 ## 0.2 Pre6
 
+Entre los metros 60 y 196, sigue por asfalto o gira a la derecha para [entrar a la bahía](roadmap/capturas/pre6/orilla.png). Cruza la orilla en ambos sentidos, busca los tres orbes y vuelve a tierra antes de las boyas rojas. Las especies con [surf](roadmap/capturas/pre6/surf.png) ganan velocidad en el agua a partir de la etapa juvenil. Las demás pueden cruzar con una penalización. La salida se estrecha progresivamente.
+
+En LAN usa la misma versión en ambos equipos. Las repeticiones de desarrollo anteriores al cambio de trazado usan un estado incompatible. Se conservan en disco.
+
 H o cruceta arriba abre las [repeticiones](replay/README.md). Al terminar una carrera normal, V o Y reproduce la última. J o cruceta abajo abre los [cuatro retos](practice/README.md). También puedes pulsar los botones del menú con el ratón. Esc o B regresa desde el reproductor o el selector de retos. P o Start conserva el tutorial guiado.
 
 L o R3 abre la [sala LAN](net/README.md) para dos jugadores. Intro crea una partida y U permite unirse por IP local. El servidor solo arranca al crear la sala.
@@ -78,7 +82,7 @@ En el menú, G alterna entre doce especies y seis parejas. Al elegir parejas, se
 | Corredores | Especialidad |
 |---|---|
 | Nilo, Brasa, Nube y Sombra | [Vuelo](roadmap/capturas/pre4/modalidad1.png) por encima de rocas. Despega con antelación. |
-| Cala, Ocaso, Coral y Loto | [Surf](roadmap/capturas/pre4/modalidad2.png) con más giro y atracción de orbes. En la laguna de 80 a 178 m se activa gratis desde la forma juvenil. |
+| Cala, Ocaso, Coral y Loto | [Surf](roadmap/capturas/pre4/modalidad2.png) con más giro y atracción de orbes. Desde juvenil se activa gratis al entrar al mar por la derecha. |
 | Brote, Chispa, Risco y Cobre | [Túnel](roadmap/capturas/pre4/modalidad8.png) bajo rocas y ataques. Saltar interrumpe la inmersión. |
 | Chispa y Cobre | [Cable](roadmap/capturas/pre4/modalidad5.png) en lugar de túnel cuando aparece el aviso. Tramos de 30 a 165 y de 610 a 760 m. Hace falta recorrido para volver al carril inicial. |
 

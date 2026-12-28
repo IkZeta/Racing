@@ -91,6 +91,7 @@ func check_modes() -> void:
 	var surfer := hero("water")
 	surfer.travel_left = 0.0
 	surfer.distance = 100.0
+	surfer.lane = 10.0
 	fx.stop_audio()
 	check(ride(surfer) == ["water"] and not steps(), "surf libre en la laguna")
 	surfer.character = 0
