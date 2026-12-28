@@ -9,12 +9,40 @@ func _init():
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	ball.material = mat
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.mesh = ball
-	multimesh.instance_count = COUNT
+	multimesh = _cloud(ball)
 	visible = false
+
+func _cloud(ball: Mesh) -> MultiMesh:
+	var cloud := MultiMesh.new()
+	cloud.transform_format = MultiMesh.TRANSFORM_3D
+	cloud.use_colors = true
+	cloud.mesh = ball
+	cloud.instance_count = COUNT
+	return cloud
+
+# La primera estela aparece en plena carrera y Godot compila entonces su sombreador.
+# Una muestra imperceptible lo prepara en el primer fotograma, durante la carga.
+func _ready():
+	_warm_up.call_deferred()
+
+func _warm_up():
+	var camera := get_viewport().get_camera_3d()
+	# Basta una muestra por escena: todas las estelas comparten sombreador.
+	if camera == null or camera.has_meta("wake_ready"):
+		return
+	camera.set_meta("wake_ready", true)
+	var sample := MultiMeshInstance3D.new()
+	sample.multimesh = _cloud(multimesh.mesh)
+	for i in COUNT:
+		sample.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.0005), Vector3.ZERO))
+		sample.multimesh.set_instance_color(i, Color.WHITE)
+	sample.position = Vector3.FORWARD
+	camera.add_child(sample)
+	# Entre dos avisos de fotograma siempre se dibuja uno.
+	for i in 2:
+		await get_tree().process_frame
+	if is_instance_valid(sample):
+		sample.queue_free()
 
 func part(i: int, pos: Vector3, size: Vector3, color: Color):
 	multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(size), pos))
