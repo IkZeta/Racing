@@ -5,7 +5,7 @@ func show_forms():
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 5.2
+	camera.size = 7.4
 	camera.position = Vector3(0, 0, 10)
 	var light := DirectionalLight3D.new()
 	root.add_child(light)
@@ -27,7 +27,7 @@ func show_forms():
 				group.add_child(actor)
 				actor.build(page*4+index)
 				actor.scale = Vector3.ONE*0.7
-				actor.position = Vector3(-3.85 + (index%2)*4.65 + form*1.48,0.2 - floori(index/2.0)*2.55,0)
+				actor.position = Vector3(-5.32 + (index%2)*6.58 + form*1.93,0.88 - floori(index/2.0)*3.7,0)
 				actor.rotation.y = PI+0.32
 				actor.pose(0,0,false,0,form,false,false)
 		await process_frame
