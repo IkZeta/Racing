@@ -62,3 +62,7 @@ La simulación admite al jugador local en cualquier puesto con `step(dt, orden, 
 ## Reproductor de carreras
 
 `tests/player_test.gd` comprueba el formato de los archivos, los saltos exactos, las tres velocidades, los doce puntos de vista y los controles de `replay/`. Usa una carpeta propia en `user://` y la borra al terminar. Instrucciones y límites en `replay/README.md`.
+
+## Sala LAN
+
+`tests/lan_test.gd` abre dos partidas de `net/lobby.tscn` en un proceso y las conecta por `127.0.0.1` con sus teclas: sala, carrera completa, revancha, marcha, regreso y cierre. No escucha en la red local, así que no hace saltar el cortafuegos. Uso y límites en `net/README.md`.

@@ -15,11 +15,11 @@ var rejected := 0
 
 
 # free_slots: puestos de los clientes, por orden de conexión. El resto los lleva la IA.
-func open(race, free_slots: Array, port := PORT) -> Error:
+func open(race, free_slots: Array, port := PORT, address := HOST) -> Error:
 	authority = Authority.new(race)
 	slots = free_slots.duplicate()
 	players = slots.size()
-	peer.set_bind_ip(HOST)
+	peer.set_bind_ip(address)
 	peer.peer_connected.connect(_joined)
 	peer.peer_disconnected.connect(_left)
 	return peer.create_server(port, players)
@@ -48,7 +48,7 @@ func _left(id: int) -> void:
 
 func tick() -> void:
 	for message in _receive():
-		_orders(message[0], message[1])
+		_message(message[0], message[1])
 	if not result.is_empty():
 		return
 	if not running:
@@ -69,6 +69,10 @@ func tick() -> void:
 			_send(id, Protocol.encode_data(Protocol.RESULT, {"result": result, "state": race.snapshot()}), true)
 	elif race.tick % STATE_EVERY == 0:
 		_publish()
+
+
+func _message(id: int, bytes: PackedByteArray) -> void:
+	_orders(id, bytes)
 
 
 func _orders(id: int, bytes: PackedByteArray) -> void:
