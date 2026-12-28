@@ -58,9 +58,10 @@ func build(track, race, scale_factor):
 						box(root, Vector3(1.4, 0.04, 0.36), Color("63ffea"), Vector3(k * 0.58, 0.04, 1.27 - j * 1.2)).rotation.y = - k * 0.46
 
 	var presets = {"tick": [550, 470, 0.12], "go": [760, 1160, 0.34], "pickup": [740, 1550, 0.15], "jump": [200, 590, 0.14], "attack": [1040, 145, 0.23], "hit": [148, 42, 0.31], "evolve": [380, 1670, 0.75], "dash": [108, 430, 0.28], "finish": [310, 1140, 0.6]}
-	presets.merge({"cast0": [330, 1750, 0.22], "cast1": [245, 42, 0.36], "cast2": [870, 240, 0.32], "step": [145, 44, 0.075]})
+	presets.merge({"cast0": [330, 1750, 0.22], "cast1": [245, 42, 0.36], "cast2": [870, 240, 0.32]})
 	presets.merge({"alert": [1150, 620, 0.19], "block": [280, 1370, 0.24], "dodge": [580, 110, 0.13]})
 	build_wind()
+	build_steps()
 	for key in presets:
 		var preset = presets[key]
 		var audio: = AudioStreamWAV.new()
@@ -136,6 +137,79 @@ var wind := AudioStreamPlayer.new()
 var stride := 0.0
 var step_side := false
 
+# Una pisada por zona de Track.zone_at. tone: golpe de frecuencia inicial a final.
+# band: corte grave y agudo del ruido. grit: granos sueltos. echo: rebote en la cueva.
+const STEP_RATE := 22050
+const STEP_LOUDNESS := 0.018
+const STEP_DB := -9.0
+const SURFACES := {
+	# Asfalto: golpe seco y corto.
+	"coast": {"length": 0.08, "decay": 9.0, "tone": [190.0, 70.0, 0.6], "band": [400.0, 1500.0, 1.0], "grit": 0.0, "echo": 0.0},
+	# Pétalos: roce suave, sin apenas golpe.
+	"cherry": {"length": 0.13, "decay": 4.5, "tone": [110.0, 70.0, 0.15], "band": [900.0, 4200.0, 1.0], "grit": 0.0, "echo": 0.0},
+	# Roca pulida: chasquido con timbre y eco.
+	"cave": {"length": 0.24, "decay": 16.0, "tone": [920.0, 860.0, 1.0], "band": [1500.0, 6000.0, 0.25], "grit": 0.0, "echo": 0.45},
+	# Ceniza y grava: crujido de granos sobre un golpe grave.
+	"volcano": {"length": 0.15, "decay": 5.0, "tone": [80.0, 36.0, 0.5], "band": [220.0, 1300.0, 1.0], "grit": 0.9, "echo": 0.0},
+}
+
+func build_steps():
+	for zone in SURFACES:
+		var audio := AudioStreamWAV.new()
+		audio.format = AudioStreamWAV.FORMAT_16_BITS
+		audio.mix_rate = STEP_RATE
+		audio.data = step_wave(SURFACES[zone])
+		var player := AudioStreamPlayer.new()
+		player.stream = audio
+		player.volume_db = STEP_DB
+		# A toda velocidad la siguiente pisada llega antes de que acabe el eco.
+		player.max_polyphony = 2
+		add_child(player)
+		sfx["step_" + zone] = player
+
+func step_wave(surface: Dictionary) -> PackedByteArray:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 417
+	var count := int(surface.length * STEP_RATE)
+	var wave := PackedFloat32Array()
+	wave.resize(count)
+	var tone: Array = surface.tone
+	var band: Array = surface.band
+	var low_mix := 1.0 - exp(-TAU * band[0] / STEP_RATE)
+	var high_mix := 1.0 - exp(-TAU * band[1] / STEP_RATE)
+	var low := 0.0
+	var high := 0.0
+	var grain := 1.0
+	var phi := 0.0
+	var delay := int(0.085 * STEP_RATE)
+	for i in count:
+		var u := float(i) / count
+		var noise := rng.randf_range(-1, 1)
+		high += (noise - high) * high_mix
+		low += (high - low) * low_mix
+		if i % 90 == 0:
+			grain = lerpf(1.0, rng.randf() ** 3 * 2.0, surface.grit)
+		phi += TAU * lerpf(tone[0], tone[1], u) / STEP_RATE
+		wave[i] = (sin(phi) * tone[2] + (high - low) * band[2] * 2.0 * grain) * exp(-surface.decay * u)
+	# Al sumar hacia delante, cada rebote incluye el anterior.
+	for i in range(delay, count):
+		wave[i] += wave[i - delay] * surface.echo
+	# Mismo volumen percibido: la energía se mide sin los graves, que se oyen menos,
+	# y en una ventana fija. Los extremos quedan a cero.
+	var energy := 0.0
+	var bass := 0.0
+	var bass_mix := 1.0 - exp(-TAU * 700.0 / STEP_RATE)
+	for i in count:
+		wave[i] *= minf(1, i / 40.0) * minf(1, (count - 1 - i) / 120.0)
+		bass += (wave[i] - bass) * bass_mix
+		energy += (wave[i] - bass) ** 2
+	var gain := STEP_LOUDNESS / sqrt(energy / (0.1 * STEP_RATE))
+	var bytes := PackedByteArray()
+	bytes.resize(count * 2)
+	for i in count:
+		bytes.encode_s16(i * 2, int(clampf(wave[i] * gain, -1, 1) * 32767))
+	return bytes
+
 func build_wind():
 	var audio := AudioStreamWAV.new()
 	audio.mix_rate = 22050
@@ -183,6 +257,6 @@ func ambience(zone, hero, dt, phase):
 	if stride >= 4.2:
 		stride = fmod(stride, 4.2)
 		step_side = not step_side
-		sfx.step.pitch_scale = (1.07 if step_side else 0.96) * (1.0 - hero.stage * 0.08)
-		sfx.step.volume_db = -9
-		sound("step")
+		var key = "step_" + zone
+		sfx[key].pitch_scale = (1.07 if step_side else 0.96) * (1.0 - hero.stage * 0.08)
+		sound(key)

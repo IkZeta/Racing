@@ -24,6 +24,15 @@ Crea `tests/<nombre>_test.gd`, hereda de `res://tests/harness.gd` e implementa `
 
 `tests/replay_test.gd` repite una carrera completa por nivel con dos puestos externos que usan `block`. También altera bloqueos, giro, semilla, nivel y parrilla para comprobar que se detectan. No hay grabaciones guardadas en el repositorio: cada prueba graba y repite con la misma versión y en el mismo equipo. La igualdad entre plataformas o versiones no está comprobada.
 
+## Pisadas por superficie
+
+`tests/steps_test.gd` comprueba que las cuatro pisadas se distinguen, tienen un volumen parecido, quedan por debajo de los avisos y respetan salto, aturdimiento, pausa y silencio. También mide la mezcla en el bus. Para escucharlas, guarda en build/ un WAV por zona a velocidad de carrera:
+
+```sh
+mkdir -p build
+godot --headless --script tests/steps_test.gd -- --wav
+```
+
 ## Comprobación gráfica opcional
 
 Con una pantalla disponible, ejecuta desde la raíz en Bash
