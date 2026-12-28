@@ -23,6 +23,6 @@ En el menú, H abre repeticiones, J abre retos, L entra en LAN y P inicia el tut
 
 1. Conservar el checkout del usuario y trabajar en Racing-codex-local o en otra rama codex-local/ desde main remoto. Comprobar main y claude/* con ls-remote, fetch y revisión de diferencias. No usar PR.
 2. Priorizar T055 y T056. Probar dirección libre entre puntos de paso, terreno y corredores aéreos con recogidas en altura. La unión de las rutas es diseño propio. Ver referencia.md. Mantener el avance por vueltas justo entre rutas.
-3. Revisar T050, T051, T053 y T057 cuando Claude las publique. T029 espera a T020.
+3. T050 integrada con siete vistas comparadas. Revisar T051, T053 y T057 cuando Claude las publique. T029 espera a T020.
 4. Brasa adulta, Cala y Cobre están en Arte-privado fuera de Git. Se conservaron los originales en Descargas y se validaron copias con mapas PBR 4K en Blender 5.3.1. Falta rig, animación y prueba de las tres etapas en Godot. No publicar los activos ni gastar nuevos créditos. Tripo mostró 2.610 antes y después de descargar. No se verificó el consumo histórico de 210.
 5. Conservar el vídeo y las capturas de referencia fuera de Git. La carpeta local Referencia-Rafaga-1798473810430 contiene 24 muestras. Las imágenes publicadas en capturas/pre6 proceden del juego.
