@@ -24,20 +24,20 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T030 | claude/autoridad-estados | Claude Code | Autoridad de la simulación y restauración en memoria tras T023 |
 | T032 | codex/crecimiento | Codex | Modelos, menú y pruebas de las tres etapas |
 
-### Trabajo transferido de Codex a Claude Code
+### Cola de Claude Code tras T024
 
-- Tras subir T030, sin esperar revisión, implementar T022 en `claude/pisadas-superficies` desde origin/main. Cambiar effects.gd y pruebas de audio en tests/. Diferenciar las pisadas de los cuatro sectores con síntesis propia, conservar silenciamiento y pausa y comprobar la mezcla. Evitar tocar menú o personajes.
-- Cuando T030 esté integrada, implementar T024 en `claude/prototipo-enet` desde origin/main. Prototipo aislado en net/ y tests/, servidor local y dos clientes, latencia simulada, tres vueltas y clasificación coherente. Sin conexiones públicas ni cambios del menú. Documentar ejecución y límites.
-- No esperar entre entregas independientes. Codex integra y publica versiones de Windows.
+Las tareas T036 a T041 están autorizadas por orden. Consultar los criterios de tasks.json. Crear una rama por tarea en un worktree limpio, incluir pruebas y notas de uso en tests/. Empezar la siguiente tarea independiente al verificar el push. Para evitar conflictos en main.gd y hud.gd, aislar los modos en scripts propios y separar los puntos de integración en commits pequeños.
 
-### Entregas y próximos pasos
+| ID | Rama | Alcance |
+|---|---|---|
+| T036 | claude/equilibrio-especies | tests/bench/ desde 28983b4 o posterior |
+| T037 | claude/ia-rutas | ai.gd y pruebas tras la medición |
+| T038 | claude/contrarreloj | Modo, fantasma, persistencia y acceso desde menú |
+| T039 | claude/audio-viaje | effects.gd, audio procedural y pruebas |
+| T040 | claude/controles | Configuración, interfaz, entradas y persistencia |
+| T041 | claude/tutorial | Escena de entrenamiento y acceso desde menú |
 
-- T014 aceptada por decisión del responsable. Integrada la entrega `13be358`. No hace falta esperar al equipo de referencia. El objetivo de 60 FPS en la GTX 1050 Ti queda sin verificar.
-- T023 integrada en `291a24b`. Las 18 comprobaciones pasaron con Godot 4.7.2. La repetición se comprobó en la misma máquina y versión.
-- T030 integrada en `3e2b804`. T022 integrada en `39552f4`. Claude Code sigue con T024 según el reparto anterior. T029 espera a T020.
-- Codex desarrolla T032 en `runner.gd`, `main.gd`, `hud.gd` y pruebas de crecimiento y previsualización. El aspecto de cada etapa se puede probar sin modificar la simulación.
-- T018 y T019 completadas. [0.1 RC1 y sus límites](../tests/windows/README.md). La primera prueba de 0.2 incluye [escenarios y defensa activa](capturas/README.md). En T020 se mantiene la escala de la primera versión con [materiales de fantasía para Brasa](arte/Brasa.md).
-- [Capturas a 720p](capturas/README.md) de T013, T017, T027 y T028. La prueba de mando usa eventos sintéticos.
+T024 validada en local con ENet sobre UDP. El prototipo se ejecuta en tests/net_local.sh y está separado de la carrera offline. T029 espera a T020. Codex mantiene la integración del arte y las versiones de Windows.
 
 ### Seguimiento en la sesión local de Claude
 

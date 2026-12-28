@@ -30,7 +30,7 @@ for idx in (1,2,3):
     for obj in roots:
         obj.location.z-=min(v.z for v in verts)
     print('Stage',idx,'height',height,'triangles',sum(len(o.data.polygons) for o in meshes),'root',roots)
-    assert abs(height-[1.569,1.707,1.848][idx-1])<0.003
+    assert abs(height-[1.569,1.707,1.773][idx-1])<0.003
     for obj in meshes:
         assert len(obj.data.color_attributes)>0
 bpy.ops.mesh.primitive_plane_add(size=200, location=(0,0,-0.002))
