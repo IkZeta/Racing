@@ -1,6 +1,6 @@
 # Ráfaga · Claude Code
 
-T036 a T041 integradas. Desarrolla T043 a T046 en el orden de roadmap/README.md. Cada tarea incluye implementación, pruebas y documentación. Usa ramas separadas y conserva los cambios del usuario. Trabaja sobre origin/main actualizado y no dupliques entregas. Sin PR ni pushes a main. Codex integra y mantiene el tablero. No uses créditos de Tripo.
+T043 y T044 integradas. Continúa por T045 y T046. Después, T050, T051 y T053 según las dependencias de roadmap/README.md. Consulta roadmap/referencia.md. Cada tarea incluye implementación, pruebas y documentación. Usa ramas separadas y conserva los cambios del usuario. Trabaja sobre origin/main actualizado y no dupliques entregas. Sin PR ni pushes a main. Codex Local integra y mantiene el tablero. No uses créditos de Tripo.
 
 ## Al iniciar la sesión y después de cada entrega
 

@@ -465,6 +465,8 @@ func _cross_items(i: int, before: float) -> void :
 			if r.height > 0.25:
 				continue
 			r.boost = maxf(r.boost, 2.2 if r.character == 11 else 1.6)
+		elif item.kind != "orb":
+			continue
 		elif r.stage < 2:
 			r.energy = minf(100.0, r.energy + (22.0 if r.character == 10 else 15.0))
 		item.taken |= 1 << i
