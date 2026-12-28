@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Ai = preload("res://ai.gd")
 const LENGTH: = 800.0
 const LAPS := 3
 const FINISH := LENGTH * LAPS
@@ -19,9 +20,13 @@ var racers: Array = []
 var items: Array = []
 var events: Array = []
 var elapsed: = 0.0
+var difficulty := Ai.NORMAL
+var rng_seed := 0
 
 
-func _init(selected: int = 0) -> void :
+func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> void :
+	difficulty = clampi(level, Ai.EASY, Ai.HARD)
+	rng_seed = race_seed
 	for i in range(ELEMENTS.size()):
 		racers.append({
 			"character": posmod(selected + i, ELEMENTS.size()), "stage": 0,
@@ -212,31 +217,4 @@ func _cross_items(i: int, before: float) -> void :
 
 
 func _ai(i: int, lead: float) -> Dictionary:
-	var r: Dictionary = racers[i]
-	var sector := floori(r.distance / 100.0)
-	var offset := fmod(r.distance, 100.0)
-	var side := 1.0 if sector % 2 == 0 else -1.0
-	# Recover by using more throttle and spending abilities sooner.
-	# AI drivers share player speed limits, item rules and cooldowns.
-	var urgency := smoothstep(12.0, 80.0, lead - r.distance)
-	var style: int = (r.character + sector) % 4
-	var lane := side * 3.4
-	if offset < 22.0 and r.stage < 2:
-		if sector % 8 % 3 == 0:
-			lane = 0.0
-	elif offset < 48.0 and (style != 0 or urgency > 0.5):
-		lane = -side * 3.4
-	elif offset < 71.0 and r.evolved and style != 1:
-		lane = 0.0
-	# Small lateral offsets keep runners visible within each pickup lane.
-	lane += (i % 3 - 1) * 0.55
-	var to_rock := 71.0 - offset
-	var jump: bool = to_rock > 0.0 and to_rock < r.speed * 0.36 and absf(r.lane - side * 3.4) > 1.4
-	var sprint := urgency > 0.55 or fmod(elapsed + i * 1.2, 5.0 + style * 0.45) < 0.4
-	var attack := urgency > 0.75 or fmod(elapsed + i * 2.2, 5.5 + style) < 0.35
-	return {
-		"steer": clampf((lane - r.lane) * 1.4, -1.0, 1.0),
-		"throttle": lerpf(0.97 - (i % 4) * 0.012, 1.0, urgency),
-		"jump": jump, "dash": sprint and r.boost == 0.0 and r.speed > 15.0,
-		"evolve": true, "attack": attack
-	}
+	return Ai.decide(self, i, lead)

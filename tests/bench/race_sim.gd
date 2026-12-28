@@ -1,6 +1,7 @@
 extends RefCounted
 # Una carrera completa sin gráficos, con parrilla y piloto configurables.
 const Race = preload("res://race.gd")
+const Ai = preload("res://ai.gd")
 const COUNT := 12
 const TICK := 1.0 / 60.0
 const MAX_TICKS := 12000
@@ -23,8 +24,9 @@ static func grid(race_index: int) -> Array:
 
 # pilot: "ai", "constante" (trazada de la IA, habilidades sin pausa) o "recto" (solo W).
 # Devuelve un registro por puesto de salida.
-static func run(characters: Array, pilot := "ai", pilot_slot := 0) -> Array:
-	var race = Race.new()
+static func run(characters: Array, pilot := "ai", pilot_slot := 0,
+		level := Ai.NORMAL, race_seed := 0) -> Array:
+	var race = Race.new(0, level, race_seed)
 	var records := []
 	for i in COUNT:
 		race.racers[i].character = characters[i]
@@ -60,7 +62,11 @@ static func _pilot(race, pilot: String, slot: int) -> Dictionary:
 	if pilot == "recto":
 		return {"throttle": 1.0}
 	var me: Dictionary = race.racers[slot]
+	# La trazada es siempre la del nivel difícil para comparar niveles entre sí.
+	var level: int = race.difficulty
+	race.difficulty = Ai.HARD
 	var command: Dictionary = race._ai(slot, me.distance)
+	race.difficulty = level
 	command.throttle = 1.0
 	command.dash = me.boost == 0.0
 	command.attack = true
