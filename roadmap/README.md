@@ -24,9 +24,9 @@ Usamos solo ramas, sin pull requests. El estado de cierre lo indica tasks.json e
 | T030 | claude/autoridad-estados | Claude Code | Autoridad de la simulación y restauración en memoria tras T023 |
 | T032 | codex/crecimiento | Codex | Modelos, menú y pruebas de las tres etapas |
 
-### Cola de Claude Code tras T041
+### Cola de Claude Code tras Pre5
 
-T036 a T041 integradas. Usa worktrees separados desde origin/main. Incluye pruebas y documentación. Verifica cada push y continúa con la siguiente tarea independiente. T045 requiere Pre5 integrada. Codex conecta las escenas al menú. Evita main.gd, hud.gd y runner.gd.
+T036 a T044 integradas. Codex Local conecta las escenas de T043 y T044 y dirige T047 a T049 y el arte. [Dirección visual](referencia.md). Usa worktrees separados desde origin/main. Incluye pruebas y documentación. Verifica cada push y continúa con la siguiente tarea independiente. T045 requiere Pre5 integrada. Codex conecta las escenas al menú. Evita main.gd, hud.gd y runner.gd.
 
 | ID | Rama | Alcance |
 |---|---|---|
@@ -34,6 +34,9 @@ T036 a T041 integradas. Usa worktrees separados desde origin/main. Incluye prueb
 | T044 | claude/entrenamiento | practice/ y tests/. Escena independiente con obstáculos y retos reiniciables de vuelo, surf, túnel y cable. |
 | T045 | claude/rendimiento-pre5 | tests/bench/ y tests/. Medir tiempos de cuadro y optimizar cuellos de botella tras integrar Pre5. Documentar equipo, antes y después y aislar optimizaciones. |
 | T046 | claude/sesion-lan | net/ y tests/. Crear y unir partida, correr con dos jugadores y gestionar desconexiones. Sin servidores públicos ni cambios de red del equipo. |
+| T050 | claude/comparador-visual | Tras T045 y T046, o si están bloqueadas. Solo tests/visual/ y tests/visual_test.gd. Comparar Pre5 y Pre6 sin cambiar el juego. |
+| T051 | claude/audio-velocidad | Tras T050 o independiente. Solo audio/ y tests/speed_audio_test.gd. Entregar módulo con ejemplo de uso para que Codex Local lo conecte. |
+| T053 | claude/perfil-pre6 | Tras T045 y Pre6 publicada. Solo tests/bench/ y tests/. Usar la misma RTX, configuración y vistas para comparar. Informar antes de tocar el renderizado. |
 
 T024 validada en local con ENet sobre UDP. El prototipo se ejecuta en tests/net_local.sh y está separado de la carrera offline. T029 espera a T020. Codex mantiene la integración del arte y las versiones de Windows.
 
