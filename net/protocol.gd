@@ -1,7 +1,7 @@
 extends RefCounted
 # Mensajes del prototipo. Las órdenes usan un formato fijo de 3 bytes por tick para que
 # el servidor no tenga que interpretar datos arbitrarios de un cliente.
-const VERSION := 4
+const VERSION := 5
 const ACTIONS := ["jump", "dash", "attack", "evolve", "block", "rise", "dive"]
 const MAX_ORDERS := 10
 const MAX_STATE := 65536

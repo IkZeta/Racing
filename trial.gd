@@ -8,7 +8,7 @@ const MAX_TICKS := 36000
 const BYTES := 3
 
 # Las pruebas usan otra carpeta para no tocar los récords del jugador.
-var folder := "user://contrarreloj-pre7"
+var folder := "user://contrarreloj-pre8"
 var ghost = null
 var record := {}
 var laps := []

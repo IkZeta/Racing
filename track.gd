@@ -174,7 +174,7 @@ void fragment() {
 	float grain = sample_field(ground * 26.0);
 	float chips = sample_field(ground * 4.1);
 	float field = sample_field(ground * 0.44) * 0.7 + sample_field(ground * 1.24) * 0.22 + chips * 0.08;
-	float pool = smoothstep(0.49, 0.565, field) * COLOR.a;
+	float pool = smoothstep(0.472, 0.554, field) * COLOR.a;
 	vec3 base = COLOR.rgb * (0.66 + 0.34 * grain + 0.18 * chips + 0.16 * field);
 	// Reflejo estilizado de la bóveda sin segunda cámara ni lectura de pantalla.
 	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
@@ -182,9 +182,12 @@ void fragment() {
 	float cloud = sample_field(dome) * 0.75 + sample_field(dome * 2.71) * 0.25;
 	vec3 sky = mix(vec3(0.03, 0.31, 0.86), vec3(0.41, 0.74, 0.98), 1.0 - smoothstep(0.0, 0.6, ray.y));
 	sky = mix(sky, vec3(0.97, 0.98, 1.0), smoothstep(0.50, 0.68, cloud));
-	float sheen = pool * (0.91 - 0.38 * clamp(ray.y, 0.0, 1.0));
+	// Las balsas grandes reflejan el cielo y su borde conserva el grano seco.
+	float sheen = pool * (0.98 - 0.29 * clamp(ray.y, 0.0, 1.0));
+	float fringe = smoothstep(0.47, 0.48, field) * (1.0 - smoothstep(0.48, 0.53, field));
+	base *= 1.0 - 0.34 * fringe * COLOR.a;
 	ALBEDO = mix(base, sky * 0.54, sheen);
-	EMISSION = sky * sheen * 0.48;
+	EMISSION = sky * sheen * 0.61;
 	ROUGHNESS = 0.9;
 }
 """
@@ -522,12 +525,13 @@ void fragment() {
 	sky = mix(sky, vec3(0.035,0.23,0.7), smoothstep(0.45,0.95,elevation));
 	vec2 p = d.xz * (2.6 / (elevation+0.096));
 	// Luz de borde y base azulada a partir de dos muestras de la misma nube.
+	p += vec2(field(p*1.6), field(p*1.9+3.0))*0.52;
 	float density = billows(p);
 	float light = clamp(0.6 + 4.0*(density-billows(p*0.957+vec2(0.1,0.0))),0.0,1.0);
 	vec3 cloud = mix(vec3(0.43,0.69,0.97),vec3(1.0,1.0,0.99),light);
 	float rim = 1.0-smoothstep(0.52,0.61,density);
 	cloud = mix(cloud,vec3(1.0),rim*0.66);
-	float cover = smoothstep(0.477,0.555,density) * smoothstep(0.0,0.115,elevation);
+	float cover = smoothstep(0.46,0.57,density) * smoothstep(0.0,0.115,elevation);
 	ALBEDO = mix(sky,cloud,cover);
 }
 """)
@@ -726,6 +730,8 @@ func _festival() -> void:
 	_finish("Regatta")
 	for s in [51, 96, 115, 153, 170, 735, 759, 798]:
 		var center := pos(s, _rand(16, 33)) + UP * _rand(9, 18)
+		if s >= 90 and s < 190:
+			center += _right(s) * 55.0 + UP * 15.0
 		var color: Color = [CORAL, Color("18c8c0"), Color("ffad21")][s % 3]
 		_balloon(center, _rand(3.2, 5.4), color)
 	_balloons = _finish("Balloons")
@@ -999,12 +1005,17 @@ func _tidal_channel() -> void:
 shader_type spatial;
 render_mode unshaded;
 uniform float clock;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
 void fragment() {
 	vec2 p = UV;
+	vec2 drift = vec2(0.0,clock*0.012);
+	float wide = texture(pattern,p*vec2(0.013,0.026)+drift).r;
+	float fine = texture(pattern,p*vec2(0.052,0.14)-drift).r;
+	p += (wide-0.5)*0.43;
 	float crest = sin(p.y*4.4 + p.x*1.3 + clock*2.7);
 	float ripple = sin(p.y*8.6 - p.x*3.2 - clock*3.1 + crest);
 	float swell = sin(p.x*2.1 + p.y*0.63 + clock*1.8);
-	float wave = crest*0.43 + ripple*0.18 + swell*0.39;
+	float wave = crest*0.26 + ripple*0.14 + swell*0.24 + (wide-0.5)*0.58 + (fine-0.5)*0.27;
 	vec3 normal = normalize(vec3(swell*0.072,1.0,wave*0.14));
 	vec3 eye = mat3(INV_VIEW_MATRIX) * VIEW;
 	vec3 ray = reflect(-eye, normal);
@@ -1020,12 +1031,14 @@ void fragment() {
 	// Espuma en la orilla de la carretera.
 	float edge = min(p.x, min(p.y-60.0,196.0-p.y));
 	float foam = 1.0-smoothstep(0.18,0.51,edge+0.38*wave);
-	float shimmer = smoothstep(0.77,0.95,wave);
+	float shimmer = smoothstep(0.60,0.81,wave) * smoothstep(0.29,0.70,fine);
+	sea += vec3(0.04,0.14,0.16)*(fine-0.5);
 	ALBEDO = mix(sea, vec3(0.89,1.0,0.99), max(foam,shimmer));
 }
 """
 	_surf = ShaderMaterial.new()
 	_surf.shader = shader
+	_surf.set_shader_parameter("pattern", _pattern)
 	water.material_override = _surf
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for s in range(66,196,6):
@@ -1050,6 +1063,18 @@ func _route_marks() -> void:
 				var end: Vector3 = at + ahead * sign_y * 0.86
 				var tint := MINT if side > 0 else Color("ffc366")
 				_quad(at+axis*0.68, end, end-axis*0.36, at+axis*0.32, tint)
+	# El semicírculo marca los 3,6 m a cada lado donde se activa el impulso de surf.
+	for gate in Race.BAY_ORBS:
+		var origin := sea_pos(gate.x, gate.y)
+		var side := _right(gate.x)
+		for j in 36:
+			var a := PI * j / 36.0
+			var b := PI * (j+1) / 36.0
+			var p := origin + (side * cos(a) + UP * sin(a)) * 3.6
+			var q := origin + (side * cos(b) + UP * sin(b)) * 3.6
+			_pole(p, q, 0.065, 0.065, WHITE if j % 9 < 3 else Color("42f9ef"), 5)
+			if j % 9 < 6:
+				_pole(origin + (p-origin)*1.055, origin + (q-origin)*1.055, 0.025, 0.025, SAND, 4)
 	for point in Race.SKY_GATES:
 		var middle: Vector3 = floor_pos(point.x, point.y) + UP * point.z
 		var across := _right(point.x)

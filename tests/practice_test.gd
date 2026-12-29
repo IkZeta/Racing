@@ -177,7 +177,7 @@ func check_storage() -> void:
 		if text.begins_with("["):
 			probe.load_best()
 			check(probe.best.is_empty(), "se descartan marcas imposibles")
-		for node in [probe.track, probe.ui, probe.effects, probe.camera]:
+		for node in [probe.track, probe.ui, probe.effects.wind, probe.effects, probe.camera, probe.sun, probe.speed_mix]:
 			node.free()
 		probe.free()
 

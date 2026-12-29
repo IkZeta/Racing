@@ -14,6 +14,8 @@ const ControlsMenu = preload("res://controls_menu.gd")
 const GHOST_OPACITY := 0.62
 var race = Race.new()
 var track = Track.new()
+var sun := DirectionalLight3D.new()
+var settings := preload("res://settings.gd").new()
 var camera: = Camera3D.new()
 var ui = Hud.new()
 var effects = Effects.new()
@@ -40,6 +42,9 @@ var impulse_age := 1.0
 var last_boost := 0.0
 var camera_bank := 0.0
 var surf_mix := 0.0
+var evolution_age := 1.0
+var splash_age := 1.0
+var above_bay := false
 var pending: = 0.0
 var clock: = 0.0
 var message: = ""
@@ -98,6 +103,7 @@ func _ready():
 	add_child(overlay)
 	ui.game = self
 	overlay.add_child(ui)
+	settings.setup(self)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	update_view(0.0)
 
@@ -124,7 +130,6 @@ func setup_world():
 	env.fog_sky_affect = 0.0
 	world.environment = env
 	add_child(world)
-	var sun: = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-49, -35, 0)
 	sun.light_color = Color("fff0d6")
 	sun.light_energy = 0.61
@@ -181,6 +186,7 @@ func restart(state):
 	pending = 3.0
 	launch_hold = 0.0
 	message_left = 0.0
+	evolution_age = 1.0
 	if phase == "count":
 		effects.sound("tick")
 	update_view(0.0)
@@ -275,6 +281,8 @@ func _notification(what):
 			_clear_controls()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		focused = true
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_FOCUS_OUT] and is_node_ready() and DisplayServer.get_name() != "headless":
+		settings.limit(settings.values)
 
 func _queue_action(action):
 	if action in Controls.PRESSES and phase == "racing" and race.racers[0].stun <= 0.0:
@@ -435,10 +443,14 @@ func notify_player(msg):
 	message_left = 1.1
 
 func _physics_process(dt):
+	if settings.visible:
+		settings.tick()
+		return
 	if phase == "paused":
 		return
 	clock += dt
 	message_left -= dt
+	evolution_age += dt
 	if phase == "count":
 		# No consumir acciones pendientes ni modificar la simulación del fantasma.
 		var accelerating = controls.pressed("run", held, pad_buttons) or controls.analog("run", axes) > 0.6
@@ -507,7 +519,12 @@ func advance(dt, cmd):
 			else:
 				effects.sound(event.kind)
 			match event.kind:
-				"evolve": notify_player("¡Evolución!   " + Hud.FORMS[player.stage])
+				"pickup":
+					if Race.travel_mode(player) == "water" and player.boost >= Race.SURF_GATE_BOOST:
+						notify_player("¡Impulso de surf!")
+				"evolve":
+					evolution_age = 0.0
+					notify_player("¡Evolución!   " + Hud.FORMS[player.stage])
 				"hit":
 					if b == 0:
 						notify_player("¡Salta las rocas!" if a == 0 else "Golpe de " + Hud.NAMES[race.racers[a].character])
@@ -523,6 +540,13 @@ func advance(dt, cmd):
 func update_camera(hero, dt):
 	var s = hero.distance
 	var x = hero.lane
+	if dt <= 0.0 or phase != "racing":
+		splash_age = 1.0
+	elif above_bay and Race.lagoon(hero):
+		splash_age = 0.0
+	else:
+		splash_age += dt
+	above_bay = phase == "racing" and x > Race.SHORE and hero.height > 0.0
 	var ocean := smoothstep(3.0, 9.0, x)
 	var follow := lerpf(0.8, 1.0, ocean)
 	if phase == "title":
@@ -547,30 +571,33 @@ func update_camera(hero, dt):
 			camera_bank = lerpf(camera_bank, hero.steer, 1.0 - exp(-9.0 * dt))
 			surf_mix = lerpf(surf_mix, surfing, 1.0 - exp(-6.0 * dt))
 		last_boost = hero.boost
-		var pulse := sin(PI * clampf(impulse_age / 0.38, 0.0, 1.0))
+		var zoom: float = settings.values.zoom
+		var pulse := zoom * sin(PI * clampf(impulse_age / 0.38, 0.0, 1.0))
 		var cruise := 62.0 + minf(hero.speed * 0.22, 7.0)
 		if mode in ["air", "wire"]:
 			cruise = 75.0
-		var target := cruise + (80.0 - cruise) * rush_mix + 4.0 * pulse
+		var target: float = cruise + (80.0 - cruise) * rush_mix * zoom + 4.0 * pulse + 5.0 * (settings.values.fov - 1)
 		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-14.0 * dt)) if dt else target
 		# Seguir la cota del cuerpo sin un corte al pasar del borde al vacío.
 		var ground := Race.floor_offset(s, x)
 		var altitude: float = ground + hero.height
 		var offset := altitude * 0.65 if altitude > 0.0 else altitude
+		if mode == "air":
+			offset = ground + hero.height * 0.94
 		if x < -6.0:
 			offset = ground + hero.height * 0.65
 		if x < -3.0:
 			follow = lerpf(follow, 1.0, smoothstep(3.0, 8.0, -x))
 		var intro := smoothstep(0.55, 3.0, pending) if phase == "count" else 0.0
-		var angle := intro * 1.66
+		var angle := intro * 1.78
 		var chase := 5.2 if mode in ["air", "wire"] else 4.65
-		var radius := lerpf(chase + rush_mix * 0.32 + pulse * 0.26, 2.45, intro)
+		var radius: float = lerpf(chase + (settings.values.distance - 1) * 0.65 + rush_mix * zoom * 0.32 + pulse * 0.26, 2.15, intro)
 		var rear = track.pos(s - radius * cos(angle), lerpf(x * follow, x, intro) + radius * sin(angle))
-		camera.position = rear + Vector3.UP * (lerpf(2.06 - 0.40 * surf_mix, 0.92, intro) + offset)
+		camera.position = rear + Vector3.UP * (lerpf(2.06 - 0.53 * surf_mix, 0.82, intro) + offset)
 		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * lerpf(0.83, 1.0, maxf(ocean, smoothstep(3.0, 8.0, -x))) + camera_bank * (0.88 + ocean * 1.35), x, intro))
 		var pitch_down := smoothstep(1.0, 4.0, -ground) * smoothstep(0.0, 3.0, hero.height) * 0.75
 		camera.look_at(focus + Vector3.UP * (0.68 + offset - 0.22 * surf_mix - pitch_down))
-		camera.rotate_object_local(Vector3.BACK, -camera_bank * (0.092 if mode == "air" else 0.058))
+		camera.rotate_object_local(Vector3.BACK, -camera_bank * settings.values.roll * (0.092 if mode == "air" else 0.058))
 
 
 # Only fade runners that intersect the line of sight to the player. A jump
@@ -652,7 +679,9 @@ func update_view(dt):
 		var trail := mode
 		if trail.is_empty() and Race.lagoon(r) and r.speed > 2.0:
 			trail = "water"
-		wake.draw_travel(trail if opacity > 0.4 else "", clock, colors[i])
+		wake.draw_travel(trail if opacity > 0.4 and settings.values.trails else "", clock, colors[i])
+		if i == 0 and splash_age < 0.44 and settings.values.trails and Race.lagoon(r):
+			wake.splash(splash_age / 0.44)
 		_sink(actor, r)
 		if mode == "dig":
 			shadows[i].hide()

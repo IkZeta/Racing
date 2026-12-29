@@ -51,13 +51,21 @@ void fragment() {
 	float grain = texture(pattern,(uv+p.zy*0.31)*0.14).r;
 	float bed = sin(uv.y*8.6+uv.x*0.37+cracks*1.6);
 	float band = smoothstep(0.81,0.98,bed)*0.10;
-	ALBEDO = COLOR.rgb*(0.78+0.21*cracks+0.19*grain+band);
+	float pockets = texture(pattern,uv*vec2(0.006,0.008)).r;
+	float moss = smoothstep(0.57,0.77,pockets*0.68 + cracks*0.24 + grain*0.08);
+	vec3 rock = COLOR.rgb*(0.60+0.34*cracks+0.21*grain+band);
+	ALBEDO = mix(rock,vec3(0.18,0.43,0.09)*(0.65+0.55*grain),moss*0.84);
 	ROUGHNESS = 0.88;
 }
 """)
+	# Copa sobre la bahía para que el faro sea reconocible en la aproximación.
+	t._tower(_top(t, stacks[3]) + UP * 0.3)
+	t._finish("FaroDelCanal")
 	_plants(t, rng)
 	for stack in stacks:
 		var top := _top(t, stack)
+		if stack.x == 165:
+			continue
 		_palm(t, top, stack.w * 0.69, stack.x)
 		_palm(t, top - t._right(stack.x) * stack.w * 0.41, stack.w * 0.43, stack.x + 2.6)
 	t._finish("Palmitos").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -411,6 +419,11 @@ static func _islet(t, stack: Vector4) -> void:
 	for j in 7:
 		var ray := Vector3.RIGHT.rotated(UP, TAU * j / 7.0)
 		var block := shelf + ray * 0.91 * r
+		for k in 5:
+			var dir := ray.rotated(UP, 0.15 * k)
+			var bush := top + dir * (0.63 + 0.08 * sin(j * 3.5 + k)) * r
+			var h := 0.64 + 0.34 * sin(1.7 * j + k * 0.9)
+			t._puff(bush + UP * h, Vector3(1.2,h,1.14), LEAF.lerp(SUN, h*0.78), 5)
 		var cap := block + UP * (0.32 + 0.21 * sin(stack.x + j)) * stack.z
 		t._pole(Vector3(block.x, -9.5, block.z), cap, r * 0.52, r * 0.28, BASALT, 6)
 		t._puff(cap, Vector3(r * 0.3, 0.62, r * 0.3), SUN.lerp(LEAF, 0.38 + 0.24 * sin(j)), 6)

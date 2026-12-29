@@ -50,6 +50,16 @@ func _process(_delta: float) -> void:
 			peak = maxf(peak, sample.length())
 	match step:
 		0:
+			_tap(KEY_F2)
+			if not game.settings.visible:
+				_fail("open settings")
+				return
+			_tap(KEY_E)
+			_tap(KEY_ESCAPE)
+			if game.settings.visible or game.phase != "title":
+				_fail("close settings")
+				return
+			print("T070 settings OK")
 			_tap(KEY_ENTER)
 			step = 1
 		1:
