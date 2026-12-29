@@ -1,4 +1,4 @@
-import hashlib, json, os, subprocess, tempfile
+import base64, hashlib, json, os, subprocess, tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
@@ -8,7 +8,10 @@ for t in tasks:
     assert t['status'] in ['Hecho','En curso','Comprometido','Provisional']
     if t['status']=='Hecho':
         assert t['commit']
-        subprocess.run(['git','cat-file','-e',t['commit']+'^{commit}'],cwd=root,check=True)
+commits = [t['commit']+'^{commit}' for t in tasks if t['status']=='Hecho']
+types = subprocess.check_output(['git', 'cat-file', '--batch-check=%(objecttype)'],
+    input=''.join(c+'\n' for c in commits), cwd=root, encoding='utf8').splitlines()
+assert types == ['commit'] * len(commits), 'Commit de cierre no válido'
 log = subprocess.check_output(['git','log','-6','--format=%h%x09%as%x09%s','--numstat','--','*.gd','*.tscn','project.godot','export_presets.cfg'],cwd=root.parent,encoding='utf8')
 changes = []
 for line in log.splitlines():
@@ -22,6 +25,17 @@ for line in log.splitlines():
         changes.append([a,b,c,0,0])
 data=json.dumps([tasks,changes],ensure_ascii=False).replace('<','\\u003c')
 html = (root/'template.html').read_text(encoding='utf8').replace('__DATA__',data)
+previews = {p.stem: 'data:image/webp;base64,'+base64.b64encode(p.read_bytes()).decode()
+            for p in sorted((root/'previews').glob('*.webp'))}
+html = html.replace('__IMAGES__', json.dumps(previews))
+for marker, filename in [('__STYLE__','style.css'), ('__THREE__','vendor/three.min.js'),
+                         ('__SCENE__','office.js'), ('__APP__','app.js')]:
+    if marker in html:
+        source = (root/filename).read_text(encoding='utf8')
+        if marker=='__THREE__' and source.startswith('console.warn('):
+            source = source.split('\n',1)[1]  # Omit the UMD deprecation notice, keep the license.
+        assert '</script' not in source.lower()
+        html = html.replace(marker,source)
 assert '__DATA__' not in html and 'id="board"' in html
 payload = html.encode('utf8')
 (root/'index.html').write_bytes(payload)
