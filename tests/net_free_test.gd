@@ -35,24 +35,28 @@ static func explore(race, slot: int) -> Dictionary:
 	return order
 
 
+# El surf de Pre8 cambia las reglas: mezclar versiones daría carreras distintas en cada equipo.
 func check_pre7() -> void:
 	var saved: Dictionary = bytes_to_var(FileAccess.get_file_as_bytes(PRE7))
+	var start := Protocol.decode_data(saved.start)
+	check(start.version == 4 and start.state.version == 5 and start.state.racers[0].piloting, "referencia de Pre7 en pleno vuelo")
+	check(Protocol.VERSION > 4 and Race.SNAPSHOT_VERSION > 5 and Race.FREE_VERSION != Race.SNAPSHOT_VERSION, "versiones distintas de las de Pre7")
 	var client := Client.new()
-	client.offsets = []
-	client._start(Protocol.decode_data(saved.start))
-	check(not client.failed and client.slot == 4 and not client.race.free, "acepta la salida de una sala Pre7")
-	var before: Dictionary = client.race.snapshot()
-	check(before.version == 5 and Protocol.VERSION == 4, "estado 5 y LAN 4")
-	check(client.race.racers[0].piloting and client.race.racers[0].height > 3.0 \
-		and client.race.racers[3].piloting and client.race.racers[3].depth > 1.0, "en pleno vuelo y excavación")
-	var state := Protocol.decode_data(saved.state)
-	Protocol.expand(state.state, client.race)
-	var other := Race.new()
-	check(other.restore(state.state) and var_to_bytes(other.snapshot()) == var_to_bytes(before), "el estado compacto de Pre7 es el mismo")
-	# Y lo que se envía ahora tiene la forma que Pre7 espera.
-	var ours := Protocol.encode_data(Protocol.START, {"version": Protocol.VERSION, "slot": 4, "state": other.snapshot()})
-	check(var_to_bytes(Protocol.decode_data(ours)) == var_to_bytes(Protocol.decode_data(saved.start)), "mensaje idéntico al de Pre7")
+	client._room({"version": 4, "seat": 0, "seats": [], "difficulty": 1, "racing": false})
+	check(client.failed and not client.refused.is_empty() and client.room.is_empty(), "una sala Pre7 se rechaza con un aviso")
 	client.close()
+	client = Client.new()
+	var before: Dictionary = client.race.snapshot()
+	client._start(start)
+	check(client.failed and client.slot == -1 and client.race.snapshot() == before, "su salida no altera la carrera")
+	client.close()
+	var race := Race.new()
+	check(not race.restore(start.state) and race.snapshot() == before, "un estado 5 no se restaura")
+	var state := Protocol.decode_data(saved.state)
+	Protocol.expand(state.state, race)
+	check(not race.restore(state.state) and race.snapshot() == before, "ni en su forma compacta")
+	# Los campos no han cambiado: lo único que separa las versiones son las reglas.
+	check(start.state.racers[0].keys() == race.racers[0].keys(), "mismos campos por corredor que Pre7")
 
 
 func check_orders() -> void:

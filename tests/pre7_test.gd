@@ -77,7 +77,7 @@ func captures() -> void:
 			"stage": 2, "speed": 26.0, "travel_left": 0.0 if row[5] == "" else 2.5,
 			"piloting": row[5] != "", "depth": 2.0 if row[5] == "dig" else 0.0}, true)
 		game.phase = "racing"
-		game.clock = 1.22
+		game.clock += 1.22
 		game.update_view(0.0)
 		await process_frame
 		await RenderingServer.frame_post_draw

@@ -8,7 +8,7 @@ godot --path . res://replay/replay.tscn     # ver la más reciente
 godot --path . res://replay/replay.tscn -- --repeticion=/ruta/carrera.rafaga
 ```
 
-En `recorder.tscn`, pulsa V en la clasificación para ver la carrera que acabas de terminar. Las repeticiones se guardan en `user://repeticiones` (en Windows, `%APPDATA%\Godot\app_userdata\Ráfaga — Copa del Alba\repeticiones`). También se puede arrastrar un archivo a la ventana. Si no hay ninguna, el reproductor simula una carrera de muestra solo con IA.
+En `recorder.tscn`, pulsa V en la clasificación para ver la carrera que acabas de terminar. Las repeticiones se guardan en `user://repeticiones-pre8` (en Windows, `%APPDATA%\Godot\app_userdata\Ráfaga — Copa del Alba\repeticiones-pre8`). También se puede arrastrar un archivo a la ventana. Si no hay ninguna, el reproductor simula una carrera de muestra solo con IA.
 
 | Acción | Teclado | Mando | Ratón |
 |---|---|---|---|
@@ -40,7 +40,7 @@ El juego graba automáticamente las carreras normales. Pulsa H o cruceta arriba 
 - Por lo mismo, no está comprobado que una repetición grabada en Windows coincida en Linux.
 - La carrera del jugador se guarda al llegar a meta. Una carrera abandonada se pierde. Lo que ocurre después de su llegada lo completa la IA.
 - La contrarreloj y la práctica no se graban.
-- Las carreras de conducción libre se graban igual y conservan el rumbo. Una versión anterior a T061 las rechaza. Las grabaciones de Pre7 se siguen abriendo.
+- Las carreras de conducción libre se graban igual y conservan el rumbo. Las grabaciones de Pre7 usan el estado 5 y no se abren en Pre8: siguen en su carpeta `repeticiones`.
 - Los archivos no se borran solos. Una carrera ocupa menos de 100 kB.
 
 `tests/player_test.gd` comprueba el formato, los saltos exactos, las velocidades, los doce puntos de vista y los controles. Con pantalla, `-- --captures` guarda imágenes en `build/`.

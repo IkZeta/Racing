@@ -6,19 +6,36 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 [Galería de las 36 formas](roadmap/arte/etapas/index.html) · Las pisadas cambian entre asfalto, pétalos, roca con eco y ceniza.
 
-## 0.2 Pre7
+## 0.2 Pre8
+
+Pulsa **F2** en el título o la pausa de una carrera individual, haz clic en **Ajustes** o pulsa el stick izquierdo (L3). Cambia de pestaña con Q/E o LB/RB. Usa las flechas o la cruceta para elegir y cambiar valores. Intro o A guarda. Esc o B cancela. Supr o Y recupera los valores iniciales antes de guardar. La configuración se guarda en `user://ajustes.cfg`.
+
+| Pestaña | Opciones |
+|---|---|
+| Pantalla | Ventana o pantalla completa nativa, seis resoluciones de ventana de 960 × 540 a 3840 × 2160, VSync, límite de FPS y tope de 30 FPS al perder el foco. La ventana se reduce si no cabe en el escritorio. Confirma los cambios de pantalla en 12 segundos o se restaura la anterior. |
+| Gráficos | MSAA hasta 8×, sombras solares, nubes, estelas y efectos de pantalla. |
+| Sonido | Mezcla general, habilidades y avisos, ambiente y movimiento, pisadas y viento. M sigue alternando el silencio durante la carrera. |
+| Carrera | Distancia de cámara, ajuste del campo de visión, inclinación, zoom de impulso y consejos de ruta. Los avisos de ataque siguen activos. |
+
+En la bahía, salta hacia la derecha y surfea con Cala, Ocaso, Coral o Loto desde juvenil. Pasa por los tres arcos turquesa de los metros 98, 123 y 149 para recibir al menos 0,8 s de impulso en cada uno. Apunta al orbe y mantén el acelerador. Los aros dorados son para el vuelo.
+
+La costa incorpora el faro del canal, vegetación, espuma y veleros. En el bosque, las guirnaldas y las ráfagas de pétalos marcan el puente y el camino bajo los cerezos. Se han revisado el apoyo de las patas, la cola, el planeo, la inclinación en el agua y la evolución en movimiento.
+
+Pre8 usa LAN 5, estado 6 para la conducción normal y estado 7 para la libre. Para jugar en red, instala la misma versión en ambos equipos. Las repeticiones y los récords de versiones anteriores se conservan en sus carpetas originales. En el título, pulsa **N** o **B** o haz clic en **Conducción** para probar el modo libre con cámara de rumbo.
+
+### Controles de carrera
 
 - Sigue por la costa o, desde el borde derecho, pulsa D y Espacio para saltar a la bahía. El surf empieza en la forma juvenil de una especie de agua.
 - Tras la bahía gira a la izquierda hacia el Puente de la Luna o continúa por la carretera. Las dos rutas vuelven a unirse antes de la cueva.
 - Desde juvenil, pulsa Shift con Brasa para volar. Mantén Espacio para ganar altura y S para descender. Suelta ambos para planear. Cruza los tres aros dorados sobre el mar para recibir impulso.
 - Con una especie excavadora, pulsa Shift y mantén S para profundizar, incluso junto al cable. Espacio permite salir. Bajo las raíces de los cerezos puedes pasar entre las dos rutas al superar 1,35 m de profundidad.
-- La altura y la profundidad se controlan durante 3,2 s en juvenil y 5 s en adulta al iniciar el pilotaje. Sigue usando W y A/D para conducir. El eje longitudinal de la vuelta sigue activo.
+- La altura y la profundidad se controlan durante 3,2 s en juvenil y 5 s en adulta al iniciar el pilotaje. Sigue usando W y A/D para conducir. En el modo normal se mantiene el avance sobre el eje del circuito.
 
-La distribución privada local incluye los tres modelos con proporciones distintas por edad. El repositorio conserva las criaturas de Godot y admite los modelos opcionales de forma local. El protocolo LAN es 4 y el estado de carrera es 5. Usa la misma versión en ambos equipos.
+La distribución privada local incluye los tres modelos con proporciones distintas por edad. El repositorio conserva las criaturas de Godot y admite los modelos opcionales de forma local. La LAN utiliza la conducción normal. Usa la misma versión en ambos equipos.
 
 ### Conducción libre
 
-N o L3 en el título activa la [conducción libre](navigation.md): el rumbo decide hacia dónde se avanza y se puede ir en cualquier dirección. Las carreras normales, las repeticiones guardadas y LAN 4 no cambian.
+N o B en el título activa la [conducción libre](navigation.md): el rumbo decide hacia dónde se avanza y se puede ir en cualquier dirección. El modo libre se aplica a la carrera individual con rivales. En contrarreloj, tutorial, retos y LAN se mantiene el control normal.
 
 ### Bahía del Faro
 
@@ -46,7 +63,7 @@ Escape, Intro, R, M, Start y Back están reservados para los menús, la pausa y 
 
 ## Contrarreloj
 
-En el menú, pulsa T o X en el mando para correr sin rivales contra el fantasma de tu mejor carrera con ese personaje. El recuadro superior muestra la diferencia en segundos en el mismo punto de la pista. En los resultados se comparan las tres vueltas. Cada personaje guarda su récord en la carpeta de datos del usuario, en `contrarreloj-pre7/`. Los récords de Pre6 permanecen separados.
+En el menú, pulsa T o X en el mando para correr sin rivales contra el fantasma de tu mejor carrera con ese personaje. El recuadro superior muestra la diferencia en segundos en el mismo punto de la pista. En los resultados se comparan las tres vueltas. Cada personaje guarda su récord en la carpeta de datos del usuario, en `contrarreloj-pre8/`. Los récords anteriores permanecen separados.
 
 ## Controles y pausa
 
@@ -57,7 +74,7 @@ En el menú, pulsa V o Y en el mando o elige una etapa con el ratón. Todas las 
 | Dificultad en el menú | Q/E o clic en el nivel | LB/RB |
 | Seleccionar o girar | A/D o ←/→ | Stick izquierdo o cruceta horizontal |
 | Contrarreloj en el menú | T | X |
-| Conducción normal o libre en el menú | N | L3 |
+| Conducción normal o libre en el menú | N | B |
 | Cambiar controles en el menú | O | Back |
 | Práctica en el menú | P | Start |
 | Empezar o repetir desde resultados | Intro | A |

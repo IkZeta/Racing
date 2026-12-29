@@ -8,7 +8,7 @@ logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 
 command -v "$godot" >/dev/null || { echo "No se encuentra Godot: $godot"; exit 1; }
-if ! timeout 120 "$godot" --headless --import >"$logs/import" 2>&1; then
+if ! timeout 120 "$godot" --headless --audio-driver Dummy --import >"$logs/import" 2>&1; then
 	cat "$logs/import"
 	echo "FAIL importación"
 	exit 1

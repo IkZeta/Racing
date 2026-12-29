@@ -83,6 +83,16 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 
 `tests/routes_test.gd` comprueba qué ruta elige la IA en cada dificultad, los cambios de superficie, los puestos y la restauración a mitad de cruce. `tests/routes/bench.gd` compara ir por tierra o por mar. Resultados y límites en `tests/routes/README.md`.
 
+## HUD en caché
+
+`tests/hud_test.gd` cuenta los repintados de cada parte del HUD: moverse no repinta ninguna, y la energía, las recargas o el cambio a mando solo las suyas. Mediciones y límites en `tests/bench/T067.md`.
+
+## Windows sin interrupciones
+
+Usa `--headless --audio-driver Dummy` para la simulación, la importación y la exportación. La prueba `settings_test.gd` utiliza un archivo temporal y el arnés desactiva la lectura de los ajustes del jugador.
+
+Para comprobar una vista con OpenGL, en PowerShell define `$env:GODOT` con la ruta absoluta del ejecutable de consola. Ejecuta `python tests/windows/capture.py pre8_test.gd` o sustituye el último argumento por `settings_test.gd`, `pre7_test.gd` o `skins_test.gd`. El proceso se crea en otro escritorio Win32, sin activarlo, con audio Dummy. Las imágenes y el registro se escriben en build/. Si falla la creación del escritorio, se cancela la prueba. Evita lanzar el juego en el escritorio activo para sustituirla.
+
 ## Red y repeticiones en las rutas nuevas
 
 `tests/net_free_test.gd` repite lo siguiente en conducción normal y libre:
@@ -91,4 +101,4 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 - Restauración durante el vuelo y la excavación pilotados, la caída al mar, el surf y el puente. Compara todos los bytes 90 pasos después.
 - Grabación de 2000 pasos: huellas, saltos exactos y vista desde otro puesto.
 
-Además rechaza órdenes que intentan fijar el rumbo o la marca, y lee `tests/replay/pre7_lan4.bin`: dos mensajes LAN 4 con estado 5 creados con `bd54535`.
+Además rechaza órdenes que intentan fijar el rumbo o la marca, y lee `tests/replay/pre7_lan4.bin`: dos mensajes LAN 4 con estado 5 creados con `bd54535`, que Pre8 debe rechazar con un aviso y sin alterar la carrera.
