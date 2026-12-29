@@ -40,8 +40,27 @@ def check_shares():
     assert list(office.shares("codex",quota(codex=[0]),set()))==["codex"]
 
 
+def check_permissions():
+    calls=[]
+    def fake(command, prompt, cwd, name, env=None):
+        calls.append((command,env))
+        return 0,b'{"type":"result","subtype":"success","result":"ok"}',b"",False
+    exe=Path("C:/con espacios/Godot_v9_console.exe")
+    with patch.object(office.agents,"_execute",fake), patch.object(office.agents,"_claude_command",return_value="claude"):
+        for godot in (exe,None):
+            with patch.object(office.agents,"_godot",return_value=godot):
+                assert office.agents._run_claude("x",here)=="ok"
+    (command,env),(plain,_)=calls
+    allowed=command[command.index("--allowedTools")+1:command.index("--disallowedTools")]
+    assert allowed[-1]=="Bash(Godot_v9_console.exe --headless --audio-driver Dummy *)" and "Bash(git commit *)" in allowed
+    assert env["PATH"].startswith(str(exe.parent)) and not any("Godot" in a for a in plain)
+    assert "Bash(git push *)" in command[command.index("--disallowedTools"):]
+    assert not any("bypass" in a or a in ("Bash","Bash(*)","Bash(git *)") for a in command)
+
+
 def check():
     check_shares()
+    check_permissions()
     gate=threading.Event()
     def fake(name, prompt, cwd):
         assert (cwd/".git").exists() and prompt.endswith("¡Hola! & ' \" <x>")

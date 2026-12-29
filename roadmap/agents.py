@@ -23,6 +23,14 @@ CLAUDE_LABELS = {
     "seven_day_sonnet": "7 d Sonnet",
 }
 
+# Permisos de los encargos de Claude, aprobados por el usuario (T082). Python y Node pueden
+# ejecutar cualquier cosa: estas reglas evitan esperas, no aíslan la sesión.
+GODOT_ARGS = "--headless --audio-driver Dummy"
+CLAUDE_ALLOWED = ["Bash(python *)", "Bash(node *)", "Bash(git add *)", "Bash(git commit *)"]
+CLAUDE_DENIED = ["Bash(git push *)", "PowerShell(git push *)"]
+CLAUDE_NOTE = ("Puedes ejecutar con Bash python, node, git add y git commit. Prueba tus cambios y "
+               "confírmalos en tu rama local. No uses git push ni otra vía para publicar.")
+
 _lock = threading.Lock()
 _claude: dict[str, dict] | None = None
 
@@ -65,9 +73,18 @@ def _run_codex(prompt: str, cwd: Path) -> str:
 
 
 def _run_claude(prompt: str, cwd: Path) -> str:
+    allowed, note, env = list(CLAUDE_ALLOWED), CLAUDE_NOTE, None
+    godot = _godot()
+    if godot:
+        # En el PATH se llama sin ruta ni comillas y la regla exige el modo sin ventana ni sonido.
+        allowed.append(f"Bash({godot.name} {GODOT_ARGS} *)")
+        note += f" Para Godot escribe exactamente: {godot.name} {GODOT_ARGS} y el resto de argumentos."
+        env = os.environ | {"PATH": str(godot.parent) + os.pathsep + os.environ.get("PATH", "")}
     command = [_claude_command(), "-p", "--permission-mode", "acceptEdits",
-               "--output-format", "stream-json", "--verbose"]
-    code, stdout, stderr, expired = _execute(command, prompt, cwd, "Claude Code")
+               "--output-format", "stream-json", "--verbose",
+               "--append-system-prompt", note,
+               "--allowedTools", *allowed, "--disallowedTools", *CLAUDE_DENIED]
+    code, stdout, stderr, expired = _execute(command, prompt, cwd, "Claude Code", env)
     result = None
     for line in stdout.splitlines():
         event = _json_object(line)
@@ -86,12 +103,21 @@ def _run_claude(prompt: str, cwd: Path) -> str:
     return text
 
 
+def _godot() -> Path | None:
+    """Ejecutable de consola más reciente junto al proyecto."""
+    for folder in Path(__file__).resolve().parents[2:4]:
+        found = sorted(folder.glob("Godot_v*_console.exe"))
+        if found:
+            return found[-1]
+    return None
+
+
 def _execute(command: list[str], prompt: str, cwd: Path,
-             name: str) -> tuple[int, bytes, bytes, bool]:
+             name: str, env: dict[str, str] | None = None) -> tuple[int, bytes, bytes, bool]:
     """Devuelve código, stdout, stderr y si se agotó el tiempo."""
     try:
         process = subprocess.Popen(
-            command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, creationflags=NO_WINDOW)
     except OSError as error:
         raise AgentError(f"No se pudo iniciar {name} (error {error.errno}).") from None
