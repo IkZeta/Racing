@@ -15,6 +15,7 @@
 *.mp3 binary
 *.exe binary
 *.zip binary
+*.bin binary
 
 # Los lanzadores de Windows se guardan en LF y se extraen con CRLF.
 *.cmd text eol=crlf

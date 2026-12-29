@@ -40,6 +40,7 @@ El juego graba automáticamente las carreras normales. Pulsa H o cruceta arriba 
 - Por lo mismo, no está comprobado que una repetición grabada en Windows coincida en Linux.
 - La carrera del jugador se guarda al llegar a meta. Una carrera abandonada se pierde. Lo que ocurre después de su llegada lo completa la IA.
 - La contrarreloj y la práctica no se graban.
+- Las carreras de conducción libre se graban igual y conservan el rumbo. Una versión anterior a T061 las rechaza. Las grabaciones de Pre7 se siguen abriendo.
 - Los archivos no se borran solos. Una carrera ocupa menos de 100 kB.
 
 `tests/player_test.gd` comprueba el formato, los saltos exactos, las velocidades, los doce puntos de vista y los controles. Con pantalla, `-- --captures` guarda imágenes en `build/`.

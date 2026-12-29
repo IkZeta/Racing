@@ -50,6 +50,12 @@ Un cierre normal se nota al momento. Un corte de red, entre 3 y 8 s después.
 - Sin búsqueda automática de salas ni salida con turbo.
 - Si el equipo anfitrión se queda parado, por ejemplo al arrastrar su ventana en Windows, los dos esperan.
 
+### Versiones y conducción libre (T066)
+
+- La sala corre siempre en conducción normal, con LAN 4 y estado 5. Los mensajes son idénticos a los de Pre7: `tests/net_free_test.gd` lee dos capturados de esa versión en pleno vuelo y excavación. Eso solo garantiza el formato: las reglas y la IA deben ser las mismas en los dos equipos.
+- El servidor y el cliente también admiten una carrera libre (`Race.new(…, true)`), sin cambiar el protocolo: el cliente adopta el modo del estado que recibe. Una Pre7 rechazaría ese estado. Para ofrecerlo en la sala hay que subir `Protocol.VERSION`, y que así se avise de la diferencia.
+- El estado mayor medido ocupa 1112 bytes en normal y 1299 en libre, de los 1392 que caben sin partir. Quedan 93: antes de añadir más campos a la carrera libre habría que recortar.
+
 `tests/lan_test.gd` y `tests/lan_leave_test.gd` recorren todo lo anterior con dos partidas en un proceso. Con pantalla, `-- --captures` guarda imágenes en `build/`.
 
 ## Prototipo automático (T024)

@@ -82,3 +82,13 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 ## Rutas de la bahía
 
 `tests/routes_test.gd` comprueba qué ruta elige la IA en cada dificultad, los cambios de superficie, los puestos y la restauración a mitad de cruce. `tests/routes/bench.gd` compara ir por tierra o por mar. Resultados y límites en `tests/routes/README.md`.
+
+## Red y repeticiones en las rutas nuevas
+
+`tests/net_free_test.gd` repite lo siguiente en conducción normal y libre:
+
+- Dos clientes por ENet, con 83 ms ± 33 ms por trayecto y 5 % de pérdida, que vuelan, surfean y cruzan el puente en la última vuelta. Comprueba clasificación, predicción y tamaño de cada estado.
+- Restauración durante el vuelo y la excavación pilotados, la caída al mar, el surf y el puente. Compara todos los bytes 90 pasos después.
+- Grabación de 2000 pasos: huellas, saltos exactos y vista desde otro puesto.
+
+Además rechaza órdenes que intentan fijar el rumbo o la marca, y lee `tests/replay/pre7_lan4.bin`: dos mensajes LAN 4 con estado 5 creados con `bd54535`.
