@@ -401,12 +401,24 @@ func dashboard():
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
 	elif game.phase == "racing" and not game.tutorial.active:
 		var coast := fmod(float(p.distance), game.Race.LENGTH)
-		if coast >= 26 and coast < 96 and p.lane <= game.Race.SHORE:
-			plate(491, 75, 298, 39)
-			center(640, 102, "ASFALTO   ↑     /     MAR   →   %d m" % ceili(65 - coast) if coast < 65 else "ASFALTO   ↑     /     MAR   →", 18, AQUA)
+		var move_mode: String = game.Race.travel_mode(p)
+		if move_mode in ["air", "dig"]:
+			var height: float = p.height if move_mode == "air" else -p.depth
+			plate(390, 75, 500, 39)
+			center(640, 102, "%s  ↑    %s  ↓     %.1f m    %.1f s" % [key_of("jump"), key_of("brake"), height, p.travel_left], 18, AQUA)
+		elif coast >= 26 and coast < 154 and p.lane <= game.Race.SHORE:
+			plate(429, 75, 422, 39)
+			var hint := "ASFALTO ↑    /    MAR →   %d m" % ceili(65.0 - coast) if coast < 65 else "MAR →    %s + %s    SALTAR" % [key_of("right"), key_of("jump")]
+			center(640, 102, hint, 18, AQUA)
 		elif p.lane > game.Race.SHORE:
-			plate(522, 75, 236, 39)
-			center(640, 102, "←   VOLVER A TIERRA" if coast > 144 else "BAHÍA DEL FARO", 18, SUN if coast > 144 else AQUA)
+			plate(485, 75, 310, 39)
+			center(640, 102, "←   SUBIDA A TIERRA" if coast > 150 else "BAHÍA DEL FARO", 18, SUN if coast > 150 else AQUA)
+		elif coast >= 194 and coast < 238:
+			plate(453, 75, 374, 39)
+			center(640, 102, "← PUENTE    /    CEREZOS ↑", 18, SUN)
+		elif p.lane < -9.0 and coast < 338:
+			plate(490, 75, 300, 39)
+			center(640, 102, "PUENTE DE LA LUNA", 18, SUN)
 	if game.phase == "count":
 		center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
 		var hint := "Mantén %s para acelerar" if game.time_trial else "Pulsa %s al ver TURBO y mantén"

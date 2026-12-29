@@ -5,7 +5,10 @@ const Ai = preload("res://ai.gd")
 const LENGTH: = 800.0
 const LAPS := 3
 const TICK := 1.0 / 60.0
-const SNAPSHOT_VERSION := 4
+const SNAPSHOT_VERSION := 5
+const Mobility = preload("res://mobility.gd")
+const PILOT_TIME := [0.0, 3.2, 5.0]
+const SKY_GATES := [Vector3(90, 11, 8), Vector3(118, 18, 8.5), Vector3(148, 13, 7)]
 const FINISH := LENGTH * LAPS
 const EDGE: = 5.3
 const SHORE := 6.0
@@ -26,7 +29,7 @@ const ATTACK_DELAY := 0.7
 const DODGE_WIDTH := 1.8
 const BLOCK_COOLDOWN := 5.0
 const DEFENSE_GUARD := 0.8
-const ACTIONS := ["jump", "dash", "attack", "evolve", "block"]
+const ACTIONS := ["jump", "dash", "attack", "evolve", "block", "rise", "dive"]
 const TRAVEL_KINDS := [
 	"air", "air", "water", "water", "dig", "dig",
 	"water", "air", "dig", "air", "water", "dig"
@@ -56,7 +59,7 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 			"speed": 0.0, "height": 0.0, "vertical": 0.0, "steer": 0.0, 
 			"energy": 0.0, "evolved": false, "boost": 0.0, "stun": 0.0, 
 			"attack_cd": 0.0, "dash_cd": 0.0, "guard": 0.0, "finish": 0.0,
-			"block_cd": 0.0, "incoming": {}, "travel_left": 0.0, "wire": {}
+			"block_cd": 0.0, "incoming": {}, "travel_left": 0.0, "wire": {}, "piloting": false, "depth": 0.0
 		})
 
 
@@ -73,6 +76,8 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 
 	for at in BAY_ORBS:
 		_place(at.x, at.y, "orb")
+	for s in [258, 285, 317]:
+		_place(s, -17.0, "pad" if s == 285 else "orb")
 
 
 func _place(s: float, lane: float, kind: String) -> void :
@@ -205,12 +210,16 @@ func _valid_snapshot(data: Variant) -> bool:
 func _valid_racer(r: Variant) -> bool:
 	if not _same_shape(r, racers[0]) or r.character < 0 or r.character >= ELEMENTS.size() \
 			or r.stage < 0 or r.stage > 2 or r.distance < 0.0 or r.distance > FINISH \
-			or r.lane < -EDGE or r.lane > right_edge(r.distance) or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 \
-			or r.travel_left > TRAVEL_DURATION[r.stage] or r.speed < 0.0 or r.height < 0.0 or r.finish < 0.0:
+			or r.lane < left_edge(r.distance) or r.lane > right_edge(r.distance) or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 \
+			or r.travel_left > (PILOT_TIME[r.stage] if r.piloting else TRAVEL_DURATION[r.stage]) or r.speed < 0.0 or r.height < 0.0 or r.finish < 0.0:
 		return false
 	for key in TIMERS:
 		if r[key] < 0.0:
 			return false
+	if r.depth < 0.0 or r.depth > Mobility.DIG_LIMIT[r.stage] or (r.depth > 0.0 and (r.height > 0.0 or travel_kind(r.character) != "dig")):
+		return false
+	if r.piloting and (not r.wire.is_empty() or r.stage == 0 or travel_kind(r.character) == "water"):
+		return false
 	var wire: Dictionary = r.wire
 	if not wire.is_empty():
 		if not _same_shape(wire, {"lane": 0.0, "height": 0.0, "duration": 0.0}) \
@@ -221,7 +230,7 @@ func _valid_racer(r: Variant) -> bool:
 			return false
 	var shot: Dictionary = r.incoming
 	return shot.is_empty() or (_same_shape(shot, {"source": 0, "lane": 0.0, "remaining": 0.0}) \
-		and shot.source >= 0 and shot.source < racers.size() and shot.lane >= -EDGE and shot.lane <= BAY_EDGE \
+		and shot.source >= 0 and shot.source < racers.size() and shot.lane >= -21.3 and shot.lane <= BAY_EDGE \
 		and shot.remaining > 0.0 and shot.remaining <= ATTACK_DELAY)
 
 
@@ -238,6 +247,39 @@ static func _same_shape(data: Variant, model: Dictionary) -> bool:
 
 
 # La orilla se abre gradualmente. Se puede cruzar en ambos sentidos durante la vuelta.
+# Ramal del arroyo. Los límites también gobiernan la malla, los rivales y las repeticiones.
+static func branch_width(distance: float) -> float:
+	var s := fposmod(distance, LENGTH)
+	return smoothstep(216.0, 254.0, s) * (1.0 - smoothstep(322.0, 360.0, s))
+
+
+static func branch_island(distance: float) -> float:
+	var s := fposmod(distance, LENGTH)
+	return smoothstep(238.0, 262.0, s) * (1.0 - smoothstep(314.0, 338.0, s))
+
+
+static func left_edge(distance: float) -> float:
+	return -EDGE - 16.0 * branch_width(distance)
+
+
+static func branch_lane(distance: float, lane: float, previous: float) -> float:
+	var island := branch_island(distance)
+	var x := maxf(left_edge(distance), lane)
+	if island <= 0.0:
+		return x
+	# Al bifurcarse se conserva el lado elegido, incluso a velocidad de impulso.
+	return minf(-9.0 - 3.65 * island, x) if previous < -9.0 else maxf(-9.0 + 3.65 * island, x)
+
+
+static func floor_offset(distance: float, lane: float) -> float:
+	if lane > SHORE:
+		return -sea_drop(distance)
+	if lane >= -6.0:
+		return 0.0
+	var s := fposmod(distance, LENGTH)
+	return 2.0 * smoothstep(238.0, 266.0, s) * (1.0 - smoothstep(310.0, 338.0, s)) * smoothstep(6.0, 12.0, -lane)
+
+
 static func right_edge(distance: float) -> float:
 	var s := fmod(distance, LENGTH)
 	return EDGE + (BAY_EDGE - EDGE) * smoothstep(60.0, 100.0, s) * (1.0 - smoothstep(145.0, 196.0, s))
@@ -260,7 +302,9 @@ static func _shift_lane(r: Dictionary, offset: float) -> void:
 	var edge := right_edge(r.distance)
 	var drop := sea_drop(r.distance)
 	var at_sea: bool = r.lane > SHORE
-	var lane := clampf(r.lane + offset, -EDGE, edge)
+	var lane := minf(edge, r.lane + offset)
+	if lane < -EDGE or r.lane < -EDGE:
+		lane = branch_lane(r.distance, lane, r.lane)
 	if drop > 0.0 and at_sea != (lane > SHORE):
 		if at_sea:
 			if r.height >= drop:
@@ -281,7 +325,7 @@ static func travel_kind(character: int) -> String:
 # El enganche se decide una vez al pulsar impulso. Se reserva espacio para
 # recorrer todo el trayecto a velocidad máxima, más un paso de margen.
 static func can_wire(r: Dictionary) -> bool:
-	if r.character not in WIRE_CHARACTERS or r.stage == 0 or r.lane > EDGE:
+	if r.character not in WIRE_CHARACTERS or r.stage == 0 or absf(r.lane) > EDGE:
 		return false
 	var offset := fmod(r.distance, LENGTH)
 	var reach: float = maxf(32.0, r.speed) * (TRAVEL_DURATION[r.stage] + TICK)
@@ -322,14 +366,16 @@ func _act(i: int, dt: float, cmd: Dictionary) -> void :
 		r.energy = 0.0
 		r.boost = maxf(1.0, r.boost)
 		_event("evolve", i, i)
-	if cmd.get("jump", false) and r.height == 0.0:
+	if r.travel_left <= 0.000001:
+		r.piloting = false
+	if cmd.get("jump", false) and r.height == 0.0 and r.depth == 0.0 and not r.piloting:
 		r.vertical = 10.0 + r.stage * 1.5 + (1.5 if r.character == 2 else 0.0)
-	if cmd.get("dash", false) and r.dash_cd == 0.0:
+	if cmd.get("dash", false) and r.dash_cd == 0.0 and not r.piloting and r.depth == 0.0:
 		r.boost = maxf(1.35 if r.character == 0 else 1.0, r.boost)
 		if r.character == 1:
 			r.guard = maxf(r.guard, 1.0)
 		r.travel_left = TRAVEL_DURATION[r.stage]
-		if can_wire(r):
+		if can_wire(r) and not cmd.get("dive", false):
 			r.wire = {"lane": r.lane, "height": r.height, "duration": r.travel_left}
 		r.dash_cd = 3.2 if r.character == 4 else DASH_COOLDOWN
 		_event("dash", i, i)
@@ -421,6 +467,7 @@ func _hit(source: int, target: int, duration: float) -> void :
 	r.speed *= 0.65
 	r.boost = 0.0
 	r.travel_left = 0.0
+	r.piloting = false
 	r.wire = {}
 	_event("hit", source, target)
 
@@ -454,17 +501,28 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 			lateral = 17.0 if surf or mode == "air" else 14.0
 		elif surf:
 			lateral = 12.0
-		r.vertical -= 23.0 * dt
-		var prior_height: float = r.height
-		r.height = maxf(0.0, prior_height + r.vertical * dt)
-		# El vuelo sostiene al corredor sin recortar un salto más alto.
-		if mode == "air" and r.vertical <= 0.0:
-			var altitude := 1.45 if r.stage == 1 else 2.1
-			if r.height <= altitude:
-				r.height = minf(altitude, prior_height + 7.0 * dt)
+		var axis := float(cmd.get("rise", false)) - float(cmd.get("dive", false))
+		if mode in ["air", "dig"] and not r.piloting and axis != 0.0:
+			r.piloting = true
+			r.travel_left += PILOT_TIME[r.stage] - TRAVEL_DURATION[r.stage]
+		if (r.piloting and mode in ["air", "dig"]) or r.depth > 0.0:
+			var kind := "dig" if r.depth > 0.0 else mode
+			lateral = maxf(lateral, Mobility.lateral(kind, r))
+			Mobility.pilot(r, kind, axis, dt)
+			if r.travel_left <= 0.000001:
+				r.piloting = false
+		else:
+			r.vertical -= 23.0 * dt
+			var prior_height: float = r.height
+			r.height = maxf(0.0, prior_height + r.vertical * dt)
+			# El vuelo sostiene al corredor sin recortar un salto más alto.
+			if mode == "air" and r.vertical <= 0.0:
+				var altitude := 1.45 if r.stage == 1 else 2.1
+				if r.height <= altitude:
+					r.height = minf(altitude, prior_height + 7.0 * dt)
+					r.vertical = 0.0
+			if r.height == 0.0:
 				r.vertical = 0.0
-		if r.height == 0.0:
-			r.vertical = 0.0
 		# Después de la altura: el salto cuenta desde el mismo tick en que despega.
 		_shift_lane(r, r.steer * lateral * dt)
 	var top: float = 22.0 + r.stage * 1.5
@@ -488,6 +546,14 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 			r.vertical = 0.0
 	if r.lane > EDGE:
 		r.lane = minf(r.lane, right_edge(r.distance))
+	elif r.lane < -EDGE:
+		r.lane = branch_lane(r.distance, r.lane, r.lane)
+	if travel_mode(r) == "air" and r.lane > SHORE:
+		var lap := floorf(before / LENGTH) * LENGTH
+		for gate in SKY_GATES:
+			if before < lap + gate.x and r.distance >= lap + gate.x and Vector2(r.lane - gate.y, r.height - gate.z).length() < 2.45:
+				r.boost = maxf(r.boost, 0.8)
+				_event("charge", i, i)
 	if floori(before / LENGTH) != floori(r.distance / LENGTH):
 		for item in items:
 			item.taken &= ~ (1 << i)

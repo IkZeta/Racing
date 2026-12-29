@@ -59,6 +59,14 @@ func _right(s: float) -> Vector3:
 func pos(s: float, lane: float = 0.0) -> Vector3:
 	return _center(s) + lane * _right(s)
 
+func sea_pos(s: float, lane: float) -> Vector3:
+	return pos(s, lane) - UP * Race.sea_drop(s)
+
+
+func floor_pos(s: float, lane: float) -> Vector3:
+	return pos(s, lane) + UP * Race.floor_offset(s, lane)
+
+
 func _rand(a: float, b: float) -> float:
 	return _rng.randf_range(a, b)
 
@@ -190,7 +198,7 @@ func _flower_banks() -> void:
 	for i in range(-80, 380):
 		var cherry := i >= 200
 		for side in [-1, 1]:
-			if side == 1 and i >= 60 and i < 196:
+			if (side == 1 and i >= 60 and i < 196) or (side == -1 and i >= 216 and i < 360):
 				continue
 			var edge := 6.72
 			var axis := _right(i)
@@ -234,9 +242,13 @@ func _road() -> void :
 		var u: = _right(i)
 		var v: = _right(i + 2)
 		var lagoon := i >= 60 and i < 196
+		var fork := i >= 216 and i < 360
 		for side in [-1, 1]:
 			var a: Vector3 = side * u
 			var b: Vector3 = side * v
+			if fork and side == -1:
+				_stripe(i, 2, -5.83, -5.57, Color("ffd889"), 0.02)
+				continue
 			if lagoon and side == 1:
 				_stripe(i, 2, 5.57, 5.83, MINT, 0.02)
 				if i % 12 == 0:
@@ -251,18 +263,21 @@ func _road() -> void :
 		var p1 := p + 15 * u - UP * 0.8
 		var q1 := q + 15 * v - UP * 0.8
 		if lagoon:
-			p1 = pos(i, Race.right_edge(i) + 10.0)
-			q1 = pos(i + 2, Race.right_edge(i + 2) + 10.0)
+			p1 = sea_pos(i, Race.right_edge(i) + 10.0)
+			q1 = sea_pos(i + 2, Race.right_edge(i + 2) + 10.0)
 		var p2: = p1 + 3 * u
 		var q2: = q1 + 3 * v
 		p2.y = -7
 		q2.y = -7
 		_quad(p1, p2, q2, q1, Color("8d7568").darkened(_rand(0, 0.1)), u)
 		_quad(p2, p2 + 5 * u - 2 * UP, q2 + 5 * v - 2 * UP, q2, SAND)
-		_tri(p - 15 * u - UP * 0.8, Vector3(0, 4, 0), q - 15 * v - UP * 0.8, Color("70b756"))
+		if fork:
+			_tri(floor_pos(i, -25), Vector3(0, 4, 0), floor_pos(i + 2, -25), Color("70b756"))
+		else:
+			_tri(p - 15 * u - UP * 0.8, Vector3(0, 4, 0), q - 15 * v - UP * 0.8, Color("70b756"))
 		if not lagoon and i % 4 == 0:
 			for side in [1, -1]:
-				if side == -1 and i % 100 > 32:
+				if side == -1 and (fork or i % 100 > 32):
 					continue
 				var post: = pos(i, side * 7.2)
 				var end: = pos(i + 4, side * 7.2)
@@ -364,6 +379,8 @@ func _land() -> void :
 		var zone := zone_at(i)
 		if zone == "cherry":
 			for side in [-1, 1]:
+				if side == -1 and i >= 216 and i < 360:
+					continue
 				_tree(pos(i, side * _rand(9, 11)), _rand(8, 13), true)
 			continue
 		if zone != "coast":
@@ -384,7 +401,7 @@ func _land() -> void :
 					fl += side * _right(i) * 2.4
 				_puff(fl + 0.11 * UP, Vector3(0.13, 0.22, 0.13), [SAND, WHITE, CORAL][j % 3], 4)
 	for i in range(0, LENGTH, 21):
-		var p: = pos(i, - _rand(28, 52))
+		var p: = pos(i, - _rand(48 if i >= 196 and i < 380 else 28, 55))
 
 		if _path.get_closest_point(p).distance_to(p) < 26.0:
 			continue
@@ -644,6 +661,9 @@ func build() -> void :
 	_furnace()
 	_power_lines()
 	_tidal_channel()
+	preload("res://coast_art.gd").build(self)
+	preload("res://cherry_art.gd").build(self)
+	_route_marks()
 
 func _process(delta: float) -> void :
 	if _clouds:
@@ -736,7 +756,7 @@ func _garden() -> void:
 	const INK := Color("381e38")
 	const RED := Color("d92526")
 	# Pórticos de madera lacada. El dintel más bajo deja libre la trayectoria del salto.
-	for s in [209, 250, 291, 333, 366]:
+	for s in [209, 291, 366]:
 		var apex := pos(s) + UP * 9.4
 		var right := _right(s)
 		_pole(apex - right * 10, apex + right * 10, 0.41, 0.41, RED, 8)
@@ -752,6 +772,8 @@ func _garden() -> void:
 			_pole(apex + edge * 10 + UP * 0.42, apex + edge * 11.6 + UP, 0.28, 0.16, INK)
 	for s in range(201, 378, 6):
 		for side in [-1, 1]:
+			if side == -1 and s >= 216 and s < 360:
+				continue
 			var bed := pos(s, side * 8.9)
 			_puff(bed, Vector3(1.6, 1.1, 2.4), Color("984669"))
 			_puff(bed + UP * 0.42, Vector3(1.36, 0.92, 1.75), Color("f05a9e"))
@@ -763,6 +785,8 @@ func _garden() -> void:
 	_finish("VermilionGates")
 	for s in range(201, 378, 12):
 		for side in [-1, 1]:
+			if side == -1 and s >= 216 and s < 360:
+				continue
 			var light := pos(s, side * 7.4) + UP * 3.04
 			_puff(light, Vector3(0.55, 0.71, 0.55), Color("ff7f45"), 8)
 			_pole(light - UP * 0.25, light + UP * 0.25, 0.56, 0.56, Color("ffefac"), 8)
@@ -840,7 +864,7 @@ func _furnace() -> void:
 func _pylon(s: float, side: float) -> void:
 	var right := _right(s)
 	var fwd := right.cross(UP)
-	var foot := pos(s, 24.0 if s == 165 and side > 0 else side * 8.85)
+	var foot := sea_pos(s, 24.0) if s == 165 and side > 0 else pos(s, side * 8.85)
 	var steel := Color("7096b2")
 	var edge := Color("b9d7e2")
 	var corners := [right+fwd, right-fwd, -right-fwd, -right+fwd]
@@ -960,10 +984,10 @@ void fragment() {
 func _tidal_channel() -> void:
 	var uv := PackedVector2Array()
 	for s in range(60,196,2):
-		var a := pos(s, Race.SHORE)
-		var b := pos(s, Race.right_edge(s) + 10.0)
-		var c := pos(s + 2, Race.right_edge(s + 2) + 10.0)
-		var d := pos(s + 2, Race.SHORE)
+		var a := sea_pos(s, Race.SHORE)
+		var b := sea_pos(s, Race.right_edge(s) + 10.0)
+		var c := sea_pos(s + 2, Race.right_edge(s + 2) + 10.0)
+		var d := sea_pos(s + 2, Race.SHORE)
 		_quad(a,b,c,d,WHITE)
 		for j in range(_v.size()-6,_v.size()):
 			var vertex := _v[j]
@@ -1005,7 +1029,7 @@ void fragment() {
 	water.material_override = _surf
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for s in range(66,196,6):
-		var p := pos(s, Race.right_edge(s) + 0.64)
+		var p := sea_pos(s, Race.right_edge(s) + 0.64)
 		var tint := CORAL if s >= 150 else Color("ffc332")
 		_pole(p-UP*0.31,p+UP*0.19,0.24,0.45,NAVY,8)
 		_pole(p+UP*0.19,p+UP*0.51,0.45,0.32,tint,8)
@@ -1013,3 +1037,26 @@ void fragment() {
 		_pole(p+UP*0.64,p+UP*0.93,0.27,0.13,tint,8)
 		_puff(p+UP,Vector3.ONE*0.136,WHITE)
 	_buoys = _finish("Boyas")
+
+# Flechas y arcos visibles desde los dos caminos. Los anillos aéreos se puntúan en Race.
+func _route_marks() -> void:
+	for s in [66, 75, 84, 93, 102, 111, 120, 225, 233]:
+		var side := -1.0 if s > 200 else 1.0
+		var axis := _right(s) * side
+		var ahead := (pos(s + 1) - pos(s)).normalized()
+		for j in 2:
+			var at := pos(s, side * (3.3 + j * 1.05)) + UP * 0.065
+			for sign_y in [-1, 1]:
+				var end: Vector3 = at + ahead * sign_y * 0.86
+				var tint := MINT if side > 0 else Color("ffc366")
+				_quad(at+axis*0.68, end, end-axis*0.36, at+axis*0.32, tint)
+	for point in Race.SKY_GATES:
+		var middle: Vector3 = floor_pos(point.x, point.y) + UP * point.z
+		var across := _right(point.x)
+		for j in 32:
+			var ang := j * TAU / 32.0
+			var end := (j + 1) * TAU / 32.0
+			var p := middle + (across * cos(ang) + UP * sin(ang)) * 2.45
+			var q := middle + (across * cos(end) + UP * sin(end)) * 2.45
+			_pole(p, q, 0.092, 0.092, WHITE if j % 8 < 2 else Color("ffac13"), 5)
+	_luminous("PasosDeViento")

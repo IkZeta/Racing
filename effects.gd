@@ -30,8 +30,8 @@ func build(track, race, scale_factor):
 		var root: = Node3D.new()
 		add_child(root)
 		markers.append(root)
-		root.position = track.pos(item.s, item.lane) + Vector3.UP * 0.04
-		root.look_at(track.pos(item.s + 1, item.lane) + Vector3.UP * 0.04)
+		root.position = track.floor_pos(item.s, item.lane) + Vector3.UP * 0.04
+		root.look_at(track.floor_pos(item.s + 1, item.lane) + Vector3.UP * 0.04)
 		match item.kind:
 			"orb":
 				var ring: = TorusMesh.new()

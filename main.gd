@@ -425,7 +425,12 @@ func command():
 	var brake: bool = controls.pressed("brake", held, pad_buttons) or controls.analog("brake", axes) > 0.1
 	action.steer = float(right) - float(left) if right or left else controls.analog("right", axes) - controls.analog("left", axes)
 	action.throttle = 1.0 if controls.pressed("run", held, pad_buttons) else controls.analog("run", axes)
-	if brake:
+	var player: Dictionary = race.racers[0]
+	var pilot: bool = Race.travel_mode(player) in ["air", "dig"] or (action.get("dash", false) and player.stage > 0 and Race.travel_kind(player.character) in ["air", "dig"])
+	if pilot:
+		action.rise = controls.pressed("jump", held, pad_buttons)
+		action.dive = brake
+	elif brake:
 		action.throttle = 0.0
 	return action
 
@@ -552,15 +557,23 @@ func update_camera(hero, dt):
 			cruise = 75.0
 		var target := cruise + (80.0 - cruise) * rush_mix + 4.0 * pulse
 		camera.fov = lerpf(camera.fov, target, 1.0 - exp(-14.0 * dt)) if dt else target
-		var offset = hero.height * 0.61
+		# Seguir la cota del cuerpo sin un corte al pasar del borde al vacío.
+		var ground := Race.floor_offset(s, x)
+		var altitude: float = ground + hero.height
+		var offset := altitude * 0.65 if altitude > 0.0 else altitude
+		if x < -6.0:
+			offset = ground + hero.height * 0.65
+		if x < -3.0:
+			follow = lerpf(follow, 1.0, smoothstep(3.0, 8.0, -x))
 		var intro := smoothstep(0.55, 3.0, pending) if phase == "count" else 0.0
 		var angle := intro * 1.66
 		var chase := 5.2 if mode in ["air", "wire"] else 4.65
 		var radius := lerpf(chase + rush_mix * 0.32 + pulse * 0.26, 2.45, intro)
 		var rear = track.pos(s - radius * cos(angle), lerpf(x * follow, x, intro) + radius * sin(angle))
 		camera.position = rear + Vector3.UP * (lerpf(2.06 - 0.40 * surf_mix, 0.92, intro) + offset)
-		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * lerpf(0.83, 1.0, ocean) + camera_bank * (0.88 + ocean * 1.35), x, intro))
-		camera.look_at(focus + Vector3.UP * (0.68 + offset - 0.22 * surf_mix))
+		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * lerpf(0.83, 1.0, maxf(ocean, smoothstep(3.0, 8.0, -x))) + camera_bank * (0.88 + ocean * 1.35), x, intro))
+		var pitch_down := smoothstep(1.0, 4.0, -ground) * smoothstep(0.0, 3.0, hero.height) * 0.75
+		camera.look_at(focus + Vector3.UP * (0.68 + offset - 0.22 * surf_mix - pitch_down))
 		camera.rotate_object_local(Vector3.BACK, -camera_bank * (0.092 if mode == "air" else 0.058))
 
 
@@ -580,7 +593,7 @@ func update_ghost():
 	if r.finish > 0.0 or phase == "results" or gap <= -4 or gap >= 155:
 		ghost_actor.set_opacity(0.0)
 		return
-	ghost_actor.position = track.pos(r.distance, r.lane) + Vector3.UP * (r.height + 0.02)
+	ghost_actor.position = track.floor_pos(r.distance, r.lane) + Vector3.UP * (r.height + 0.02)
 	var opacity := GHOST_OPACITY * rival_opacity(ghost_actor.position + Vector3.UP * RUNNER_SCALE,
 		actors[0].position + Vector3.UP * RUNNER_SCALE)
 	ghost_actor.set_opacity(opacity)
@@ -590,7 +603,7 @@ func update_ghost():
 
 
 func _aim(actor, r, time, stage) -> Vector3:
-	var front = track.pos(r.distance + 0.9, r.lane) - track.pos(r.distance - 0.9, r.lane)
+	var front = track.floor_pos(r.distance + 0.9, r.lane) - track.floor_pos(r.distance - 0.9, r.lane)
 	actor.look_at(actor.position + front)
 	actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
 	actor.pose(time, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
@@ -604,7 +617,10 @@ func _sink(actor, r):
 		"wire": actor.position.y -= 1.24 * clampf(r.height / Race.WIRE_HEIGHT, 0.0, 1.0)
 		"dig":
 			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
-			actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
+			if r.piloting:
+				actor.position.y -= r.depth
+			else:
+				actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
 		"water": actor.position.y -= 0.22
 
 
@@ -616,7 +632,7 @@ func update_view(dt):
 		var actor = actors[i]
 		var r = race.racers[i]
 		var gap = r.distance - hero.distance
-		var pt = track.pos(r.distance, r.lane)
+		var pt = track.floor_pos(r.distance, r.lane)
 		actor.position = pt + Vector3.UP * (r.height + 0.02)
 		var opacity := 1.0
 		if i != 0:

@@ -3,12 +3,12 @@ extends RefCounted
 # Se guardan las órdenes de cada tick. Al cargarlas se simulan enteras y solo valen si
 # repiten el tiempo guardado, así que un archivo dañado o de otras reglas se descarta.
 const Race = preload("res://race.gd")
-const VERSION := 1
+const VERSION := 2
 const MAX_TICKS := 36000
 const BYTES := 3
 
 # Las pruebas usan otra carpeta para no tocar los récords del jugador.
-var folder := "user://contrarreloj"
+var folder := "user://contrarreloj-pre7"
 var ghost = null
 var record := {}
 var laps := []
