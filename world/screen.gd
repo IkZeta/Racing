@@ -1,0 +1,189 @@
+extends "res://hud.gd"
+# HUD y menú del mundo abierto. Reutiliza las piezas de dibujo de hud.gd.
+const Map = preload("res://world/map.gd")
+const Sim = preload("res://world/sim.gd")
+const MAP_SIZE := Vector2(640, 1000)
+const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "land"]
+
+
+func _draw():
+	if _part.is_valid():
+		_part.call()
+	elif game.settings.visible:
+		game.settings.paint(self)
+	elif game.phase == "title":
+		world_title()
+	elif game.phase == "results":
+		world_results()
+	elif game.phase == "paused":
+		draw_rect(Rect2(0, 0, 1280, 720), Color("0c183997"))
+		center(640, 310, "PAUSA", 70, SUN, SPEED, 9)
+		center(640, 387, "START   Continuar       BACK   Reiniciar       B   Salir" if game.show_pad else "ESC   Continuar       R   Reiniciar       Q   Salir", 24, WHITE, BOLD, 6)
+		center(640, 430, "L3   Ajustes" if game.show_pad else "F2   Ajustes", 20, AQUA, BOLD, 6)
+	else:
+		world_dashboard()
+
+
+# De metros en el mapa a píxeles dentro del recuadro.
+func spot(area: Rect2, p: Vector2) -> Vector2:
+	return area.position + Vector2((p.x + 320.0) / MAP_SIZE.x, 1.0 - (p.y + 36.0) / MAP_SIZE.y) * area.size
+
+
+func world_map(area: Rect2, open: Array, bold := false):
+	draw_rect(area.grow(5), INK)
+	draw_texture_rect(game.scenery.minimap, area, false)
+	for leg in Map.SOUTH + Map.NORTH:
+		var mine: bool = leg[0] in open
+		if not mine and not bold:
+			continue
+		var line := PackedVector2Array()
+		for p in leg[1]:
+			line.append(spot(area, p))
+		if mine:
+			draw_polyline(line, INK, 6.0 if bold else 3.0, true)
+		draw_polyline(line, Color(Map.ROUTES[leg[0]].color, 1.0 if mine else 0.22), 3.5 if bold else 1.5, true)
+	disc(spot(area, Map.START), 6 if bold else 4, AQUA)
+	disc(spot(area, Map.GOAL), 9 if bold else 6, INK)
+	disc(spot(area, Map.GOAL), 7 if bold else 4.5, SUN)
+
+
+func world_title():
+	for x in range(0, 860, 4):
+		draw_rect(Rect2(x, 0, 4, 720), Color(0.018, 0.06, 0.19, 0.9 * (1.0 - smoothstep(420.0, 850.0, float(x)))))
+	var id: int = game.selected
+	var open := Map.routes_for(id, 1)
+	var later := Map.routes_for(id, 2)
+	world_map(Rect2(48, 42, 407, 636), open, true)
+	center(spot(Rect2(48, 42, 407, 636), Map.GOAL).x, 74, "META", 19, SUN, SPEED, 6)
+	center(spot(Rect2(48, 42, 407, 636), Map.START).x + 58, 670, "SALIDA", 17, AQUA, SPEED, 6)
+	text_at(492, 88, "MUNDO ABIERTO", 46, WHITE, SPEED, 8)
+	text_at(494, 122, "Una salida, una meta y el camino que elijas", 19)
+	for i in ORDER.size():
+		var key: String = ORDER[i]
+		var info: Dictionary = Map.ROUTES[key]
+		var y := 146 + i * 44
+		var mine := key in open
+		var grows := key in later and not mine
+		plate(492, y, 372, 38, GLASS if mine or grows else Color("0d1b3a80"))
+		plate(492, y, 14, 38, info.color if mine else Color(info.color, 0.35), 4)
+		text_at(520, y + 26, info.name, 18, WHITE if mine else Color("8fa0bd"), SPEED)
+		var note: String = "Abierta" if mine else ("Al ser adulta" if grows else "Solo " + info.who)
+		text_at(645, y + 25, note, fit(note, 15, 205), AQUA if mine else (SUN if grows else Color("8fa0bd")))
+	plate(492, 474, 372, 62, SUN, 14)
+	text_at(520, 516, "CORRER", 31, INK, SPEED)
+	center(785, 514, "A  ›" if game.show_pad else "ENTER  ›", 20, INK)
+	text_at(494, 572, ("LB / RB" if game.show_pad else "Q / E") + "   Dificultad: " + LEVELS[game.difficulty], 18, SUN)
+	text_at(494, 602, ("B" if game.show_pad else "ESC") + "   Volver a la Costa del Faro", 18)
+	var help := "%s  especialidad      %s  subir      %s  bajar" % [key_of("dash"), key_of("jump"), key_of("brake")]
+	text_at(494, 632, help, fit(help, 16, 380), AQUA)
+	plate(890, 588, 346, 90)
+	center(918, 646, "‹", 40, SUN)
+	center(1208, 646, "›", 40, SUN)
+	center(1063, 624, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 24)
+	var type_text: String = type_label(id, 1) + "  •  " + TRAVEL[game.Race.travel_kind(id)]
+	center(1063, 654, type_text, 16, COLORS[id], BOLD)
+
+
+func world_dashboard():
+	var sim = game.race
+	var p: Dictionary = sim.racers[0]
+	identity(p)
+	speedometer(p)
+	plate(922, 26, 144, 82)
+	center(980, 82, "%d.º" % sim.rank_of(0), 42, SUN)
+	text_at(1017, 84, "/12", 17)
+	plate(1065, 26, 186, 82)
+	center(1158, 58, timer(sim.elapsed), 21, AQUA)
+	center(1158, 92, "META  %d m" % ceili(sim.remaining(p)), 19, SUN)
+	_compass(p)
+	_minimap(sim, p)
+	_paths(p)
+	_meter(p)
+	var travel: String = game.Race.travel_kind(p.character)
+	var wire: bool = Sim.can_wire(p)
+	var label: String = "CABLE" if wire or p.mode == "wire" else ("BAJAR" if p.mode == "air" else ("SALIR" if p.mode == "dig" else (TRAVEL[travel] if travel in ["air", "dig"] else "IMPULSO")))
+	ability(1102, "dash", label, 0.0 if wire or p.mode != "" or travel in ["air", "dig"] else p.dash_cd, Sim.DASH_COOLDOWN, SUN)
+	ability(1202, "jump", "SUBIR" if p.mode == "air" else "SALTO", 0, 1, WHITE)
+	if game.phase == "count":
+		center(640, 258, str(ceili(game.pending)), 114, SUN, SPEED, 18)
+		center(640, 526, "Elige tu ruta. Mantén %s para correr" % key_of("run"), 25, WHITE, BOLD, 7)
+	elif game.message_left > 0.0:
+		center(640, 168, game.message, 27, WHITE, SPEED, 8)
+	elif wire:
+		center(640, 168, key_of("dash") + "   /   SUBIR AL CABLE", 22, SUN, SPEED, 7)
+
+
+# Flecha hacia la meta respecto al rumbo del corredor.
+func _compass(p):
+	var angle := wrapf(Map.bearing(p.pos, Map.GOAL) - game.follow, -PI, PI)
+	var pivot := Vector2(640, 74)
+	disc(pivot, 40, GLASS)
+	draw_arc(pivot, 38, 0, TAU, 48, SUN, 2.5, true)
+	draw_set_transform(pivot, angle)
+	draw_colored_polygon([Vector2(0, -29), Vector2(15, 16), Vector2(0, 7), Vector2(-15, 16)], SUN)
+	draw_set_transform(Vector2.ZERO)
+	center(640, 134, "META", 15, SUN, SPEED, 5)
+
+
+func _minimap(sim, p):
+	var area := Rect2(1106, 126, 141, 220)
+	world_map(area, Sim.routes(p))
+	for i in range(11, -1, -1):
+		var r: Dictionary = sim.racers[i]
+		var at := spot(area, r.pos)
+		if i == 0:
+			draw_set_transform(at, p.heading)
+			draw_colored_polygon([Vector2(0, -10), Vector2(7, 7), Vector2(-7, 7)], INK)
+			draw_colored_polygon([Vector2(0, -7), Vector2(4.5, 5), Vector2(-4.5, 5)], WHITE)
+			draw_set_transform(Vector2.ZERO)
+		else:
+			disc(at, 3.6, INK)
+			disc(at, 2.6, game.colors[i])
+
+
+# Rutas que admite este corredor. La que está usando queda resaltada.
+func _paths(p):
+	var open := Sim.routes(p)
+	var now := Sim.route(p)
+	for i in open.size():
+		var info: Dictionary = Map.ROUTES[open[i]]
+		var active: bool = open[i] == now
+		plate(62, 122 + i * 30, 158, 26, info.color if active else GLASS, 6)
+		plate(62, 122 + i * 30, 10, 26, info.color, 3)
+		text_at(82, 141 + i * 30, info.name, 15, INK if active else WHITE, SPEED)
+
+
+func _meter(p):
+	if game.Race.travel_kind(p.character) not in ["air", "dig"]:
+		return
+	var tint := SUN if p.breath > 0.3 else Color("ff715b")
+	plate(520, 652, 240, 30, GLASS, 8)
+	draw_rect(Rect2(534, 663, 212, 8), INK)
+	draw_rect(Rect2(534, 663, 212 * p.breath, 8), tint if p.mode in ["air", "dig"] else AQUA)
+	var title_text := "VUELO" if game.Race.travel_kind(p.character) == "air" else "AIRE BAJO TIERRA"
+	if p.mode == "air":
+		title_text = "%s  ↑    %s  ↓     %d m" % [key_of("jump"), key_of("brake"), roundi(p.y)]
+	center(640, 644, title_text, 16, WHITE, SPEED, 5)
+
+
+func world_results():
+	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
+	plate(332, 80, 616, 556, GLASS, 40)
+	var sim = game.race
+	center(640, 163, "¡META!", 64, SUN, SPEED)
+	center(640, 205, "MUNDO ABIERTO    /    " + LEVELS[game.difficulty], 17)
+	for i in 12:
+		var r: Dictionary = sim.racers[i]
+		var rank: int = sim.rank_of(i)
+		var y := 219 + rank * 28
+		if i == 0:
+			plate(390, y - 21, 505, 27, Color("235172"))
+		text_at(412, y, str(rank) + ".º", 19, game.colors[i], SPEED)
+		text_at(470, y, NAMES[r.character], 18)
+		var x := 580.0
+		for key in ORDER:
+			if r.used.has(key):
+				plate(x, y - 13, 22, 13, Map.ROUTES[key].color, 4)
+				x += 25
+		text_at(785, y, timer(r.finish) if r.finish > 0 else "En camino", 18)
+	center(640, 605, "A   Repetir       B   Elegir corredor" if game.show_pad else "ENTER   Repetir       ESC   Elegir corredor", 21, AQUA, BOLD)

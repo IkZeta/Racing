@@ -1,0 +1,122 @@
+extends "res://tests/harness.gd"
+# Escena del mundo abierto: entrada desde el título, controles, HUD, rutas y salida.
+# Con --captures guarda vistas en build/. Solo en el escritorio aislado de tests/windows.
+
+
+func key(code: int, pressed := true) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = pressed
+	current_scene.focused = true
+	current_scene._unhandled_key_input(event)
+
+
+func capture(label: String) -> void:
+	current_scene.ui.queue_redraw()
+	await process_frame
+	await process_frame
+	if OS.get_cmdline_user_args().has("--captures"):
+		await RenderingServer.frame_post_draw
+		check(root.get_texture().get_image().save_png("res://build/mundo_" + label + ".png") == OK, "captura " + label)
+
+
+# Coloca al jugador con una forma de moverse y dibuja el HUD.
+func view(id: int, label: String, at: Vector2, heading: float, state: Dictionary) -> void:
+	var game = current_scene
+	game.selected = id
+	game.restart("racing")
+	var hero: Dictionary = game.race.racers[0]
+	hero.merge({"pos": at, "heading": heading, "speed": 24.0, "y": game.Map.probe(at).y}, true)
+	hero.merge(state, true)
+	game.update_view(0.0)
+	for i in 10:
+		game.clock += 1.0 / 60
+		game.update_view(1.0 / 60)
+	check(game.actors[id].visible, label + ": corredor visible")
+	check(game.camera.position.is_finite() and game.camera.position.distance_to(game.actors[id].position) < 12.0, label + ": cámara cerca")
+	await capture(label)
+
+
+func run() -> void:
+	change_scene_to_file("res://main.tscn")
+	await scene_changed
+	current_scene.set_physics_process(false)
+	await process_frame
+	key(KEY_K)
+	await scene_changed
+	check(current_scene.scene_file_path == "res://world/world.tscn", "K abre el mundo abierto")
+	var game = current_scene
+	game.set_physics_process(false)
+	game.effects.set_muted(true)
+	await capture("menu")
+	key(KEY_D)
+	key(KEY_E)
+	check(game.selected == 1 and game.difficulty == 2, "elegir corredor y nivel")
+	key(KEY_ENTER)
+	check(game.phase == "count", "Intro empieza la cuenta")
+	await capture("salida")
+	for i in 185:
+		game._physics_process(1.0 / 60)
+	check(game.phase == "racing", "la cuenta termina")
+	key(KEY_W)
+	for i in 60:
+		game._physics_process(1.0 / 60)
+	var hero: Dictionary = game.race.racers[0]
+	check(hero.speed > 15.0 and hero.pos.y > 26.0, "W acelera hacia el norte")
+	key(KEY_D)
+	for i in 30:
+		game._physics_process(1.0 / 60)
+	key(KEY_D, false)
+	check(hero.heading > 0.4, "D gira a la derecha")
+	key(KEY_SHIFT)
+	game._physics_process(1.0 / 60)
+	check(hero.mode == "air", "Mayús despega con Brasa")
+	key(KEY_SPACE)
+	for i in 60:
+		game._physics_process(1.0 / 60)
+	check(hero.y > 9.0, "Espacio sube")
+	key(KEY_ESCAPE)
+	check(game.phase == "paused", "Esc pausa")
+	var before: float = game.race.elapsed
+	game._physics_process(1.0 / 60)
+	check(game.race.elapsed == before, "la pausa detiene la carrera")
+	await capture("pausa")
+	key(KEY_F2)
+	check(game.settings.visible, "F2 abre ajustes")
+	await capture("ajustes")
+	key(KEY_ESCAPE)
+	check(not game.settings.visible and game.phase == "paused", "Esc cierra ajustes")
+	key(KEY_ESCAPE)
+	check(game.phase == "racing", "Esc continúa")
+
+	var up := 34.0
+	await view(2, "rio", Vector2(-216, 340), 0.0, {})
+	await view(1, "lava", Vector2(203, 350), 0.0, {})
+	await view(0, "vendaval", Vector2(-30, 262), -0.6, {})
+	await view(5, "cable", Vector2(117, 260), 0.0, {"mode": "wire", "wire": 0, "along": 190.0, "y": up})
+	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 46.0})
+	await view(8, "tunel", Vector2(60, 330), 0.0, {"mode": "dig", "y": -2.4})
+	check(game.scenery._tunnel.visible, "galería al excavar")
+	await view(3, "plaza", Vector2(0, 450), 0.0, {})
+	check(not game.scenery._tunnel.visible, "sin galería fuera del túnel")
+	await view(9, "meta", Vector2(20, 800), -0.25, {"stage": 2})
+
+	hero = game.race.racers[0]
+	hero.pos = game.Map.GOAL - Vector2(0, 17)
+	hero.heading = 0.0
+	hero.stun = 0.0
+	hero.mode = ""
+	hero.speed = 24.0
+	game.focused = true
+	key(KEY_W)
+	for i in 30:
+		game._physics_process(1.0 / 60)
+	check(game.phase == "results" and game.race.rank_of(0) == 1, "llegar a la meta termina la carrera")
+	await capture("resultados")
+	key(KEY_ESCAPE)
+	check(game.phase == "title", "Esc vuelve a elegir corredor")
+	key(KEY_ESCAPE)
+	await scene_changed
+	check(current_scene.scene_file_path == "res://main.tscn", "Esc vuelve al título del juego")
+	unload_current_scene()
+	await create_timer(0.35).timeout

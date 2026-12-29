@@ -41,6 +41,10 @@ func advance(dt, cmd) -> void:
 		tape = null
 
 
+func _open_world() -> void:
+	get_tree().change_scene_to_file("res://world/world.tscn")
+
+
 func _open_mode(replay: bool) -> void:
 	get_tree().change_scene_to_file("res://replay/replay.tscn" if replay else "res://practice/practice.tscn")
 
@@ -56,6 +60,9 @@ func _unhandled_key_input(ev) -> void:
 	if focused and not controls_menu.visible and ev.pressed and not ev.echo:
 		if phase == "title" and ev.keycode == KEY_L:
 			get_tree().change_scene_to_file("res://net/lobby.tscn")
+			return
+		if phase == "title" and ev.keycode == KEY_K:
+			_open_world()
 			return
 		if phase == "title" and ev.keycode in [KEY_H, KEY_J]:
 			_open_mode(ev.keycode == KEY_H)
@@ -89,7 +96,13 @@ func _input(ev) -> void:
 			if phase == "results" and saved_path and ev.button_index == JOY_BUTTON_Y:
 				_open_mode(true)
 				return
+		if phase == "title" and ev is InputEventJoypadMotion and ev.axis == JOY_AXIS_TRIGGER_LEFT and ev.axis_value > 0.6:
+			_open_world()
+			return
 		if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if Hud.WORLD_RECT.has_point(ev.position):
+				_open_world()
+				return
 			if not time_trial and Rect2(470,433,243,56).has_point(ev.position):
 				toggle_free()
 				return

@@ -79,6 +79,10 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 
 `tests/practice_test.gd` supera los cuatro retos de `practice/` con todos los personajes admitidos y comprueba que no se ganan sin su modalidad. También prueba menú, reinicio, medallas y archivo guardado, en una ruta propia de `user://`. Reglas y límites en `practice/README.md`.
 
+## Mundo abierto
+
+`tests/world_test.gd` comprueba qué especies entran en cada ruta, los bloqueos, los rescates y que todas las rutas llegan a la meta con tiempos parejos. `tests/world_scene_test.gd` recorre la escena desde el título y admite `--captures`. `tests/world/bench.gd` se lanza por partes: `routes 0 6`, `races 1 12` o `map ruta.png`. Reglas y límites en `world/README.md`.
+
 ## Rutas de la bahía
 
 `tests/routes_test.gd` comprueba qué ruta elige la IA en cada dificultad, los cambios de superficie, los puestos y la restauración a mitad de cruce. `tests/routes/bench.gd` compara ir por tierra o por mar. Resultados y límites en `tests/routes/README.md`.

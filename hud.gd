@@ -17,7 +17,8 @@ const TRAVEL := {"wire": "CABLE", "air": "VUELO", "water": "SURF", "dig": "TÚNE
 const FORMS := ["CRÍA", "JUVENIL", "ADULTA"]
 const RUNNER_RECT := Rect2(790, 555, 446, 93)
 const FORMS_RECT := Rect2(803, 648, 420, 40)
-const FORM_WIDTH := FORMS_RECT.size.x / 3.0
+const WORLD_RECT := Rect2(470, 494, 243, 40)
+const FORM_WIDTH :=FORMS_RECT.size.x / 3.0
 var game
 
 # Trozos del HUD que casi no cambian. Cada uno es un lienzo propio que solo se
@@ -110,6 +111,9 @@ func title():
 		plate(470,433,243,56,INK)
 		center(591,454,("B" if game.show_pad else "N") + "    CONDUCCIÓN",15,AQUA,BOLD)
 		center(591,479,"LIBRE" if game.free_run else "NORMAL",20,SUN if game.free_run else WHITE)
+	if game.has_method("_open_world"):
+		plate(WORLD_RECT.position.x, WORLD_RECT.position.y, WORLD_RECT.size.x, WORLD_RECT.size.y, AQUA)
+		center(591, 521, ("LT" if game.show_pad else "K") + "    MUNDO ABIERTO", 18, INK)
 	var pulse = sin(game.clock * 3.0) * 3
 	plate(63, 431 + pulse, 388, 72, INK, 16)
 	plate(63, 425 + pulse, 388, 72, SUN, 16)

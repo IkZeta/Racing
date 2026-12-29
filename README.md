@@ -6,6 +6,10 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 [Galería de las 36 formas](roadmap/arte/etapas/index.html) · Las pisadas cambian entre asfalto, pétalos, roca con eco y ceniza.
 
+## Mundo abierto
+
+Pulsa **K**, LT o el botón del título para correr de una salida a una meta por la ruta que prefieras: río, lava, vendaval, cable, cielo, túnel o camino. Cada una admite solo a los corredores de su tipo, salvo el camino. [Mapa, reglas y límites](world/README.md).
+
 ## 0.2 Pre8
 
 Pulsa **F2** en el título o la pausa de una carrera individual, haz clic en **Ajustes** o pulsa el stick izquierdo (L3). Cambia de pestaña con Q/E o LB/RB. Usa las flechas o la cruceta para elegir y cambiar valores. Intro o A guarda. Esc o B cancela. Supr o Y recupera los valores iniciales antes de guardar. La configuración se guarda en `user://ajustes.cfg`.

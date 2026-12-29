@@ -1,0 +1,348 @@
+extends RefCounted
+# Carrera en el mundo abierto: de la salida a la meta por donde permita el tipo.
+# Paso fijo y sin nodos, igual que race.gd. No usa vueltas ni carriles.
+const Map = preload("res://world/map.gd")
+const Race = preload("res://race.gd")
+const Pilot = preload("res://world/pilot.gd")
+
+const TICK := 1.0 / 60.0
+const TURN := 1.9
+const GRAVITY := 23.0
+const DASH_COOLDOWN := 4.0
+const WIRE_REACH := 8.0
+const WIRE_SPEED := 27.0
+const FLIGHT := [8.0, 11.0, 14.0]
+const DIG := [8.0, 11.0, 14.0]
+const CEILING := 60.0
+const RESCUE := 1.2
+# Velocidad en el terreno propio. En tierra no hay ventaja.
+const PACE := {"land": 1.0, "water": 1.26, "lava": 1.2, "wind": 1.04, "air": 0.94, "dig": 0.86}
+
+var racers := []
+var items := Map.items()
+var events := []
+var elapsed := 0.0
+var difficulty := 1
+
+
+func _init(selected := 0, level := 1, race_seed := 0) -> void:
+	difficulty = clampi(level, 0, 2)
+	for i in 12:
+		var at := Map.START + Vector2((i % 4 - 1.5) * 4.0, -4.0 * floorf(i / 4.0))
+		var r := {
+			"character": posmod(selected + i, 12), "stage": 1, "pos": at, "y": Map.probe(at).y,
+			"heading": 0.0, "speed": 0.0, "vertical": 0.0, "steer": 0.0, "boost": 0.0,
+			"stun": 0.0, "guard": 0.0, "energy": 0.0, "dash_cd": 0.0, "breath": 1.0,
+			# mode: "" en la superficie, "air", "dig" o "wire".
+			"mode": "", "airborne": false, "wire": -1, "along": 0.0, "way": 1.0,
+			"safe": at, "safe_heading": 0.0, "finish": 0.0, "taken": {}, "used": {},
+		}
+		r.brain = Pilot.begin(r, difficulty, race_seed * 31 + i)
+		racers.append(r)
+
+
+# Los puestos sin orden los conduce la IA. orders: puesto -> orden.
+func step(orders: Dictionary = {}) -> void:
+	events.clear()
+	for i in racers.size():
+		var r: Dictionary = racers[i]
+		if r.finish > 0.0:
+			continue
+		var order: Dictionary = Race.clean_order(orders[i]) if orders.has(i) else Pilot.decide(self, r)
+		_advance(i, r, order)
+	elapsed += TICK
+
+
+func _event(kind: String, i: int, note := "") -> void:
+	events.append({"kind": kind, "source": i, "target": i, "note": note})
+
+
+func remaining(r: Dictionary) -> float:
+	return 0.0 if r.finish > 0.0 else maxf(0.0, r.pos.distance_to(Map.GOAL) - Map.GOAL_RADIUS)
+
+
+func rank_of(index: int) -> int:
+	var me: Dictionary = racers[index]
+	var rank := 1
+	for i in racers.size():
+		var other: Dictionary = racers[i]
+		if i == index:
+			continue
+		if me.finish > 0.0:
+			rank += int(other.finish > 0.0 and (other.finish < me.finish or (other.finish == me.finish and i < index)))
+		else:
+			rank += int(other.finish > 0.0 or remaining(other) < remaining(me) or (remaining(other) == remaining(me) and i < index))
+	return rank
+
+
+static func capacity(r: Dictionary) -> float:
+	return (DIG if Race.travel_kind(r.character) == "dig" else FLIGHT)[r.stage]
+
+
+static func routes(r: Dictionary) -> Array:
+	return Map.routes_for(r.character, r.stage)
+
+
+# Ruta que se está usando, para el HUD, el sonido y las marcas.
+static func route(r: Dictionary) -> String:
+	return r.mode if r.mode != "" else Map.ZONE_ROUTE[Map.zone(r.pos)]
+
+
+# Si se puede pisar esa zona. Bajo tierra se atraviesan los muros.
+static func allowed(r: Dictionary, zone: int) -> bool:
+	match zone:
+		Map.LAND: return true
+		Map.WALL: return r.mode == "dig"
+		Map.WIND: return r.mode == "dig" or "wind" in routes(r)
+	return Map.ZONE_ROUTE[zone] in routes(r)
+
+
+static func can_wire(r: Dictionary) -> bool:
+	return r.mode == "" and "wire" in routes(r) and Map.nearest_wire(r.pos).gap < WIRE_REACH
+
+
+func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
+	for key in ["boost", "stun", "guard", "dash_cd"]:
+		r[key] = maxf(0.0, r[key] - TICK)
+	r.steer = move_toward(r.steer, order.steer, 10.0 * TICK)
+	if r.stage < 2:
+		r.energy = minf(100.0, r.energy + (2.4 * TICK if r.speed > 2.0 else 0.0))
+	if r.stun == 0.0:
+		_act(i, r, order)
+	if r.mode == "wire":
+		_ride(i, r)
+	else:
+		_drive(i, r, order)
+	_touch(i, r)
+	r.used[route(r)] = true
+	if r.finish == 0.0 and r.pos.distance_to(Map.GOAL) < Map.GOAL_RADIUS:
+		r.finish = elapsed + TICK
+		r.speed = 0.0
+		_event("finish", i)
+
+
+func _act(i: int, r: Dictionary, order: Dictionary) -> void:
+	if order.get("evolve", false) and r.stage < 2 and r.energy >= 100.0:
+		r.stage += 1
+		r.energy = 0.0
+		r.boost = maxf(1.0, r.boost)
+		_event("evolve", i)
+	if r.mode == "wire":
+		if order.get("dash", false) or order.get("jump", false):
+			_leave_wire(r)
+		return
+	var travel: String = Race.travel_kind(r.character)
+	if order.get("dash", false):
+		if can_wire(r):
+			var hook := Map.nearest_wire(r.pos)
+			var a := Map.wire_point(hook.index, hook.s - 1.0)
+			var b := Map.wire_point(hook.index, hook.s + 1.0)
+			r.way = 1.0 if Vector2(b.x - a.x, b.z - a.z).dot(Map.direction(r.heading)) >= 0.0 else -1.0
+			r.wire = hook.index
+			r.along = hook.s
+			r.mode = "wire"
+			_event("dash", i)
+			return
+		if r.mode == "air":
+			r.mode = ""
+			r.airborne = true
+			return
+		if r.mode == "dig":
+			# Bajo la roca no hay salida: hay que llegar al otro lado.
+			if allowed({"mode": "", "character": r.character, "stage": r.stage}, Map.zone(r.pos)):
+				_surface(r)
+			else:
+				_event("denied", i, "Sigue: aquí no hay salida")
+			return
+		if travel in ["air", "dig"] and r.breath > 0.2 and (travel == "air" or not r.airborne):
+			# En agua o lava no se excava.
+			if travel == "air" or Map.zone(r.pos) in [Map.LAND, Map.WIND]:
+				r.mode = travel
+				r.airborne = travel == "air"
+				r.vertical = 0.0
+				_event("dash", i)
+				return
+		if r.dash_cd == 0.0:
+			r.boost = maxf(1.0, r.boost)
+			r.dash_cd = DASH_COOLDOWN
+			_event("dash", i)
+	if order.get("jump", false) and r.mode == "" and not r.airborne:
+		r.vertical = 11.0
+		r.airborne = true
+
+
+func _surface(r: Dictionary) -> void:
+	r.mode = ""
+	r.airborne = false
+	r.y = Map.probe(r.pos).y
+
+
+func _leave_wire(r: Dictionary) -> void:
+	r.mode = ""
+	r.wire = -1
+	r.airborne = true
+	r.vertical = 3.0
+
+
+func _ride(_i: int, r: Dictionary) -> void:
+	r.speed = move_toward(r.speed, WIRE_SPEED + r.stage + (4.0 if r.boost > 0.0 else 0.0), 30.0 * TICK)
+	r.along += r.speed * r.way * TICK
+	var total := Map.wire_length(r.wire)
+	var at := Map.wire_point(r.wire, clampf(r.along, 0.0, total))
+	var next := Vector2(at.x, at.z)
+	if next.distance_to(r.pos) > 0.001:
+		r.heading = lerp_angle(r.heading, Map.bearing(r.pos, next), 0.25)
+	r.pos = next
+	r.y = move_toward(r.y, at.y, 22.0 * TICK)
+	r.breath = minf(1.0, r.breath + TICK / 7.0)
+	if r.along <= 0.0 or r.along >= total:
+		_leave_wire(r)
+
+
+func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
+	var here := Map.probe(r.pos)
+	var medium: String = r.mode if r.mode != "" else Map.ZONE_ROUTE[int(here.x)]
+	var axis := float(order.get("rise", false)) - float(order.get("dive", false))
+	var turn := TURN * (1.3 if order.throttle < 0.3 else 1.0) * (0.0 if r.stun > 0.0 else 1.0)
+	# A poca velocidad también se puede girar para salir de un rincón.
+	r.heading = wrapf(r.heading + r.steer * turn * TICK, -PI, PI)
+	var goal: float = (22.0 + r.stage * 1.5) * PACE.get(medium, 1.0) * order.throttle
+	if r.boost > 0.0:
+		goal += 7.0
+	if r.stun > 0.0:
+		goal = 0.0
+	if r.mode == "dig" and r.breath <= 0.0:
+		goal = minf(goal, 11.0)
+	r.speed = move_toward(r.speed, goal, (33.0 if r.boost > 0.0 or r.stun > 0.0 else 17.0) * TICK)
+	_walk(i, r)
+	var spot := Map.probe(r.pos)
+	var ground := spot.y
+	match r.mode:
+		"dig":
+			r.y = move_toward(r.y, Map.TUNNEL_Y, 12.0 * TICK)
+			r.breath = maxf(0.0, r.breath - TICK / capacity(r))
+			if r.breath <= 0.0 and int(spot.x) in [Map.LAND]:
+				_surface(r)
+		"air":
+			r.breath = maxf(0.0, r.breath - TICK / capacity(r))
+			# Sin tocar nada se mantiene la altura. El relieve cercano empuja hacia arriba.
+			var climb := axis * (13.0 if axis > 0.0 else 18.0)
+			if axis == 0.0 and r.y < ground + 5.0:
+				climb = 9.0
+			r.vertical = move_toward(r.vertical, climb, 60.0 * TICK)
+			r.y = minf(CEILING, r.y + r.vertical * TICK)
+			if r.y < ground + 1.0:
+				if int(spot.x) == Map.WALL:
+					# Rozar la montaña frena, pero nunca encierra.
+					r.speed = minf(r.speed, 12.0)
+					r.y = move_toward(r.y, ground + 1.0, 26.0 * TICK)
+				elif axis < 0.0:
+					r.y = maxf(r.y, ground)
+				else:
+					r.y = maxf(r.y, ground + 0.3)
+			if r.breath <= 0.0 or (axis < 0.0 and r.y <= ground + 0.05):
+				r.mode = ""
+				r.airborne = true
+		"":
+			if r.airborne:
+				r.vertical = maxf(-30.0, r.vertical - GRAVITY * TICK)
+				r.y += r.vertical * TICK
+				if r.y <= ground:
+					r.y = ground
+					r.vertical = 0.0
+					r.airborne = false
+					if not allowed(r, int(spot.x)):
+						_rescue(i, r, int(spot.x))
+						return
+			else:
+				r.y = ground
+	if r.mode == "" and not r.airborne:
+		r.breath = minf(1.0, r.breath + TICK / 5.0)
+		if int(spot.x) == Map.LAND:
+			r.safe = r.pos
+			r.safe_heading = r.heading
+
+
+# Avanza y resbala por el borde de lo que no puede pisar.
+func _walk(i: int, r: Dictionary) -> void:
+	var step: float = r.speed * TICK
+	if step <= 0.0:
+		return
+	var flying: bool = r.mode == "air" or r.airborne
+	var blocked := -1
+	for angle in [0.0, 0.3, -0.3, 0.65, -0.65, 1.05, -1.05, 1.5, -1.5]:
+		var next: Vector2 = r.pos + Map.direction(r.heading + angle) * step * cos(angle)
+		next = next.clamp(Map.BOUNDS.position, Map.BOUNDS.end)
+		var spot := Map.probe(next)
+		var open: bool = allowed(r, int(spot.x))
+		if flying:
+			# En el aire solo estorba la roca que queda más alta que el corredor.
+			open = r.mode == "air" or int(spot.x) != Map.WALL or r.y > spot.y
+		if open:
+			r.pos = next
+			if angle != 0.0:
+				r.heading = wrapf(r.heading + angle * minf(1.0, 5.0 * TICK), -PI, PI)
+				r.speed = maxf(minf(r.speed, 9.0), r.speed * (1.0 - 1.6 * absf(angle) * TICK))
+				if blocked >= 0:
+					_event("denied", i, reason(blocked))
+			return
+		if angle == 0.0:
+			blocked = int(spot.x)
+	r.speed = 0.0
+	_event("denied", i, reason(blocked))
+
+
+static func reason(zone: int) -> String:
+	match zone:
+		Map.WATER: return "Al río solo entran los de agua"
+		Map.LAVA: return "En la lava solo aguantan los de fuego"
+		Map.WIND: return "El vendaval solo deja pasar a los de viento"
+		Map.WALL: return "La roca se cruza volando o bajo tierra"
+	return ""
+
+
+# Cae donde no puede estar: vuelve al último suelo firme y pierde tiempo.
+func _rescue(i: int, r: Dictionary, zone: int) -> void:
+	r.pos = r.safe
+	r.heading = r.safe_heading
+	r.y = Map.probe(r.pos).y
+	r.speed = 0.0
+	r.vertical = 0.0
+	r.airborne = false
+	r.mode = ""
+	r.boost = 0.0
+	r.breath = 1.0
+	r.stun = RESCUE
+	r.guard = RESCUE + 1.0
+	_event("rescue", i, reason(zone))
+
+
+func _touch(i: int, r: Dictionary) -> void:
+	for n in items.size():
+		var item: Dictionary = items[n]
+		if absf(item.at.x - r.pos.x) > 6.0 or absf(item.at.y - r.pos.y) > 6.0:
+			continue
+		var gap: float = item.at.distance_to(r.pos)
+		match item.kind:
+			"ring":
+				if r.mode == "air" and gap < 6.0 and absf(item.y - r.y) < 9.0 and not r.taken.has(n):
+					r.taken[n] = true
+					r.breath = minf(1.0, r.breath + 0.6)
+					r.boost = maxf(r.boost, 1.0)
+					_event("pickup", i)
+			"orb":
+				if gap < 2.6 and r.mode != "dig" and absf(item.y - r.y) < 3.0 and not r.taken.has(n):
+					r.taken[n] = true
+					if r.stage < 2:
+						r.energy = minf(100.0, r.energy + 15.0)
+					r.breath = minf(1.0, r.breath + 0.25)
+					_event("pickup", i)
+			"pad":
+				if gap < 2.6 and r.mode == "" and not r.airborne:
+					r.boost = maxf(r.boost, 1.5)
+			"rock":
+				if gap < 1.8 and r.mode == "" and r.y < item.y + 0.8 and r.guard == 0.0:
+					r.stun = 0.45
+					r.guard = 2.0
+					r.speed *= 0.4
+					_event("hit", i)
