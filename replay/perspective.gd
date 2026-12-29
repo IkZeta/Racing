@@ -26,7 +26,7 @@ func step(dt: float, command: Dictionary, _peers: Dictionary = {}, _slot: int = 
 
 # Guarda las posiciones actuales para poder mostrar un punto intermedio entre dos ticks.
 func remember(race) -> void:
-	_before = race.racers.map(func(r): return [r.distance, r.lane, r.height])
+	_before = race.racers.map(func(r): return [r.distance, r.lane, r.height, r.get("heading", 0.0)])
 
 
 func forget() -> void:
@@ -37,6 +37,7 @@ func forget() -> void:
 # Los diccionarios de racers se conservan entre copias, porque main.gd guarda referencias.
 func copy(race, blend := 1.0) -> void:
 	tick = race.tick
+	free = race.free
 	elapsed = race.elapsed
 	difficulty = race.difficulty
 	rng_seed = race.rng_seed
@@ -44,6 +45,9 @@ func copy(race, blend := 1.0) -> void:
 		var slot := original(i)
 		var r: Dictionary = racers[i]
 		r.merge(race.racers[slot], true)
+		if not free:
+			# La vista pudo mostrar antes una carrera con rumbo.
+			r.erase("heading")
 		if not r.incoming.is_empty():
 			r.incoming = r.incoming.merged({"source": seen(r.incoming.source)}, true)
 		if blend < 1.0 and not _before.is_empty():
@@ -51,6 +55,8 @@ func copy(race, blend := 1.0) -> void:
 			r.distance = lerpf(old[0], r.distance, blend)
 			r.lane = lerpf(old[1], r.lane, blend)
 			r.height = lerpf(old[2], r.height, blend)
+			if free:
+				r.heading = lerp_angle(old[3], r.heading, blend)
 	var count := racers.size()
 	for i in items.size():
 		var bits: int = race.items[i].taken

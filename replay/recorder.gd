@@ -90,6 +90,9 @@ func _input(ev) -> void:
 				_open_mode(true)
 				return
 		if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if not time_trial and Rect2(470,433,243,56).has_point(ev.position):
+				toggle_free()
+				return
 			if Rect2(534, 670, 162, 38).has_point(ev.position):
 				get_tree().change_scene_to_file("res://net/lobby.tscn")
 				return

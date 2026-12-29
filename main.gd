@@ -28,6 +28,8 @@ var wakes := []
 var twins := []
 var mixed := false
 var time_trial := false
+# Conducción libre: el rumbo decide el avance. Contrarreloj, tutorial y retos usan la normal.
+var free_run := false
 var trial = Trial.new()
 var tutorial = Tutorial.new()
 var ghost_actor: Node3D
@@ -40,6 +42,7 @@ var launch_hold := 0.0
 var rush_mix := 0.0
 var impulse_age := 1.0
 var last_boost := 0.0
+var follow_heading := 0.0
 var camera_bank := 0.0
 var surf_mix := 0.0
 var evolution_age := 1.0
@@ -146,7 +149,7 @@ func restart(state):
 		state = "racing"
 	tutorial.finished = false
 	# Entradas directas de pruebas y perfiles conservan la semilla de referencia.
-	race = Race.new(selected, difficulty, randi() if state == "count" else 0)
+	race = Race.new(selected, difficulty, randi() if state == "count" else 0, free_run)
 	for twin in twins:
 		twin.hide()
 		twin.queue_free()
@@ -221,6 +224,11 @@ func _add_twin(id: int) -> Node3D:
 	twin.scale = Vector3.ONE * RUNNER_SCALE
 	twins.append(twin)
 	return twin
+
+func toggle_free():
+	free_run = not free_run
+	effects.sound("tick")
+	ui.queue_redraw()
 
 func toggle_trial():
 	time_trial = not time_trial
@@ -316,6 +324,8 @@ func _pad_button(ev):
 		select_difficulty(difficulty + (-1 if button == JOY_BUTTON_LEFT_SHOULDER else 1))
 	elif phase == "title" and button == JOY_BUTTON_X:
 		toggle_trial()
+	elif phase == "title" and button == JOY_BUTTON_B and has_method("_open_mode") and not time_trial:
+		toggle_free()
 	elif phase == "title" and button == JOY_BUTTON_Y:
 		preview_form(preview_stage + 1)
 	elif button == JOY_BUTTON_START and phase == "title":
@@ -396,6 +406,8 @@ func _unhandled_key_input(ev):
 		mixed = not mixed
 	if phase == "title" and key == KEY_T:
 		toggle_trial()
+	if phase == "title" and key == KEY_N and has_method("_open_mode") and not time_trial:
+		toggle_free()
 	if phase == "title" and key == KEY_P:
 		start_tutorial()
 	if phase == "title" and key == KEY_O:
@@ -436,6 +448,8 @@ func command():
 		action.dive = brake
 	elif brake:
 		action.throttle = 0.0
+	if race.get("free") == true:
+		action.steer = Race.Navigation.assist(player, action.steer, Race.agility(player))
 	return action
 
 func notify_player(msg):
@@ -532,10 +546,13 @@ func advance(dt, cmd):
 						notify_player("¡Impacto en " + Hud.NAMES[race.racers[b].character] + "!")
 				"block": notify_player("¡Bloqueado!" if b == 0 else "Bloqueo de " + Hud.NAMES[race.racers[b].character])
 				"dodge": notify_player("¡Esquivado!" if b == 0 else Hud.NAMES[race.racers[b].character] + " ha esquivado")
+				"rescue": notify_player("De vuelta a la pista")
 				"finish": phase = "results"
 
 	if combo and phase == "racing":
 		notify_player(combo)
+	if race.get("free") == true and message_left <= 0.0 and Race.Navigation.wrong_way(player):
+		notify_player("Sentido contrario")
 
 func update_camera(hero, dt):
 	var s = hero.distance
@@ -597,6 +614,15 @@ func update_camera(hero, dt):
 		var focus = track.pos(s + 5.6 * (1.0 - intro), lerpf(x * lerpf(0.83, 1.0, maxf(ocean, smoothstep(3.0, 8.0, -x))) + camera_bank * (0.88 + ocean * 1.35), x, intro))
 		var pitch_down := smoothstep(1.0, 4.0, -ground) * smoothstep(0.0, 3.0, hero.height) * 0.75
 		camera.look_at(focus + Vector3.UP * (0.68 + offset - 0.22 * surf_mix - pitch_down))
+		if hero.has("heading") and phase != "count":
+			# Girar alrededor del corredor y mantener la altura de persecución.
+			var yaw: float = hero.heading
+			follow_heading = lerp_angle(follow_heading, yaw, 1.0-exp(-dt*10.0)) if dt > 0 else yaw
+			var pivot: Vector3 = track.pos(s, x)
+			camera.position = pivot + (camera.position-pivot).rotated(Vector3.UP, -follow_heading)
+			camera.global_rotate(Vector3.UP, -follow_heading)
+		else:
+			follow_heading = 0.0
 		camera.rotate_object_local(Vector3.BACK, -camera_bank * settings.values.roll * (0.092 if mode == "air" else 0.058))
 
 
@@ -628,7 +654,7 @@ func update_ghost():
 func _aim(actor, r, time, stage) -> Vector3:
 	var front = track.floor_pos(r.distance + 0.9, r.lane) - track.floor_pos(r.distance - 0.9, r.lane)
 	actor.look_at(actor.position + front)
-	actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
+	actor.rotate_object_local(Vector3.UP, - r.steer * 0.26 - r.get("heading", 0.0))
 	actor.pose(time, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
 	var mode := Race.travel_mode(r)
 	actor.pose_travel("air" if mode == "wire" else mode, clock)

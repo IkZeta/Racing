@@ -39,6 +39,8 @@ func run() -> void:
 	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	game.set_process_input(false)
+	game.set_process_unhandled_key_input(false)
 	game.set_physics_process(false)
 	var menu = game.settings
 	key(KEY_F2)
@@ -84,15 +86,25 @@ func run() -> void:
 	await process_frame
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	game.set_process_input(false)
+	game.set_process_unhandled_key_input(false)
 	menu = game.settings
 	check(menu.values.master == 7 and not game.sun.shadow_enabled,"persistencia")
+	key(KEY_N)
+	check(game.free_run, "N activa el rumbo libre")
+	button(JOY_BUTTON_B)
+	check(not game.free_run,"B cambia la conducción")
+	click(Vector2(580,460))
+	check(game.free_run,"clic activa el rumbo libre")
 	game.restart("racing")
 	key(KEY_ESCAPE)
+	check(game.phase == "paused","se detiene la carrera")
 	click(Settings.PAUSE.get_center())
+	check(menu.visible,"clic abre ajustes durante pausa")
 	var elapsed: float = game.race.elapsed
 	key(KEY_R)
 	await process_frame
-	check(menu.visible and game.phase=="paused" and game.race.elapsed==elapsed,"pausa sin reinicio")
+	check(menu.visible and game.phase=="paused" and game.race.elapsed==elapsed,"pausa sin reinicio, fase %s menú %s tiempo %.3f" % [game.phase,menu.visible,game.race.elapsed])
 	click(Settings.BUTTONS[0].get_center())
 	click(Settings.BUTTONS[2].get_center())
 	check(menu.values == Settings.DEFAULTS and game.sun.shadow_enabled and game.phase=="paused","restaurar y seguir en pausa")
