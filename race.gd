@@ -6,6 +6,10 @@ const LENGTH: = 800.0
 const LAPS := 3
 const TICK := 1.0 / 60.0
 const SNAPSHOT_VERSION := 5
+# La navegación libre añade campos. La normal conserva el estado 5, así que LAN 4 y las
+# repeticiones guardadas siguen valiendo.
+const FREE_VERSION := 6
+const Navigation = preload("res://navigation.gd")
 const Mobility = preload("res://mobility.gd")
 const PILOT_TIME := [0.0, 3.2, 5.0]
 const SKY_GATES := [Vector3(90, 11, 8), Vector3(118, 18, 8.5), Vector3(148, 13, 7)]
@@ -47,9 +51,12 @@ var elapsed: = 0.0
 var tick := 0
 var difficulty := Ai.NORMAL
 var rng_seed := 0
+# Con navegación libre el avance sale del rumbo. Sin ella, del eje de la pista.
+var free := false
 
 
-func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> void :
+func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0, free_run := false) -> void :
+	free = free_run
 	difficulty = clampi(level, Ai.EASY, Ai.HARD)
 	rng_seed = race_seed
 	for i in range(ELEMENTS.size()):
@@ -61,6 +68,8 @@ func _init(selected: int = 0, level: int = Ai.NORMAL, race_seed: int = 0) -> voi
 			"attack_cd": 0.0, "dash_cd": 0.0, "guard": 0.0, "finish": 0.0,
 			"block_cd": 0.0, "incoming": {}, "travel_left": 0.0, "wire": {}, "piloting": false, "depth": 0.0
 		})
+		if free:
+			racers[i].merge(Navigation.fields(racers[i].distance))
 
 
 	for sector in range(8):
@@ -175,7 +184,7 @@ static func clean_order(raw: Variant) -> Dictionary:
 # Todo lo que necesita la simulación para continuar. Los objetos fijos salen de _init
 # y los eventos ya emitidos no se incluyen.
 func snapshot() -> Dictionary:
-	return {"version": SNAPSHOT_VERSION, "tick": tick, "elapsed": elapsed,
+	return {"version": FREE_VERSION if free else SNAPSHOT_VERSION, "tick": tick, "elapsed": elapsed,
 		"difficulty": difficulty, "seed": rng_seed, "racers": racers.duplicate(true),
 		"taken": items.map(func(item): return item.taken)}
 
@@ -188,6 +197,7 @@ func restore(data: Variant) -> bool:
 	elapsed = data.elapsed
 	difficulty = data.difficulty
 	rng_seed = data.seed
+	free = data.version == FREE_VERSION
 	racers = data.racers.duplicate(true)
 	for i in items.size():
 		items[i].taken = data.taken[i]
@@ -196,7 +206,7 @@ func restore(data: Variant) -> bool:
 
 
 func _valid_snapshot(data: Variant) -> bool:
-	if not _same_shape(data, snapshot()) or data.version != SNAPSHOT_VERSION \
+	if not _same_shape(data, snapshot()) or data.version not in [SNAPSHOT_VERSION, FREE_VERSION] \
 			or data.tick < 0 or data.elapsed < 0.0 \
 			or data.difficulty < Ai.EASY or data.difficulty > Ai.HARD \
 			or data.racers.size() != racers.size() or data.taken.size() != items.size():
@@ -204,11 +214,17 @@ func _valid_snapshot(data: Variant) -> bool:
 	for taken in data.taken:
 		if not taken is int or taken < 0 or taken >= 1 << racers.size():
 			return false
-	return data.racers.all(_valid_racer)
+	var with_heading: bool = data.version == FREE_VERSION
+	var model: Dictionary = racers[0].duplicate()
+	for key in Navigation.fields(0.0):
+		model.erase(key)
+	if with_heading:
+		model.merge(Navigation.fields(0.0))
+	return data.racers.all(func(r): return _valid_racer(r, model) and (not with_heading or Navigation.valid(r, FINISH)))
 
 
-func _valid_racer(r: Variant) -> bool:
-	if not _same_shape(r, racers[0]) or r.character < 0 or r.character >= ELEMENTS.size() \
+func _valid_racer(r: Variant, model: Dictionary) -> bool:
+	if not _same_shape(r, model) or r.character < 0 or r.character >= ELEMENTS.size() \
 			or r.stage < 0 or r.stage > 2 or r.distance < 0.0 or r.distance > FINISH \
 			or r.lane < left_edge(r.distance) or r.lane > right_edge(r.distance) or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 \
 			or r.travel_left > (PILOT_TIME[r.stage] if r.piloting else TRAVEL_DURATION[r.stage]) or r.speed < 0.0 or r.height < 0.0 or r.finish < 0.0:
@@ -497,7 +513,9 @@ func _hit(source: int, target: int, duration: float) -> void :
 
 func _move(i: int, dt: float, cmd: Dictionary) -> void :
 	var r: Dictionary = racers[i]
-	if not r.wire.is_empty():
+	var on_wire: bool = not r.wire.is_empty()
+	var step := Vector2.ZERO
+	if on_wire:
 		# La altura y el carril también se simulan en el servidor y en las repeticiones.
 		var t := wire_progress(r)
 		var up := smoothstep(0.0, 0.23, t)
@@ -506,6 +524,8 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		r.height = lerpf(r.wire.height, WIRE_HEIGHT, up) * (1.0 - down)
 		r.vertical = 0.0
 		r.steer = 0.0
+		if free:
+			r.heading = 0.0
 		if r.travel_left <= 0.000001:
 			r.wire = {}
 			if r.stage == 2:
@@ -518,12 +538,8 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		var steer: = clampf(cmd.get("steer", 0.0), -1.0, 1.0)
 		var mode := travel_mode(r)
 		var surf: bool = mode == "water" and r.vertical == 0.0
-		var lateral := 11.0 if r.character == 7 else 9.0
+		var lateral := agility(r)
 		r.steer = move_toward(r.steer, steer, (15.0 if surf else 10.0) * dt)
-		if right_edge(r.distance) > EDGE:
-			lateral = 17.0 if surf or mode == "air" else 14.0
-		elif surf:
-			lateral = 12.0
 		var axis := float(cmd.get("rise", false)) - float(cmd.get("dive", false))
 		if mode in ["air", "dig"] and not r.piloting and axis != 0.0:
 			r.piloting = true
@@ -547,11 +563,18 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 					r.vertical = 0.0
 			if r.height == 0.0:
 				r.vertical = 0.0
+		var offset: float = r.steer * lateral * dt
+		if free:
+			step = Navigation.advance(r, r.steer, lateral, dt)
+			offset = step.y
+		var wanted: float = r.lane + offset
 		# Después de la altura: el salto cuenta desde el mismo tick en que despega.
 		if r.depth > 0 and r.lane < 0 and branch_island(r.distance) > 0:
-			_tunnel(r, r.steer * lateral * dt, dt)
+			_tunnel(r, offset, dt)
 		else:
-			_shift_lane(r, r.steer * lateral * dt)
+			_shift_lane(r, offset)
+		if free and absf(wanted - r.lane) > 0.000001:
+			Navigation.scrape(r, signf(wanted - r.lane), dt)
 	var top: float = 22.0 + r.stage * 1.5
 	if lagoon(r):
 		top *= 1.10 if travel_mode(r) == "water" else 0.87
@@ -564,8 +587,12 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 	if r.stage < 2 and r.speed > 2.0:
 		r.energy = minf(100.0, r.energy + 2.7 * dt)
 	var before: float = r.distance
-	var travel: float = r.speed * dt
-	r.distance = minf(FINISH, before + travel)
+	var travel: float = step.x if free and not on_wire else r.speed * dt
+	r.distance = clampf(before + travel, 0.0, FINISH)
+	if travel < 0.0 and r.lane > SHORE and right_edge(r.distance) <= SHORE + WALL_GAP:
+		# Al volver atrás por el mar, el principio de la bahía es una pared.
+		r.distance = before
+		r.speed *= 0.5
 	if r.lane > SHORE and r.height > 0.0:
 		# El nivel del agua cambia al avanzar. En el aire se conserva la altura absoluta.
 		r.height = maxf(0.0, r.height + sea_drop(r.distance) - sea_drop(before))
@@ -581,7 +608,8 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 			if before < lap + gate.x and r.distance >= lap + gate.x and Vector2(r.lane - gate.y, r.height - gate.z).length() < 2.45:
 				r.boost = maxf(r.boost, 0.8)
 				_event("charge", i, i)
-	if floori(before / LENGTH) != floori(r.distance / LENGTH):
+	# Cruzar la meta de ida y vuelta no repone los objetos.
+	if floori(before / LENGTH) < floori(r.distance / LENGTH) and (not free or r.distance > r.best):
 		for item in items:
 			item.taken &= ~ (1 << i)
 	_cross_items(i, before)
@@ -589,6 +617,13 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		r.finish = elapsed + dt * (FINISH - before) / travel
 		r.speed = 0.0
 		_event("finish", i, i)
+	if free and Navigation.track_progress(r, cmd.get("throttle", 0.0) > 0.3 and r.finish == 0.0, dt) == "rescue":
+		for key in ["height", "vertical", "depth", "travel_left"]:
+			r[key] = 0.0
+		r.piloting = false
+		r.wire = {}
+		r.guard = maxf(r.guard, 1.5)
+		_event("rescue", i, i)
 
 
 func _cross_items(i: int, before: float) -> void :
@@ -622,6 +657,25 @@ func _cross_items(i: int, before: float) -> void :
 			r.energy = minf(100.0, r.energy + (22.0 if r.character == 10 else 15.0))
 		item.taken |= 1 << i
 		_event("pickup", i, i)
+
+
+# Agilidad lateral en m/s según la superficie y la modalidad. Con navegación libre
+# decide cuánto se gira.
+static func agility(r: Dictionary) -> float:
+	var mode := travel_mode(r)
+	var surf: bool = mode == "water" and r.vertical == 0.0
+	if right_edge(r.distance) > EDGE:
+		return 17.0 if surf or mode == "air" else 14.0
+	if surf:
+		return 12.0
+	return 11.0 if r.character == 7 else 9.0
+
+
+# Giro para ir hacia un carril con las reglas de esta carrera.
+func aim(r: Dictionary, lane: float) -> float:
+	if free:
+		return Navigation.steer_to(r, lane, agility(r))
+	return clampf((lane - r.lane) * 1.4, -1.0, 1.0)
 
 
 func _ai(i: int, lead: float) -> Dictionary:

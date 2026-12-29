@@ -16,6 +16,10 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 La distribución privada local incluye los tres modelos con proporciones distintas por edad. El repositorio conserva las criaturas de Godot y admite los modelos opcionales de forma local. El protocolo LAN es 4 y el estado de carrera es 5. Usa la misma versión en ambos equipos.
 
+### Conducción libre
+
+N o L3 en el título activa la [conducción libre](navigation.md): el rumbo decide hacia dónde se avanza y se puede ir en cualquier dirección. Las carreras normales, las repeticiones guardadas y LAN 4 no cambian.
+
 ### Bahía del Faro
 
 Entre los metros 60 y 196, sigue por asfalto o salta por la derecha para [entrar a la bahía](roadmap/capturas/pre6/orilla.png). El agua queda hasta 4 m más abajo, así que hay que saltar o volar para bajar. Busca los tres orbes y vuelve a tierra por la salida, donde el agua sube al nivel de la carretera. Antes de ella el acantilado cierra el paso salvo a un salto más alto que él. Las especies con [surf](roadmap/capturas/pre6/surf.png) ganan velocidad en el agua a partir de la etapa juvenil. Las demás pueden cruzar con una penalización. La salida se estrecha progresivamente.
@@ -53,6 +57,7 @@ En el menú, pulsa V o Y en el mando o elige una etapa con el ratón. Todas las 
 | Dificultad en el menú | Q/E o clic en el nivel | LB/RB |
 | Seleccionar o girar | A/D o ←/→ | Stick izquierdo o cruceta horizontal |
 | Contrarreloj en el menú | T | X |
+| Conducción normal o libre en el menú | N | L3 |
 | Cambiar controles en el menú | O | Back |
 | Práctica en el menú | P | Start |
 | Empezar o repetir desde resultados | Intro | A |

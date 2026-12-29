@@ -87,7 +87,7 @@ static func decide(race, i: int, lead: float) -> Dictionary:
 			"dodge":
 				lane = _dodge_lane(race, r, lane)
 	return {
-		"steer": clampf((lane - r.lane) * 1.4, -1.0, 1.0),
+		"steer": race.aim(r, lane),
 		"throttle": lerpf(profile.throttle, 1.0, urgency),
 		"jump": jump, "dash": dash, "evolve": evolve, "attack": attack, "block": block
 	}

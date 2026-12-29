@@ -26,6 +26,8 @@ var wakes := []
 var twins := []
 var mixed := false
 var time_trial := false
+# Conducción libre: el rumbo decide el avance. Contrarreloj, tutorial y retos usan la normal.
+var free_run := false
 var trial = Trial.new()
 var tutorial = Tutorial.new()
 var ghost_actor: Node3D
@@ -141,7 +143,7 @@ func restart(state):
 		state = "racing"
 	tutorial.finished = false
 	# Entradas directas de pruebas y perfiles conservan la semilla de referencia.
-	race = Race.new(selected, difficulty, randi() if state == "count" else 0)
+	race = Race.new(selected, difficulty, randi() if state == "count" else 0, free_run)
 	for twin in twins:
 		twin.hide()
 		twin.queue_free()
@@ -215,6 +217,11 @@ func _add_twin(id: int) -> Node3D:
 	twin.scale = Vector3.ONE * RUNNER_SCALE
 	twins.append(twin)
 	return twin
+
+func toggle_free():
+	free_run = not free_run
+	effects.sound("tick")
+	ui.queue_redraw()
 
 func toggle_trial():
 	time_trial = not time_trial
@@ -308,6 +315,8 @@ func _pad_button(ev):
 		select_difficulty(difficulty + (-1 if button == JOY_BUTTON_LEFT_SHOULDER else 1))
 	elif phase == "title" and button == JOY_BUTTON_X:
 		toggle_trial()
+	elif phase == "title" and button == JOY_BUTTON_LEFT_STICK:
+		toggle_free()
 	elif phase == "title" and button == JOY_BUTTON_Y:
 		preview_form(preview_stage + 1)
 	elif button == JOY_BUTTON_START and phase == "title":
@@ -388,6 +397,8 @@ func _unhandled_key_input(ev):
 		mixed = not mixed
 	if phase == "title" and key == KEY_T:
 		toggle_trial()
+	if phase == "title" and key == KEY_N:
+		toggle_free()
 	if phase == "title" and key == KEY_P:
 		start_tutorial()
 	if phase == "title" and key == KEY_O:
@@ -428,6 +439,8 @@ func command():
 		action.dive = brake
 	elif brake:
 		action.throttle = 0.0
+	if race.get("free") == true:
+		action.steer = Race.Navigation.assist(player, action.steer, Race.agility(player))
 	return action
 
 func notify_player(msg):
@@ -515,10 +528,13 @@ func advance(dt, cmd):
 						notify_player("¡Impacto en " + Hud.NAMES[race.racers[b].character] + "!")
 				"block": notify_player("¡Bloqueado!" if b == 0 else "Bloqueo de " + Hud.NAMES[race.racers[b].character])
 				"dodge": notify_player("¡Esquivado!" if b == 0 else Hud.NAMES[race.racers[b].character] + " ha esquivado")
+				"rescue": notify_player("De vuelta a la pista")
 				"finish": phase = "results"
 
 	if combo and phase == "racing":
 		notify_player(combo)
+	if race.get("free") == true and message_left <= 0.0 and Race.Navigation.wrong_way(player):
+		notify_player("Sentido contrario")
 
 func update_camera(hero, dt):
 	var s = hero.distance
@@ -601,7 +617,7 @@ func update_ghost():
 func _aim(actor, r, time, stage) -> Vector3:
 	var front = track.floor_pos(r.distance + 0.9, r.lane) - track.floor_pos(r.distance - 0.9, r.lane)
 	actor.look_at(actor.position + front)
-	actor.rotate_object_local(Vector3.UP, - r.steer * 0.26)
+	actor.rotate_object_local(Vector3.UP, - r.steer * 0.26 - r.get("heading", 0.0))
 	actor.pose(time, r.speed, r.height > 0.01, r.steer, stage, r.boost > 0, r.stun > 0)
 	var mode := Race.travel_mode(r)
 	actor.pose_travel("air" if mode == "wire" else mode, clock)

@@ -71,6 +71,7 @@ func title():
 	else:
 		text_at(70, 399, "G    Parrilla   /   " + ("6 parejas" if game.mixed else "12 especies"), 17, AQUA)
 		text_at(330, 399, ("X" if game.show_pad else "T") + "    Contrarreloj", 17, AQUA)
+		text_at(490, 399, ("L3" if game.show_pad else "N") + "    Conducción   /   " + ("Libre" if game.free_run else "Normal"), 17, SUN if game.free_run else AQUA)
 	var pulse = sin(game.clock * 3.0) * 3
 	plate(63, 431 + pulse, 388, 72, INK, 16)
 	plate(63, 425 + pulse, 388, 72, SUN, 16)
