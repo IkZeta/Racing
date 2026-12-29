@@ -20,6 +20,42 @@ const FORMS_RECT := Rect2(803, 648, 420, 40)
 const FORM_WIDTH := FORMS_RECT.size.x / 3.0
 var game
 
+# Trozos del HUD que casi no cambian. Cada uno es un lienzo propio que solo se
+# redibuja cuando cambia key, en vez de repetir todos sus trazos en cada paso.
+var _pieces := {}
+var _part := Callable()
+
+func cached(id, key, paint: Callable, behind := false):
+	if not _pieces.has(id):
+		if _pieces.is_empty():
+			# draw se emite antes de _draw. Al acabar se oculta lo que no se haya pedido:
+			# ocultar y mostrar un lienzo en el mismo paso obligaría a redibujarlo.
+			draw.connect(func():
+				for piece in _pieces.values():
+					piece.used = false
+				_sweep.call_deferred())
+		var node = load("res://hud.gd").new()
+		node.game = game
+		node.mouse_filter = MOUSE_FILTER_IGNORE
+		node.show_behind_parent = behind
+		add_child(node)
+		_pieces[id] = {"node": node, "key": null, "used": false}
+		# La marca propia queda encima aunque las demás se creen después.
+		if _pieces.has("mark0"):
+			_pieces.mark0.node.move_to_front()
+	var piece = _pieces[id]
+	piece.used = true
+	piece.node.show()
+	# Al volver a mostrarse se repinta sin pasar por aquí: debe usar los datos de ahora.
+	piece.node._part = paint
+	if piece.key != key:
+		piece.key = key
+		piece.node.queue_redraw()
+
+func _sweep():
+	for piece in _pieces.values():
+		piece.node.visible = piece.used
+
 func text_at(x, y, value, px, color = WHITE, font = BOLD, border = 0):
 	var p = Vector2(x, y)
 	if border:
@@ -156,6 +192,9 @@ func portrait(p):
 	draw_set_transform(Vector2.ZERO)
 
 func identity(p):
+	cached("identity", [p.character, p.stage, int(p.energy), key_of("evolve")], func(): _pieces.identity.node.paint_identity(p))
+
+func paint_identity(p):
 	var tint = COLORS[p.character]
 	var ready_now = p.stage < 2 and p.energy >= 100
 	var pct = 1.0 if p.stage == 2 else clampf(p.energy / 100.0, 0, 1)
@@ -181,19 +220,10 @@ func speedometer(p):
 	var sweep = PI * 1.3
 	var angle = start + sweep * clampf(speed / 120.0, 0, 1)
 	var tint = SUN if p.boost > 0 else AQUA
+	cached("dial", 0, func(): _pieces.dial.node.paint_dial(start, sweep), true)
 	draw_set_transform(Vector2(111, 612))
-	disc(Vector2.ZERO, 84, GLASS)
-	draw_arc(Vector2.ZERO, 81, start, start + sweep, 72, WHITE, 2, true)
-	draw_arc(Vector2.ZERO, 75, start, start + sweep, 72, Color("40567c"), 6, true)
 	draw_arc(Vector2.ZERO, 75, start, angle, 72, tint, 6, true)
-	disc(Vector2.ZERO, 34, Color("22446a"))
 	draw_arc(Vector2.ZERO, 36, start, angle, 48, tint, 3, true)
-	for i in 31:
-		var d = Vector2.from_angle(start + sweep * i / 30)
-		var major = i % 5 == 0
-		draw_line(d * 69, d * (58 if major else 64), WHITE if i < 25 else Color("ff8867"), 3 if major else 1.5, true)
-		if major:
-			center(d.x * 47, d.y * 47 + 4, str(i * 4), 11)
 	var axis = Vector2.from_angle(angle)
 	draw_colored_polygon([axis * 70, axis.orthogonal() * 6, -axis * 15, -axis.orthogonal() * 6], Color("ff633d"))
 	draw_line(Vector2.ZERO, axis * 65, SUN, 2, true)
@@ -206,7 +236,25 @@ func speedometer(p):
 	center(94, 682, str(speed), 45)
 	text_at(145, 678, "km/h", 17, tint, SPEED)
 
+func paint_dial(start, sweep):
+	draw_set_transform(Vector2(111, 612))
+	disc(Vector2.ZERO, 84, GLASS)
+	draw_arc(Vector2.ZERO, 81, start, start + sweep, 72, WHITE, 2, true)
+	draw_arc(Vector2.ZERO, 75, start, start + sweep, 72, Color("40567c"), 6, true)
+	disc(Vector2.ZERO, 34, Color("22446a"))
+	for i in 31:
+		var d = Vector2.from_angle(start + sweep * i / 30)
+		var major = i % 5 == 0
+		draw_line(d * 69, d * (58 if major else 64), WHITE if i < 25 else Color("ff8867"), 3 if major else 1.5, true)
+		if major:
+			center(d.x * 47, d.y * 47 + 4, str(i * 4), 11)
+
 func ability(x, action, label, seconds, duration, tint):
+	# La recarga avanza en pasos de 0,05 s.
+	var left = ceilf(seconds * 20.0) / 20.0
+	cached(action, [x, label, left, duration, key_of(action)], func(): _pieces[action].node.paint_ability(x, action, label, left, duration, tint))
+
+func paint_ability(x, action, label, seconds, duration, tint):
 	var key = key_of(action)
 	var ready_now = seconds <= 0
 	var color = tint if ready_now else Color("bad0e4")
@@ -324,10 +372,16 @@ func race_progress():
 	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / sim.FINISH, 0, 1), 48), SUN, 6)
 	if game.trial.ghost:
 		draw_circle(Vector2(443 + 394 * clampf(game.trial.ghost.racers[0].distance / sim.FINISH, 0, 1), 48), 7, Color(1, 1, 1, 0.6))
+	# Cada marca se pinta una vez y después solo se desplaza.
 	for i in range(0 if game.time_trial else sim.racers.size() - 1, -1, -1):
-		var pt = Vector2(443 + 394 * clampf(sim.racers[i].distance / sim.FINISH, 0, 1), 48)
-		draw_circle(pt, 10 if i == 0 else 8, INK)
-		draw_circle(pt, 7 if i == 0 else 5, game.colors[i])
+		var id := "mark%d" % i
+		cached(id, game.colors[i], func(): _pieces[id].node.paint_mark(i))
+		_pieces[id].node.position = Vector2(443 + 394 * clampf(sim.racers[i].distance / sim.FINISH, 0, 1), 48)
+
+
+func paint_mark(i):
+	draw_circle(Vector2.ZERO, 10 if i == 0 else 8, INK)
+	draw_circle(Vector2.ZERO, 7 if i == 0 else 5, game.colors[i])
 
 
 func lesson_panel():
@@ -497,7 +551,9 @@ func results():
 	center(640, 605, options, fit(options, 20, 565), AQUA, BOLD)
 
 func _draw():
-	if game.phase == "title":
+	if _part.is_valid():
+		_part.call()
+	elif game.phase == "title":
 		title()
 		if game.controls_menu.visible:
 			game.controls_menu.paint(self)
