@@ -17,3 +17,9 @@ Revisa las asignaciones en roadmap/README.md. Puedes implementar simulación, IA
 ## Seguimiento opcional
 
 En una sesión abierta con soporte para /loop, el usuario puede activar una revisión cada 20 minutos con el comando del roadmap. No crees temporizadores adicionales en cada iteración. El seguimiento termina cuando la sesión deja de ejecutarse.
+
+## Pre8 · Coordinación de entregas
+
+Codex Local ha iniciado tres sesiones independientes de Claude Code para T072 (claude/bahia-pre8, coast_art.gd), T073 (claude/animacion-pre8, runner.gd y adult_skin.gd) y T074 (claude/bosque-pre8, cherry_art.gd). Incluyen pruebas específicas. Esta ampliación del reparto de arte prevalece sobre Pre7. No duplicar estas ramas. T061 y T067 mantienen sus áreas y se integran tras revisar la entrega. T065 y T066 siguen en la cola de Claude. Codex integra y asume T070, T071, T075 y T076.
+
+En este equipo, usar Godot con `--headless --audio-driver Dummy` en pruebas, importaciones y exportaciones. Las capturas con GPU solo se permiten en un escritorio aislado sin activarlo. Nunca abrir ventanas de juego sobre el trabajo del usuario, ni siquiera brevemente.
