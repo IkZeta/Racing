@@ -8,7 +8,7 @@ godot --path . res://replay/replay.tscn     # ver la más reciente
 godot --path . res://replay/replay.tscn -- --repeticion=/ruta/carrera.rafaga
 ```
 
-En `recorder.tscn`, pulsa V en la clasificación para ver la carrera que acabas de terminar. Las repeticiones se guardan en `user://repeticiones` (en Windows, `%APPDATA%\Godot\app_userdata\Ráfaga — Copa del Alba\repeticiones`). También se puede arrastrar un archivo a la ventana. Si no hay ninguna, el reproductor simula una carrera de muestra solo con IA.
+En `recorder.tscn`, pulsa V en la clasificación para ver la carrera que acabas de terminar. Las repeticiones se guardan en `user://repeticiones-pre8` (en Windows, `%APPDATA%\Godot\app_userdata\Ráfaga — Copa del Alba\repeticiones-pre8`). También se puede arrastrar un archivo a la ventana. Si no hay ninguna, el reproductor simula una carrera de muestra solo con IA.
 
 | Acción | Teclado | Mando | Ratón |
 |---|---|---|---|

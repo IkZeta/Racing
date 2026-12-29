@@ -18,7 +18,7 @@ def main():
     with tempfile.TemporaryDirectory(dir=build) as temp:
         dest = Path(temp)
         for args in (["--import"], ["--export-release", "Windows Desktop", str(dest / "Rafaga.exe")]):
-            subprocess.run([godot, "--headless", *args], cwd=ROOT, check=True, timeout=180)
+            subprocess.run([godot, "--headless", "--audio-driver", "Dummy", *args], cwd=ROOT, check=True, timeout=180)
         with zipfile.ZipFile(dest / name, "w") as archive:
             for file in ("Rafaga.exe", "Rafaga.pck"):
                 archive.writestr(zipfile.ZipInfo(file), (dest / file).read_bytes(), zipfile.ZIP_DEFLATED)

@@ -61,3 +61,15 @@ Pasaron 40 comprobaciones del código público, incluidas las autopruebas del ar
 SHA-256 del ZIP privado
 
     ceaf3ad298081e308f5ffbcc10617e5e10903c91b3fc5cba62d634d4aa997b2a
+
+## Pre8 · Windows x64
+
+Integración 18dd2ee. Se mantiene la copia privada fuera del repositorio. SHA-256 del archivo local Rafaga-Pre8-Tripo-Windows-x64.zip
+
+```text
+a2a60cbeeb0d6ce1fc30c2bdd1eaa7701eb57782db0177c6a1bf0854b1c47a9b
+```
+
+Godot 4.7.2. Se han probado la restauración, la clasificación y la red local. Bajo carga concurrente se repitieron aparte pruebas que llegaron al límite de tiempo, entre ellas ENet y el cambio de escena. Se mantuvieron las comprobaciones funcionales. El ejecutable exportado abre y cierra los ajustes, inicia, pausa, reanuda, reinicia y completa tres vueltas con doce corredores. La señal se ha comprobado con Dummy. Se han verificado las nueve variantes y capturas con los tres modelos locales, la bahía, el bosque, el impulso y el menú a 720p en la RTX 4060 Ti, sin activar el escritorio de pruebas.
+
+La conducción libre es opcional, con ocho puertas por vuelta y recuperación tras ocho segundos sin progresar al acelerar. El circuito conserva sus límites. La red local sigue en conducción normal. No se ha medido el rendimiento de esta versión, ni se ha probado un mando físico o audio en altavoces.

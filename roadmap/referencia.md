@@ -24,3 +24,9 @@ A los 20,80–21,30 s el vuelo se separa a la izquierda mientras el camino sigue
 La referencia mantiene identidad y progreso arriba a la izquierda, tramo y metros arriba a la derecha, velocidad abajo a la izquierda y habilidad abajo a la derecha. La parte central muestra avisos breves. En Ráfaga hay además doce puestos, vueltas, ataque y defensa. Compactar las acciones secundarias y priorizar el aviso de impacto sobre los efectos.
 
 Las secuencias muestran recogida en línea, evolución y cambios de superficie. Los cortes de montaje y el velocímetro del vídeo no demuestran una física concreta ni una carrera completa. Conservar tres vueltas, control directo, escala 0,7 y reglas de combate. Comparar con las mismas posiciones, resolución y semilla, sin atribuir a la GTX 1050 Ti mediciones de otra tarjeta.
+
+## Comparación de Pre8
+
+Muestreo distribuido de los 40 s y secuencias cortas a mayor frecuencia. En 3,60–3,93 s el anillo queda por delante del corredor y se disipa antes que las líneas. A 5,03–6,03 s la energía converge y vuelve a expandirse. En 10,97–12,30 s hay tres tiempos distintos, con sombra separada, impacto y doble estela. A 20,80–21,80 s el vuelo deja la carretera a un lado y abre el horizonte. De 24 a 30 s aparecen pétalos y estelas de color.
+
+Se probaron la cámara de vuelo, las dos clases de aro, el faro como referencia de la salida de la bahía, las espirales sobre el personaje, el contacto y el planeo. Se mantienen los personajes de Ráfaga y la geometría del circuito de 800 m. En el vídeo se ve una bahía más abierta y vegetación más densa. La conducción libre ya permite girar dentro de los límites del circuito. La comparación usa vistas de carrera concretas y no mide la fluidez ni la equivalencia del trazado completo.

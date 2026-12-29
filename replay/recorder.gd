@@ -46,6 +46,13 @@ func _open_mode(replay: bool) -> void:
 
 
 func _unhandled_key_input(ev) -> void:
+	if focused and settings.visible:
+		settings.handle(ev)
+		return
+	if focused and not controls_menu.visible and phase in ["title","paused"] and ev.pressed and not ev.echo and ev.keycode == KEY_F2:
+		show_pad = false
+		settings.open()
+		return
 	if focused and not controls_menu.visible and ev.pressed and not ev.echo:
 		if phase == "title" and ev.keycode == KEY_L:
 			get_tree().change_scene_to_file("res://net/lobby.tscn")
@@ -60,6 +67,17 @@ func _unhandled_key_input(ev) -> void:
 
 
 func _input(ev) -> void:
+	if focused and settings.visible:
+		if not ev is InputEventKey:
+			settings.handle(ev)
+		return
+	if focused and not controls_menu.visible and phase in ["title","paused"]:
+		var rect: Rect2 = settings.TITLE if phase == "title" else settings.PAUSE
+		var pad: bool = ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_LEFT_STICK
+		if pad or (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and rect.has_point(ev.position)):
+			show_pad = pad
+			settings.open()
+			return
 	if focused and not controls_menu.visible:
 		if ev is InputEventJoypadButton and ev.pressed:
 			if phase == "title" and ev.button_index == JOY_BUTTON_RIGHT_STICK:
@@ -72,6 +90,9 @@ func _input(ev) -> void:
 				_open_mode(true)
 				return
 		if phase == "title" and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			if not time_trial and Rect2(470,433,243,56).has_point(ev.position):
+				toggle_free()
+				return
 			if Rect2(534, 670, 162, 38).has_point(ev.position):
 				get_tree().change_scene_to_file("res://net/lobby.tscn")
 				return

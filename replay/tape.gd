@@ -3,7 +3,7 @@ extends RefCounted
 # La IA no se guarda, se recalcula. Una huella cada CHECK_EVERY ticks permite avisar
 # si las reglas o la IA han cambiado desde que se grabó.
 const Race = preload("res://race.gd")
-const FOLDER := "user://repeticiones"
+const FOLDER := "user://repeticiones-pre8"
 const EXTENSION := "rafaga"
 const VERSION := 1
 const MAX_TICKS := 36000

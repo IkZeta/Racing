@@ -165,14 +165,14 @@ func check_invalid() -> void:
 	normal.racers[0].heading = 0.5
 	check(not race.restore(normal), "una carrera normal no admite rumbo")
 	check(race.restore(good), "acepta el estado bueno")
-	# La carrera normal conserva el estado 5 de Pre7: LAN 4 y repeticiones guardadas.
+	# La conducción normal mantiene los campos de los corredores de Pre7.
 	normal = Race.new().snapshot()
-	check(normal.version == 5 and normal.keys() == ["version", "tick", "elapsed", "difficulty", "seed", "racers", "taken"], "el estado normal no cambia")
+	check(normal.version == Race.SNAPSHOT_VERSION and normal.keys() == ["version", "tick", "elapsed", "difficulty", "seed", "racers", "taken"], "el estado normal no cambia")
 	check(normal.racers[0].keys() == PRE7, "ni los campos de sus corredores")
 	check(race.restore(normal) and not race.free and race.restore(good) and race.free, "se puede pasar de un modo a otro")
-	normal.version = 6
+	normal.version = Race.FREE_VERSION
 	check(not race.restore(normal), "un estado libre necesita rumbo")
-	good.version = 5
+	good.version = Race.SNAPSHOT_VERSION
 	check(not race.restore(good), "y uno normal no lo admite")
 
 
@@ -206,9 +206,11 @@ func check_game() -> void:
 	var me: Dictionary = game.race.racers[0]
 	me.merge({"distance": 300.0, "speed": 20.0, "best": 300.0, "gate": 3}, true)
 	game.update_view(0.0)
+	var cam_ahead: Vector3 = -game.camera.global_basis.z
 	var ahead: Vector3 = -game.actors[0].global_basis.z
 	me.heading = PI
 	game.update_view(0.0)
+	check(cam_ahead.dot(-game.camera.global_basis.z) < -0.75, "la cámara gira con el corredor")
 	check(ahead.normalized().dot(-game.actors[0].global_basis.z.normalized()) < -0.99, "el modelo mira hacia donde corre")
 	game.advance(1.0 / 60.0, {"throttle": 1.0})
 	check(game.message == "Sentido contrario", "avisa del sentido contrario")
