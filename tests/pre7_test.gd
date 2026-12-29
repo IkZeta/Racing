@@ -9,6 +9,9 @@ func run() -> void:
 		var order := {}
 		order[action] = true
 		check(Protocol.decode_order(Protocol.encode_order(order))[action], "orden vertical en LAN")
+	var normal := Race.new(1)
+	normal.advance_tick({0: {"throttle": 1.0}})
+	check(normal.racers[0].dash_cd == 0.0, "la conducción normal mantiene listo el impulso")
 	for character in [1, 4, 11]:
 		var sim := Race.new(character)
 		var r: Dictionary = sim.racers[0]

@@ -298,8 +298,6 @@ static func lagoon(r: Dictionary) -> bool:
 	return r.lane > SHORE and r.height == 0.0
 
 
-# La altura se mide sobre la superficie que hay debajo: carretera hasta SHORE y agua
-# después. Al cruzar se convierte para que la altura absoluta no cambie.
 # Cruzar bajo las raíces entre la calzada y el puente. Si termina el impulso
 # dentro de la isleta, guiar hacia la boca más cercana antes de salir.
 static func under_roots(r: Dictionary) -> bool:
@@ -322,6 +320,7 @@ static func _tunnel(r: Dictionary, offset: float, dt: float) -> void:
 		r.vertical = minf(0.0, r.vertical) if r.depth <= 1.1 else r.vertical
 
 
+# Al cruzar el borde se conserva la altura absoluta y cambia la superficie de referencia.
 static func _shift_lane(r: Dictionary, offset: float) -> void:
 	var edge := right_edge(r.distance)
 	var drop := sea_drop(r.distance)
@@ -529,7 +528,7 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		if mode in ["air", "dig"] and not r.piloting and axis != 0.0:
 			r.piloting = true
 			r.travel_left += PILOT_TIME[r.stage] - TRAVEL_DURATION[r.stage]
-		r.dash_cd = maxf(r.dash_cd, r.travel_left + 1.5)
+			r.dash_cd = maxf(r.dash_cd, r.travel_left + 1.5)
 		if (r.piloting and mode in ["air", "dig"]) or r.depth > 0.0:
 			var kind := "dig" if r.depth > 0.0 else mode
 			lateral = maxf(lateral, Mobility.lateral(kind, r))
