@@ -73,6 +73,8 @@ Las pruebas de red se ejecutan de una en una antes del lote paralelo. Conservan 
 
 Las pruebas bay_test y pre6_test cubren el cambio de superficie en ambos sentidos, la vuelta gradual a tierra, la restauración y la navegación entre escenas. Para capturar las vistas de 720p usa Godot con --resolution 1280x720 --script tests/pre6_test.gd -- --captures.
 
+Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin salto con los doce personajes, caída balística, entrada en vuelo, pared al volver, salida nivelada, restauración en plena caída y salto de la IA. `height` se mide sobre la superficie que hay debajo. Para obtener la altura respecto a la carretera en el mar (`lane > SHORE`) hay que restar `sea_drop(distance)`.
+
 ## Circuito de práctica
 
 `tests/practice_test.gd` supera los cuatro retos de `practice/` con todos los personajes admitidos y comprueba que no se ganan sin su modalidad. También prueba menú, reinicio, medallas y archivo guardado, en una ruta propia de `user://`. Reglas y límites en `practice/README.md`.

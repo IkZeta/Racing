@@ -8,7 +8,7 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 ## 0.2 Pre6
 
-Entre los metros 60 y 196, sigue por asfalto o gira a la derecha para [entrar a la bahía](roadmap/capturas/pre6/orilla.png). Cruza la orilla en ambos sentidos, busca los tres orbes y vuelve a tierra antes de las boyas rojas. Las especies con [surf](roadmap/capturas/pre6/surf.png) ganan velocidad en el agua a partir de la etapa juvenil. Las demás pueden cruzar con una penalización. La salida se estrecha progresivamente.
+Entre los metros 60 y 196, sigue por asfalto o salta por la derecha para [entrar a la bahía](roadmap/capturas/pre6/orilla.png). El agua queda hasta 4 m más abajo, así que hay que saltar o volar para bajar. Busca los tres orbes y vuelve a tierra por la salida, donde el agua sube al nivel de la carretera. Antes de ella el acantilado cierra el paso salvo a un salto más alto que él. Las especies con [surf](roadmap/capturas/pre6/surf.png) ganan velocidad en el agua a partir de la etapa juvenil. Las demás pueden cruzar con una penalización. La salida se estrecha progresivamente.
 
 En LAN usa la misma versión en ambos equipos. Las repeticiones de desarrollo anteriores al cambio de trazado usan un estado incompatible. Se conservan en disco.
 

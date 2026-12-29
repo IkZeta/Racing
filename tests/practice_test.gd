@@ -54,6 +54,8 @@ func pilot(id: String, early: float) -> Dictionary:
 			break
 	if id in ["water", "wire"]:
 		order.steer = clampf((lane - me.lane) * 1.4, -1.0, 1.0)
+	if id == "water":
+		order.jump = lane > PracticeRace.SHORE and me.lane > 3.0 and me.lane <= PracticeRace.SHORE
 	return order
 
 

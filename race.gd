@@ -10,6 +10,8 @@ const FINISH := LENGTH * LAPS
 const EDGE: = 5.3
 const SHORE := 6.0
 const BAY_EDGE := 23.0
+# Separación mínima con el acantilado para seguir contando como agua.
+const WALL_GAP := 0.01
 const BAY_ORBS := [Vector2(98, 10), Vector2(123, 16), Vector2(149, 12)]
 const ELEMENTS := [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]
 const SKILLS := [
@@ -241,8 +243,36 @@ static func right_edge(distance: float) -> float:
 	return EDGE + (BAY_EDGE - EDGE) * smoothstep(60.0, 100.0, s) * (1.0 - smoothstep(145.0, 196.0, s))
 
 
+# Metros que baja el agua respecto a la carretera. Vuelve a su nivel antes de que
+# la orilla devuelva a los corredores al asfalto.
+static func sea_drop(distance: float) -> float:
+	var s := fmod(distance, LENGTH)
+	return 4.0 * smoothstep(60.0, 80.0, s) * (1.0 - smoothstep(150.0, 185.0, s))
+
+
 static func lagoon(r: Dictionary) -> bool:
 	return r.lane > SHORE and r.height == 0.0
+
+
+# La altura se mide sobre la superficie que hay debajo: carretera hasta SHORE y agua
+# después. Al cruzar se convierte para que la altura absoluta no cambie.
+static func _shift_lane(r: Dictionary, offset: float) -> void:
+	var edge := right_edge(r.distance)
+	var drop := sea_drop(r.distance)
+	var at_sea: bool = r.lane > SHORE
+	var lane := clampf(r.lane + offset, -EDGE, edge)
+	if drop > 0.0 and at_sea != (lane > SHORE):
+		if at_sea:
+			if r.height >= drop:
+				r.height -= drop
+			else:
+				lane = minf(SHORE + WALL_GAP, edge)
+		elif r.height > 0.0:
+			r.height += drop
+		else:
+			lane = SHORE
+	r.lane = lane
+
 
 static func travel_kind(character: int) -> String:
 	return TRAVEL_KINDS[character]
@@ -424,7 +454,6 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 			lateral = 17.0 if surf or mode == "air" else 14.0
 		elif surf:
 			lateral = 12.0
-		r.lane = clampf(r.lane + r.steer * lateral * dt, -EDGE, right_edge(r.distance))
 		r.vertical -= 23.0 * dt
 		var prior_height: float = r.height
 		r.height = maxf(0.0, prior_height + r.vertical * dt)
@@ -436,6 +465,8 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 				r.vertical = 0.0
 		if r.height == 0.0:
 			r.vertical = 0.0
+		# Después de la altura: el salto cuenta desde el mismo tick en que despega.
+		_shift_lane(r, r.steer * lateral * dt)
 	var top: float = 22.0 + r.stage * 1.5
 	if lagoon(r):
 		top *= 1.10 if travel_mode(r) == "water" else 0.87
@@ -450,6 +481,11 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 	var before: float = r.distance
 	var travel: float = r.speed * dt
 	r.distance = minf(FINISH, before + travel)
+	if r.lane > SHORE and r.height > 0.0:
+		# El nivel del agua cambia al avanzar. En el aire se conserva la altura absoluta.
+		r.height = maxf(0.0, r.height + sea_drop(r.distance) - sea_drop(before))
+		if r.height == 0.0:
+			r.vertical = 0.0
 	if r.lane > EDGE:
 		r.lane = minf(r.lane, right_edge(r.distance))
 	if floori(before / LENGTH) != floori(r.distance / LENGTH):
