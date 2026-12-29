@@ -5,8 +5,10 @@ extends Node
 #   -- real     tiempo real, con el VSync del juego
 #   -- inicio   como libre, pero solo los primeros segundos de carrera
 #   -- vuelta   como libre, pero solo la primera vuelta
+#   -- partes   se detiene en STOPS puntos de la vuelta y alterna cada parte visible y
+#                oculta en la misma imagen. La diferencia es lo que cuesta esa parte.
 # Con --sin=hud,Asphalt,FlowerBanks oculta esas partes para medir lo que cuestan:
-# hud, corredores, estelas, sombras o el nombre de una malla de la pista.
+# hud, corredores, estelas, impulso, sombras o el nombre de una malla de la pista.
 const TICK := 1.0 / 60.0
 const BUDGET := 1000.0 / 60.0
 const WARMUP := 30
@@ -29,6 +31,24 @@ var _fade_ticked := ""
 var _fade_drawn := ""
 var _worst := []
 var _hidden := PackedStringArray()
+
+# Partes que se comparan y puntos donde se hace. control no cambia nada: mide el ruido.
+const PARTS := {
+	"control": [], "cielo": ["Cumulus"], "mar": ["Ocean", "Canal"], "islotes y arboledas": ["Groves", "Lagoon"],
+	"asfalto": ["Asphalt"], "estelas": ["estelas"], "líneas de impulso": ["impulso"], "HUD": ["hud"],
+	"corredores": ["corredores"], "sombras": ["sombras"],
+}
+const STOPS := 20
+const BLOCK := 10
+const SKIP := 4
+const TURNS := 6
+var _stop := 0
+var _part := 0
+var _step := 0
+var _shown := true
+var _moving := true
+var _costs := {}
+var _block := {true: {"ms": [], "gpu": [], "draws": []}, false: {"ms": [], "gpu": [], "draws": []}}
 
 
 func _ready() -> void:
@@ -63,24 +83,87 @@ func _ready() -> void:
 
 func _hide() -> void:
 	for part in _hidden:
-		match part:
-			"hud": _game.ui.hide()
-			"corredores":
-				for actor in _game.actors:
-					actor.hide()
-			"estelas":
-				for wake in _game.wakes:
-					wake.hide()
-			"sombras":
-				for light in _game.find_children("*", "DirectionalLight3D", true, false):
-					light.shadow_enabled = false
-			_:
-				var mesh = _game.track.get_node_or_null(part)
-				if mesh == null:
-					push_error("No existe la parte %s" % part)
-					get_tree().quit(1)
-					return
-				mesh.hide()
+		if not _show(part, false):
+			push_error("No existe la parte %s" % part)
+			get_tree().quit(1)
+			return
+
+
+# Muestra u oculta una parte. Devuelve false si esta versión no la tiene.
+func _show(part: String, shown: bool) -> bool:
+	match part:
+		"hud": _game.ui.visible = shown
+		"corredores", "estelas":
+			# update_view decide cuáles se ven. Aquí solo se ocultan después.
+			if not shown:
+				for node in _game.actors if part == "corredores" else _game.wakes:
+					node.hide()
+		"impulso":
+			# El anillo y las líneas del HUD. La cámara ya está colocada.
+			if not "rush_mix" in _game:
+				return false
+			if not shown:
+				_game.rush_mix = 0.0
+				_game.impulse_age = 1.0
+		"sombras":
+			for light in _game.find_children("*", "DirectionalLight3D", true, false):
+				light.shadow_enabled = shown
+		_:
+			var mesh = _game.track.get_node_or_null(part)
+			if mesh == null:
+				return false
+			mesh.visible = shown
+	return true
+
+
+# Un fotograma del modo partes. Cada bloque descarta los primeros, porque el tiempo de
+# GPU llega con retraso.
+func _compare(milliseconds: float) -> void:
+	var rid := get_viewport().get_viewport_rid()
+	if _step % BLOCK >= SKIP:
+		_block[_shown].ms.append(milliseconds)
+		_block[_shown].gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(rid))
+		_block[_shown].draws.append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	_step += 1
+	if _step == BLOCK * TURNS:
+		_step = 0
+		var group: String = PARTS.keys()[_part]
+		if not _costs.has(group):
+			_costs[group] = {"ms": [], "gpu": [], "draws": []}
+		for key in ["ms", "gpu", "draws"]:
+			_costs[group][key].append(_pick(_block[true][key], 0.5) - _pick(_block[false][key], 0.5))
+			_block[true][key].clear()
+			_block[false][key].clear()
+		_set_part(true)
+		_part += 1
+	if _part == PARTS.size():
+		_part = 0
+		_stop += 1
+		_moving = true
+		return
+	_shown = _step / BLOCK % 2 == 0
+	_game.update_view(0.0)
+	if "rush_mix" in _game:
+		# Los efectos se miden siempre en su momento más cargado.
+		_game.rush_mix = 1.0
+		_game.impulse_age = 0.15
+	_set_part(_shown)
+
+
+func _set_part(shown: bool) -> void:
+	for piece in PARTS.values()[_part]:
+		_show(piece, shown)
+
+
+func _report_parts() -> void:
+	print("\nPartes, %d puntos de la vuelta. GPU: %s." % [_stop, RenderingServer.get_video_adapter_name()])
+	print("\n| Parte | Fotograma (ms) | Peor punto (ms) | GPU (ms) | Peor punto (ms) | Llamadas |")
+	print("|---|---|---|---|---|---|")
+	for group in _costs:
+		var cost: Dictionary = _costs[group]
+		print("| %s | %.2f | %.2f | %.2f | %.2f | %d |" % [group, _pick(cost.ms, 0.5), cost.ms.max(),
+			_pick(cost.gpu, 0.5), cost.gpu.max(), _pick(cost.draws, 0.5)])
+	print("Inicio hasta el segundo fotograma: %d ms." % _loaded)
 
 
 func _physics_process(_delta: float) -> void:
@@ -121,6 +204,19 @@ func _process(_delta: float) -> void:
 		get_tree().quit(1)
 		return
 	var now := Time.get_ticks_usec()
+	if _mode == "partes":
+		var spent := (now - _last) / 1000.0
+		_last = now
+		if not _moving:
+			_compare(spent)
+		elif _stop == STOPS:
+			_report_parts()
+			get_tree().quit()
+			_game = null
+		else:
+			_tick()
+			_moving = _game.race.racers[0].distance < (_stop + 0.5) * _game.Race.LENGTH / STOPS
+		return
 	if _last > 0:
 		_record((now - _last) / 1000.0)
 	_last = now

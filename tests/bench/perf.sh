@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exporta el ejecutable x64 de Windows y mide una carrera completa por zona.
-# Uso, en Git Bash: GODOT=/ruta/a/godot tests/bench/perf.sh [libre|real|inicio|vuelta] [ejecuciones]
+# Uso, en Git Bash: GODOT=/ruta/a/godot tests/bench/perf.sh [libre|real|inicio|vuelta|partes] [ejecuciones]
 # Usa una carpeta de datos nueva: la primera ejecución mide un arranque sin
 # sombreadores en caché de Godot y las siguientes los reutilizan. En modo inicio
 # cada ejecución es una pareja: arranque en frío y arranque en caliente.
@@ -11,8 +11,8 @@ cd "$(dirname "$0")/../.."
 godot="${GODOT:-godot}"
 mode="${1:-libre}"
 case "$mode" in
-    libre|real|inicio|vuelta) ;;
-    *) echo "Usa libre, real, inicio o vuelta" >&2; exit 2 ;;
+    libre|real|inicio|vuelta|partes) ;;
+    *) echo "Usa libre, real, inicio, vuelta o partes" >&2; exit 2 ;;
 esac
 runs="${2:-1}"
 [[ "$runs" =~ ^[1-9][0-9]*$ ]] || { echo "Se necesita un número positivo de ejecuciones" >&2; exit 2; }
@@ -49,6 +49,6 @@ for ((run = 1; run <= runs; run++)); do
     else
         measure "$run"
         printf '\nEjecución %d\n' "$run"
-        sed -n '/^Modo:/,/^Inicio hasta/p' "$log"
+        sed -n '/^\(Modo:\|Partes,\)/,/^Inicio hasta/p' "$log"
     fi
 done
