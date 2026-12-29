@@ -48,9 +48,13 @@ func run() -> void:
 
 func _access() -> void:
 	var expected := {
-		"water": [2, 3, 6, 8, 10], "lava": [1, 4, 7, 10], "wind": [0, 3, 6, 9],
+		"water": [2, 8], "lava": [1, 4, 7, 10], "wind": [0, 3, 6, 9],
 		"wire": [5, 11], "air": [0, 1, 7, 9], "dig": [4, 5, 8, 11], "land": range(12),
 	}
+	for id in 12:
+		for stage in [1,2]:
+			var kinds := Map.Affinity.types(Map.Race.ELEMENTS[id],id,stage)
+			check(("water" in Map.routes_for(id,stage)) == (Map.Affinity.WATER in kinds),"agua según tipo de %d" % id)
 	for key in expected:
 		var found := range(12).filter(func(id): return key in Map.routes_for(id, 1))
 		check(found == expected[key], "%s abierta a %s" % [key, found])

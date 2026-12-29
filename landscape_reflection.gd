@@ -8,7 +8,7 @@ const LANDMARKS := ["Cumulus", "Groves", "Lagoon", "Farallones", "FaroDelCanal",
 var eye := Camera3D.new()
 var surfaces: Array[ShaderMaterial] = []
 
-func attach(track: Node3D) -> void:
+func attach(track: Node3D, landmarks := LANDMARKS, receivers := ["Asphalt", "Canal"]) -> void:
 	name = "LandscapeReflection"
 	size = Vector2i(512, 288)
 	render_target_update_mode = UPDATE_DISABLED
@@ -17,10 +17,10 @@ func attach(track: Node3D) -> void:
 	track.add_child(self)
 	eye.cull_mask = SCENERY
 	add_child(eye)
-	for label in LANDMARKS:
+	for label in landmarks:
 		var mesh: MeshInstance3D = track.get_node(label)
 		mesh.layers |= SCENERY
-	for label in ["Asphalt", "Canal"]:
+	for label in receivers:
 		var surface: ShaderMaterial = track.get_node(label).material_override
 		surface.set_shader_parameter("landscape", get_texture())
 		surfaces.append(surface)

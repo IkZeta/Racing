@@ -87,6 +87,15 @@ func _paint(path: String) -> void:
 			var p := Map.along(leg[1], s)
 			image.fill_rect(Rect2i(int(p.x) + 299, 929 - int(p.y), 3, 3), Map.ROUTES[leg[0]].color)
 			s += 5.0
+	var connector: Vector2 = Map.NORTH[0][1][0]
+	var end: Vector2 = Map.NORTH[1][1][0]
+	for m in range(0,int(connector.distance_to(end)),5):
+		var q := connector.move_toward(end,m)
+		image.fill_rect(Rect2i(int(q.x)+299,929-int(q.y),3,3),Map.ROUTES.land.color)
+	var route := Map.highway()
+	for meter in ceili(Map.length_of(route)):
+		var p := Map.along(route,meter)
+		image.fill_rect(Rect2i(int(p.x)+298,928-int(p.y),5,5),Color("2b3c58"))
 	for item in Map.items():
 		image.fill_rect(Rect2i(int(item.at.x) + 298, 928 - int(item.at.y), 4, 4), {"orb": Color.YELLOW, "pad": Color.CYAN, "rock": Color.BLACK, "ring": Color.MAGENTA}[item.kind])
 	image.save_png(path)

@@ -40,4 +40,4 @@ func run():
 	game.restart("title")
 	game.effects.set_muted(true)
 	game.queue_free()
-	await create_timer(0.25).timeout
+	await create_timer(0.45).timeout

@@ -18,7 +18,7 @@ const FORMS := ["CRÍA", "JUVENIL", "ADULTA"]
 const RUNNER_RECT := Rect2(790, 555, 446, 93)
 const FORMS_RECT := Rect2(803, 648, 420, 40)
 const WORLD_RECT := Rect2(470, 494, 243, 40)
-const FORM_WIDTH :=FORMS_RECT.size.x / 3.0
+const FORM_WIDTH := FORMS_RECT.size.x / 3.0
 var game
 
 # Trozos del HUD que casi no cambian. Cada uno es un lienzo propio que solo se

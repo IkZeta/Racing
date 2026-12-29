@@ -19,8 +19,8 @@ const TUNNEL_Y := -2.4
 
 # Ruta: nombre, quién puede usarla y color.
 const ROUTES := {
-	"land": {"name": "CAMINO", "who": "todos", "color": Color("ffe6a8")},
-	"water": {"name": "RÍO", "who": "los de agua y los que surfean", "color": Color("38b6ff")},
+	"land": {"name": "CARRETERA", "who": "todos", "color": Color("ffe6a8")},
+	"water": {"name": "RÍO", "who": "los de agua", "color": Color("38b6ff")},
 	"lava": {"name": "LAVA", "who": "los de fuego", "color": Color("ff5a26")},
 	"wind": {"name": "VENDAVAL", "who": "los de viento", "color": Color("a9ffe0")},
 	"wire": {"name": "CORRIENTE", "who": "los eléctricos", "color": Color("ffe72e")},
@@ -69,7 +69,7 @@ const SOUTH := [
 	["dig", [Vector2(0, 20), Vector2(20, 230), Vector2(10, 335), Vector2(5, 468)]],
 ]
 const NORTH := [
-	["land", [Vector2(60, 470), Vector2(135, 515), Vector2(132, 600), Vector2(105, 690), Vector2(35, 730), Vector2(0, 880)]],
+	["land", [Vector2(60, 470), Vector2(135, 515), Vector2(132, 600), Vector2(82, 684), Vector2(35, 730), Vector2(0, 880)]],
 	["land", [Vector2(150, 465), Vector2(242, 465), Vector2(250, 560), Vector2(225, 700), Vector2(140, 810), Vector2(0, 880)]],
 	["water", [Vector2(-150, 480), Vector2(-218, 505), Vector2(-175, 620), Vector2(-97, 728), Vector2(-60, 800), Vector2(0, 880)]],
 	["lava", [Vector2(140, 480), Vector2(194, 505), Vector2(175, 610), Vector2(110, 725), Vector2(60, 800), Vector2(0, 880)]],
@@ -187,12 +187,28 @@ static func zone(p: Vector2) -> int:
 	return int(probe(p).x)
 
 
+# La línea principal enlaza las dos mitades sin exigir puertas intermedias.
+static func highway() -> PackedVector2Array:
+	var controls: Array = SOUTH[0][1] + NORTH[0][1]
+	# Redondear solo 12 m alrededor de cada esquina conserva la trazada de la IA.
+	var line := PackedVector2Array([START])
+	for i in range(1, controls.size()-1):
+		var pivot: Vector2 = controls[i]
+		var a := pivot.move_toward(controls[i-1], 12.0)
+		var b := pivot.move_toward(controls[i+1], 12.0)
+		for j in 9:
+			var u := j / 8.0
+			line.append(a.lerp(pivot,u).lerp(pivot.lerp(b,u),u))
+	line.append(GOAL)
+	return line
+
+
 # Rutas abiertas a una especie. El segundo tipo de la forma adulta añade las suyas.
 static func routes_for(character: int, stage: int) -> Array:
 	var kinds := Affinity.types(Race.ELEMENTS[character], character, maxi(stage, 1))
 	var travel: String = Race.travel_kind(character)
 	var open := ["land"]
-	if Affinity.WATER in kinds or travel == "water":
+	if Affinity.WATER in kinds:
 		open.append("water")
 	if Affinity.FIRE in kinds:
 		open.append("lava")

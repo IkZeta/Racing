@@ -55,6 +55,7 @@ func _ready() -> void:
 	add_child(speed_mix)
 	add_child(scenery)
 	scenery.build(race.items)
+	scenery.landscape.light(scenery,_clouds)
 	for i in 12:
 		var actor = Runner.new()
 		add_child(actor)
@@ -92,17 +93,18 @@ func _light() -> void:
 	env.sky.sky_material = sky_mat
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("cfddff")
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.56
+	env.ambient_light_sky_contribution = 0.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("a8ddff")
-	env.fog_density = 0.0011
+	env.fog_density = 0.00225
 	env.fog_sky_affect = 0.0
 	var node := WorldEnvironment.new()
 	node.environment = env
 	add_child(node)
 	sun.rotation_degrees = Vector3(-49, -35, 0)
 	sun.light_color = Color("fff0d6")
-	sun.light_energy = 0.7
+	sun.light_energy = 0.60
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -370,25 +372,37 @@ func advance(orders: Dictionary) -> void:
 func update_view(dt: float) -> void:
 	var hero: Dictionary = race.racers[0]
 	_follow(hero, dt)
+	scenery.landscape.follow(camera,hero,clock)
 	for i in 12:
 		var r: Dictionary = race.racers[i]
 		var actor = actors[r.character]
 		var shown: bool = i == 0 or (phase != "title" and r.finish == 0.0 and r.pos.distance_to(hero.pos) < VIEW and (r.mode == "dig") == (hero.mode == "dig"))
+		if shown and i != 0:
+			# Despejar la línea de visión cuando un rival pasa entre la cámara y el jugador.
+			var focus := Map.world(hero.pos,hero.y+0.78)
+			var body := Map.world(r.pos,r.y+0.78)
+			var nearest := Geometry3D.get_closest_point_to_segment(body,camera.position,focus)
+			var gap := nearest.distance_to(body)
+			if (body-focus).dot(camera.position-focus) > 0.0:
+				shown = gap > 1.43 and body.distance_to(camera.position)>2.35
 		actor.set_opacity(1.0 if shown else 0.0)
 		var spot := Map.probe(r.pos)
 		shadows[i].visible = shown and r.mode != "dig" and r.y - spot.y < 30.0
-		shadows[i].position = Map.world(r.pos, spot.y + 0.2)
+		shadows[i].position = Map.world(r.pos, spot.y + 0.115)
 		if not shown:
 			wakes[i].hide()
 			continue
 		actor.position = Map.world(r.pos, r.y + 0.03)
 		actor.rotation = Vector3(0, -r.heading - r.steer * 0.26, 0)
+		if phase == "title":
+			actor.rotation.y = -0.24 + 0.12*sin(clock*0.9)
 		actor.pose(clock + i * 0.21, r.speed, r.airborne, r.steer, r.stage, r.boost > 0.0, r.stun > 0.0)
 		var route := Sim.route(r)
 		var style := travel_style(r, route)
 		actor.pose_travel("air" if style == "wire" else style, clock)
 		wakes[i].transform = actor.transform
-		wakes[i].draw_travel(style if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
+		var wake := "lava" if route == "lava" and not r.airborne else style
+		wakes[i].draw_travel(wake if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
 		if i == 0:
 			_sounds(r, style, route, dt)
 	effects.sync({"items": []}, clock, dt, phase)
@@ -419,18 +433,19 @@ func _follow(hero: Dictionary, dt: float) -> void:
 	var at := Map.world(hero.pos, hero.y)
 	if phase == "title":
 		camera.fov = 52.0
-		camera.position = at + Vector3(-1.9, 1.7, -4.6)
-		camera.look_at(at + Vector3(-1.9, 0.75, 0))
+		camera.position = at + Vector3(2.48, 1.54, -4.4)
+		camera.look_at(at + Vector3(2.48, 0.76, 0))
 		return
 	follow = lerp_angle(follow, hero.heading, 1.0 - exp(-7.0 * dt)) if dt > 0.0 else hero.heading
 	var ahead := Map.direction(follow)
 	var near: bool = hero.mode == "dig"
 	var back: float = 5.6 + (settings.values.distance - 1) * 0.8
 	var from: Vector2 = hero.pos - ahead * back
-	var y: float = hero.y + (2.3 if near else 2.9)
+	var y: float = hero.y + (2.3 if near else 2.2)
 	if not near:
+		y += (1.0-smoothstep(0.0,12.0,hero.speed))*0.72
 		y = maxf(y, Map.probe(from).y + 1.2)
 	camera.position = Map.world(from, y)
-	camera.look_at(Map.world(hero.pos + ahead * 7.0, hero.y + (1.2 if near else 0.9)))
+	camera.look_at(Map.world(hero.pos + ahead * 7.0, hero.y + (1.2 if near else 0.65)))
 	var target: float = 66.0 + minf(hero.speed * 0.25, 8.0) + (6.0 if hero.boost > 0.0 else 0.0) * settings.values.zoom + 5.0 * (settings.values.fov - 1)
 	camera.fov = lerpf(camera.fov, target, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else target

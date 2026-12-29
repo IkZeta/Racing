@@ -48,12 +48,15 @@ func run() -> void:
 	var game = current_scene
 	game.set_physics_process(false)
 	game.effects.set_muted(true)
+	var preview: Vector2 = game.camera.unproject_position(game.actors[game.selected].position+Vector3.UP)
+	check(Rect2(900,90,320,460).has_point(preview),"vista del personaje a la derecha del menú")
 	await capture("menu")
 	key(KEY_D)
 	key(KEY_E)
 	check(game.selected == 1 and game.difficulty == 2, "elegir corredor y nivel")
 	key(KEY_ENTER)
 	check(game.phase == "count", "Intro empieza la cuenta")
+	check(not game.actors[game.race.racers[4].character].visible,"sin rivales delante de la cámara")
 	await capture("salida")
 	for i in 185:
 		game._physics_process(1.0 / 60)
@@ -92,6 +95,9 @@ func run() -> void:
 	var up := 34.0
 	await view(2, "rio", Vector2(-216, 340), 0.0, {})
 	await view(1, "lava", Vector2(203, 350), 0.0, {})
+	var spark: Color = game.wakes[0].multimesh.get_instance_color(0)
+	if OS.get_cmdline_user_args().has("--captures"):
+		check(spark.r > spark.b, "estela de fuego en la lava")
 	await view(0, "vendaval", Vector2(-30, 262), -0.6, {})
 	await view(5, "cable", Vector2(117, 260), 0.0, {"mode": "wire", "wire": 0, "along": 190.0, "y": up})
 	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 46.0})

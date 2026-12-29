@@ -32,7 +32,16 @@ func spot(area: Rect2, p: Vector2) -> Vector2:
 func world_map(area: Rect2, open: Array, bold := false):
 	draw_rect(area.grow(5), INK)
 	draw_texture_rect(game.scenery.minimap, area, false)
+	var road := PackedVector2Array()
+	for p in Map.highway():
+		road.append(spot(area,p))
+	draw_polyline(road, INK, 7.0 if bold else 3.5, true)
+	draw_polyline(road, Map.ROUTES.land.color, 4.0 if bold else 2.0, true)
+	draw_line(spot(area,Map.NORTH[0][1][0]),spot(area,Map.NORTH[1][1][0]),INK,6.0 if bold else 3.0,true)
+	draw_line(spot(area,Map.NORTH[0][1][0]),spot(area,Map.NORTH[1][1][0]),Map.ROUTES.land.color,3.5 if bold else 1.5,true)
 	for leg in Map.SOUTH + Map.NORTH:
+		if leg == Map.SOUTH[0] or leg == Map.NORTH[0]:
+			continue
 		var mine: bool = leg[0] in open
 		if not mine and not bold:
 			continue
@@ -48,8 +57,8 @@ func world_map(area: Rect2, open: Array, bold := false):
 
 
 func world_title():
-	for x in range(0, 860, 4):
-		draw_rect(Rect2(x, 0, 4, 720), Color(0.018, 0.06, 0.19, 0.9 * (1.0 - smoothstep(420.0, 850.0, float(x)))))
+	for x in range(0, 988, 4):
+		draw_rect(Rect2(x, 0, 4, 720), Color(0.018, 0.06, 0.19, 0.9 * (1.0 - smoothstep(706.0, 988.0, float(x)))))
 	var id: int = game.selected
 	var open := Map.routes_for(id, 1)
 	var later := Map.routes_for(id, 2)
@@ -80,7 +89,10 @@ func world_title():
 	center(918, 646, "‹", 40, SUN)
 	center(1208, 646, "›", 40, SUN)
 	center(1063, 624, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 24)
-	var type_text: String = type_label(id, 1) + "  •  " + TRAVEL[game.Race.travel_kind(id)]
+	var kind: String = game.Race.travel_kind(id)
+	var type_text: String = type_label(id, 1)
+	if kind in open:
+		type_text += "  •  " + TRAVEL[kind]
 	center(1063, 654, type_text, 16, COLORS[id], BOLD)
 
 

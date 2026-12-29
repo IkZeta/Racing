@@ -92,5 +92,6 @@ func run() -> void:
 	await draw(2)
 	var top: Node = game.ui.get_child(-1)
 	check(shown("mark11") and top == game.ui._pieces.mark0.node, "la marca propia queda encima")
+	game.effects.stop_audio()
 	game.queue_free()
-	await process_frame
+	await create_timer(0.45).timeout

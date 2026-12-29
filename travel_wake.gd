@@ -75,6 +75,11 @@ func draw_travel(mode: String, clock: float, tint: Color):
 				else:
 					part(i, Vector3(s * (0.27 + 1.96 * t), 0.14 + arc * 0.64, t * 3.2),
 						Vector3(0.14, 0.23, 0.51) * fade, Color("efffff"))
+			"lava":
+				var ember := Color("ff5317").lerp(Color("fff095"),fade)
+				var drift := 0.38 + arc*0.25 + 0.8*t
+				var high := 0.1 + arc*(0.16 if i%3 else 0.82)
+				part(i,Vector3(s*drift,high,t*3.1),Vector3(0.18,0.19,0.84)*fade,ember)
 			"dig":
 				var earth := Color("75412e") if i%4 < 2 else Color("b76235")
 				if i < 12:

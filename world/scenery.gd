@@ -1,5 +1,7 @@
 extends Node3D
 # Terreno, agua, lava, cables, señales y objetos del mundo abierto.
+const Landscape = preload("res://world/landscape.gd")
+var landscape := Landscape.new()
 const Map = preload("res://world/map.gd")
 const BOLD = preload("res://fonts/OpenSans-ExtraBoldItalic.ttf")
 const CELL := 4.0
@@ -19,15 +21,16 @@ var _zones := PackedByteArray()
 
 
 func build(items: Array) -> void:
+	add_child(landscape)
 	_sample()
 	_terrain()
-	_stream(Map.river(), Map.RIVER_HALF, Map.WATER_Y, WATER_SHADER)
-	_stream(Map.lava(), Map.LAVA_HALF, Map.LAVA_Y, LAVA_SHADER)
+	_stream(Map.river(), Map.RIVER_HALF, Map.WATER_Y, Landscape.WATER)
+	_stream(Map.lava(), Map.LAVA_HALF, Map.LAVA_Y, Landscape.LAVA)
 	_sea()
 	_roads()
 	_wires()
 	_wind()
-	_trees()
+	landscape.plant()
 	_gates()
 	_place(items)
 	_dig_tunnel()
@@ -83,10 +86,7 @@ func _tint(x: int, y: int, slope: float) -> Color:
 
 
 func _terrain() -> void:
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 0.95
+	var mat := landscape.paint(Landscape.GROUND)
 	for cy in range(0, ROWS, CHUNK):
 		for cx in range(0, COLS, CHUNK):
 			var w := mini(CHUNK, COLS - cx)
@@ -138,39 +138,11 @@ func _flat(color: Color, glow := 0.0, clear := false) -> StandardMaterial3D:
 	return mat
 
 
-const WATER_SHADER := """
-shader_type spatial;
-render_mode unshaded;
-void fragment() {
-	float s = UV.y - TIME * 9.0;
-	float x = UV.x;
-	float a = sin(s * 0.55 + sin(x * 9.0 + s * 0.13) * 2.2);
-	float b = sin(s * 0.21 - x * 14.0 + TIME);
-	float foam = smoothstep(0.86, 1.0, a * 0.6 + b * 0.5) + smoothstep(0.40, 0.5, abs(x)) * (0.45 + 0.3 * a);
-	ALBEDO = mix(mix(vec3(0.02, 0.27, 0.60), vec3(0.04, 0.52, 0.78), 0.5 + 0.5 * b), vec3(0.86, 0.98, 1.0), clamp(foam, 0.0, 0.85));
-}
-"""
-const LAVA_SHADER := """
-shader_type spatial;
-render_mode unshaded;
-void fragment() {
-	float s = UV.y - TIME * 4.0;
-	float x = UV.x;
-	float a = sin(s * 0.33 + sin(x * 8.0 - s * 0.11) * 2.6);
-	float b = sin(s * 0.17 + x * 11.0 - TIME * 0.7);
-	float heat = clamp(0.5 + 0.35 * a + 0.3 * b, 0.0, 1.0);
-	vec3 hot = mix(vec3(0.85, 0.10, 0.02), vec3(1.0, 0.72, 0.12), heat * heat);
-	ALBEDO = mix(hot, vec3(0.16, 0.05, 0.06), smoothstep(0.30, 0.12, heat) + smoothstep(0.42, 0.52, abs(x)) * 0.6);
-}
-"""
-
-
 # Cinta con la anchura del cauce y un disco en cada extremo. UV.y cuenta metros.
 func _stream(line: PackedVector2Array, half: float, y: float, code: String) -> void:
-	var mat := ShaderMaterial.new()
-	mat.shader = Shader.new()
-	mat.shader.code = code
-	_ribbon(line, half + 3.0, func(_p): return y, mat)
+	var mat := landscape.paint(code)
+	var channel := _ribbon(line, half + 3.0, func(_p): return y, mat)
+	channel.name = "River" if y == Map.WATER_Y else "Lava"
 	for end in [line[0], line[-1]]:
 		var disc := CylinderMesh.new()
 		disc.top_radius = half + 3.0
@@ -180,11 +152,11 @@ func _stream(line: PackedVector2Array, half: float, y: float, code: String) -> v
 		_mesh(disc, mat, Map.world(end, y - 0.03))
 
 
-func _ribbon(line, half: float, level: Callable, mat: Material) -> MeshInstance3D:
+func _ribbon(line, half: float, level: Callable, mat: Material, asphalt := false) -> MeshInstance3D:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var total := Map.length_of(line)
-	var count := ceili(total / 4.0)
+	var count := ceili(total / (1.5 if asphalt else 4.0))
 	for i in count + 1:
 		var s := total * i / count
 		var p := Map.along(line, s)
@@ -192,6 +164,8 @@ func _ribbon(line, half: float, level: Callable, mat: Material) -> MeshInstance3
 		var side := Vector2(ahead.y, -ahead.x) * half
 		for k in [-1, 1]:
 			var q: Vector2 = p + side * k
+			if asphalt:
+				tool.set_color(Color("344255",0.85))
 			tool.set_normal(Vector3.UP)
 			tool.set_uv(Vector2(k * 0.5, s))
 			tool.add_vertex(Map.world(q, level.call(q)))
@@ -209,11 +183,20 @@ func _sea() -> void:
 
 
 func _roads() -> void:
-	var mat := _flat(Color("e7c98a"))
+	var mat := _flat(Color("ba9056"))
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	for leg in Map.SOUTH + Map.NORTH:
-		if leg[0] == "land":
-			_ribbon(leg[1], 4.5, func(p): return Map.probe(p).y + 0.14, mat)
+	var south: Array = Map.SOUTH[1][1]
+	var north: Array = Map.NORTH[1][1]
+	# Los caminos exteriores desembocan en el asfalto junto a la plaza.
+	for line in [south, [Map.NORTH[0][1][0]] + north]:
+		_ribbon(line, 4.5, func(p): return Map.probe(p).y + 0.045, mat)
+	var road := Map.highway()
+	road.insert(0,Vector2(0,-6))
+	road.append(Vector2(0,908))
+	var asphalt := landscape.paint(Landscape.Daylight.ASPHALT)
+	asphalt.set_shader_parameter("highway", true)
+	var surface := _ribbon(road,6.4,func(p): return Map.probe(p).y + 0.085,asphalt,true)
+	surface.name = "Highway"
 	for item in Map.CAUSEWAYS:
 		var box := BoxMesh.new()
 		box.size = Vector3(item[1].x - item[0].x, 1.2, Map.CAUSEWAY_HALF * 2.0)
@@ -269,35 +252,6 @@ func _wind() -> void:
 	_paths = Map.canyons()
 
 
-func _trees() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 41
-	var trunks := []
-	var crowns := []
-	var lines := (Map.SOUTH + Map.NORTH).map(func(leg): return PackedVector2Array(leg[1]))
-	while trunks.size() < 240:
-		var p := Vector2(rng.randf_range(-288, 288), rng.randf_range(0, 915))
-		var spot := Map.probe(p)
-		if int(spot.x) != Map.LAND or p.distance_to(Map.GOAL) < 45.0 or p.distance_to(Map.START) < 40.0 \
-				or lines.any(func(line): return Map.line_distance(line, p) < 13.0):
-			continue
-		var size := rng.randf_range(0.8, 1.5)
-		var at := Map.world(p, spot.y)
-		trunks.append(Transform3D(Basis.from_scale(Vector3.ONE * size), at + Vector3.UP * 1.5 * size))
-		crowns.append(Transform3D(Basis.from_scale(Vector3(1.0, 1.15, 1.0) * size), at + Vector3.UP * 4.3 * size))
-	_batch(_box(Vector3(0.6, 3.4, 0.6), _flat(Color("80543a"))), trunks)
-	var ball := SphereMesh.new()
-	ball.radius = 2.2
-	ball.height = 4.2
-	ball.radial_segments = 9
-	ball.rings = 5
-	var leaves := StandardMaterial3D.new()
-	leaves.vertex_color_use_as_albedo = true
-	leaves.vertex_color_is_srgb = true
-	ball.material = leaves
-	_batch(ball, crowns, [Color("4f9e4a"), Color("7cbf4b"), Color("f29ac0"), Color("3f8a56")])
-
-
 # Puerta con el color y el nombre de cada ruta en su entrada.
 func _gates() -> void:
 	for half in [Map.SOUTH, Map.NORTH]:
@@ -314,7 +268,9 @@ func _gates() -> void:
 			elif leg[0] in ["wind", "air", "dig"]:
 				at = line[1].move_toward(line[0], 18.0)
 				next = line[1]
-			_arch(at, Map.bearing(at, next), Map.ROUTES[leg[0]].color, Map.ROUTES[leg[0]].name, 5.0, 6.5)
+			var main: bool = leg == half[0]
+			var title: String = "SENDERO" if not main and leg[0] == "land" else Map.ROUTES[leg[0]].name
+			_arch(at, Map.bearing(at, next), Map.ROUTES[leg[0]].color, title, 8.0 if main else 5.0, 6.5)
 	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
 	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META", 13.0, 10.0)
 	# Columna de luz visible desde todo el mapa.
@@ -360,7 +316,18 @@ func _place(items: Array) -> void:
 		root.rotation.y = -item.get("heading", 0.0)
 		match item.kind:
 			"orb":
-				_mesh(_box(Vector3.ONE * 0.75, null), _flat(Color("ffc928"), 1.0), Vector3.UP * 1.3, root)
+				var gem := SphereMesh.new()
+				gem.radius = 0.52
+				gem.height = 1.04
+				gem.radial_segments = 8
+				gem.rings = 4
+				_mesh(gem,_flat(Color("ffba1f")),Vector3.UP*1.3,root)
+				var rim := TorusMesh.new()
+				rim.inner_radius = 0.62
+				rim.outer_radius = 0.69
+				rim.rings = 16
+				rim.ring_segments = 5
+				_mesh(rim,_flat(Color("fff3a7"),1.0),Vector3.UP*1.3,root).rotation.x = 1.18
 			"pad":
 				for k in 3:
 					for side in [-1, 1]:
@@ -415,6 +382,8 @@ func refresh(hero: Dictionary, clock: float, dt: float) -> void:
 	for i in _items.size():
 		var root: Node3D = _items[i]
 		root.visible = not hero.taken.has(i) and absf(root.position.x - hero.pos.x) < 220.0 and absf(-root.position.z - hero.pos.y) < 220.0
+		if root.visible and root.get_child_count() == 2:
+			root.get_child(1).rotation.y = clock*2.7
 		if root.visible and root.get_child_count() == 1 and root.position.y < 20.0:
 			root.get_child(0).rotation.y = clock * 2.0
 	for i in WIND_LINES:

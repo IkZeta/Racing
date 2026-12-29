@@ -8,7 +8,7 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 ## Mundo abierto
 
-Pulsa **K**, LT o el botón del título para correr de una salida a una meta por la ruta que prefieras: río, lava, vendaval, cable, cielo, túnel o camino. Cada una admite solo a los corredores de su tipo, salvo el camino. [Mapa, reglas y límites](world/README.md).
+Pulsa **K**, **LT** o **Mundo abierto** en el título. Los doce corredores pueden ir de la salida a la meta por la carretera asfaltada de 1.135 m. Puedes salir y reincorporarte libremente. Cada criatura tiene acceso a otras rutas según su tipo o su forma de desplazarse. [Mapa, reglas y límites](world/README.md).
 
 ## 0.2 Pre8
 

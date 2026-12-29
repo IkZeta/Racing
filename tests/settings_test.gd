@@ -82,6 +82,7 @@ func run() -> void:
 	check(not menu.visible and not game.sun.shadow_enabled and game.phase == "title","mando y exclusividad")
 	check(game.effects.sfx.tick.bus == "Rafaga_effects" and game.effects.sfx.step_coast.bus == "Rafaga_steps","buses")
 	check(game.effects.wind.bus == "Rafaga_ambient" and game.speed_mix.whoosh.bus == "Rafaga_wind","ambiente y viento")
+	game.effects.stop_audio()
 	game.queue_free()
 	await process_frame
 	game = load("res://main.tscn").instantiate()
@@ -110,7 +111,8 @@ func run() -> void:
 	check(menu.values == Settings.DEFAULTS and game.sun.shadow_enabled and game.phase=="paused","restaurar y seguir en pausa")
 	key(KEY_ESCAPE)
 	check(game.phase=="racing","reanudar")
+	game.effects.stop_audio()
 	game.queue_free()
-	await process_frame
+	await create_timer(0.45).timeout
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.path))
 	Settings.path = ""

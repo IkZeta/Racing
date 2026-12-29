@@ -81,6 +81,8 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 
 ## Mundo abierto
 
+La prueba `tests/island_road_test.gd` comprueba el ancho y la continuidad del asfalto y la llegada de las doce especies. Para las seis vistas de la carretera y la plaza usa el escritorio inactivo con `python tests/windows/capture.py island_road_test.gd` y la variable `GODOT` apuntando al ejecutable de Windows.
+
 `tests/world_test.gd` comprueba qué especies entran en cada ruta, los bloqueos, los rescates y que todas las rutas llegan a la meta con tiempos parejos. `tests/world_scene_test.gd` recorre la escena desde el título y admite `--captures`. `tests/world/bench.gd` se lanza por partes: `routes 0 6`, `races 1 12` o `map ruta.png`. Reglas y límites en `world/README.md`.
 
 ## Rutas de la bahía
