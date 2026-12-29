@@ -80,16 +80,18 @@ func check_detours() -> void:
 		for i in 12:
 			race.racers[i].merge({"distance": 855.0 + i, "stage": i % 3, "evolved": i % 3 > 0, "speed": 24.0}, true)
 		var me: Dictionary = race.racers[0]
-		var goal := 12.0
+		# Solo Cala adulta puede superar la pared de cuatro metros al regresar.
+		me.merge({"stage": 2, "evolved": true, "guard": 7.0}, true)
+		var goals := [9.0, 2.5, 8.0, 0.0]
+		var leg := 0
 		var changes := 0
 		var wet := false
-		while me.distance < EXIT:
-			if goal > 6.0 and me.lane > 9.0:
-				goal = 0.0
-			elif goal < 6.0 and me.lane < 3.0:
-				goal = 12.0
-			race.advance_tick({0: {"throttle": 1.0, "steer": signf(goal - me.lane)}})
-			if Race.lagoon(me) != wet:
+		while me.distance < EXIT and race.tick < 1200:
+			if absf(me.lane - goals[leg]) < 0.4 and me.height == 0.0 and leg < 3:
+				leg += 1
+			var jump: bool = (leg in [0, 2] and not wet and me.lane > 3.0) or (leg == 1 and wet and me.lane < 6.5)
+			race.advance_tick({0: {"throttle": 1.0, "jump": jump, "steer": clampf((goals[leg] - me.lane) * 1.5, -1.0, 1.0)}})
+			if (me.lane > Race.SHORE) != wet:
 				wet = not wet
 				changes += 1
 			ranks(race, "cambios de ruta")
