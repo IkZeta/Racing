@@ -100,13 +100,15 @@ function showTask(id){
 }
 $('log').innerHTML=changes.map(([h,date,title,a,d])=>'<a class="log" target="_blank" rel="noopener" href="'+repo+'commit/'+encodeURIComponent(h)+'"><small>'+esc(date)+'</small><b>'+esc(h)+'</b><span>'+esc(title)+'</span><i class="plus">+'+a+'</i><i class="minus">−'+d+'</i></a>').join('');
 function change(next){
+ if(next!=='updates')highlight.clear();
  tab=next;
  document.exitPointerLock?.();
  $('card').close();fromDesk=-1;
  document.querySelectorAll('main').forEach(m=>m.hidden=m.id!==tab);
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
  if(tab==='office')scene?.resize();
- if(tab==='notes')sync();
+ if(tab==='updates')news();
+ if(tab==='notes'||tab==='updates')sync();
 }
 $('close').onclick=()=>$('card').close();
 $('card').onclose=()=>{fromDesk=-1;scene?.resume()};
@@ -129,8 +131,68 @@ $('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFul
 const localKey=location.hostname==='127.0.0.1'&&location.hash.match(/^#local=([a-f0-9]{64})$/)?.[1];
 const headers={'X-Office':localKey,'Content-Type':'application/json'};
 const agentNames={codex:'Codex',claude:'Claude'};
-let target='auto',connected=false,quotas={},historyText='',sending=false,reading=false;
+let target='auto',connected=false,quotas={},sending=false,reading=false;
 const stamp=t=>new Date(t*1000).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});
+// Novedades: respuestas de la pizarra y commits locales. El HTML publicado no incluye estos datos.
+let jobs=[],updates=[],seen=[],fresh=[],lastNews='';
+const highlight=new Set(),painted=new Map();
+const active=j=>['Preparando','Ejecutando'].includes(j.status);
+const ended=j=>j.end||j.at;
+const finished=id=>jobs.filter(j=>j.agent===id&&!active(j)).sort((a,b)=>ended(b)-ended(a));
+const newsIds=()=>[...jobs.filter(j=>!active(j)),...updates].map(x=>x.id);
+const agentColor={codex:palette[0],claude:palette[1]};
+const place=u=>u.branch==='main'?'Integrado en main local':'Sin integrar en main local · '+u.branch;
+const tagNew=id=>highlight.has(id)?'<span class="new">Nuevo</span>':'';
+function paint(id,markup){
+ if(painted.get(id)===markup)return;
+ painted.set(id,markup);
+ const open=Array.from($(id).querySelectorAll('details[open]'),e=>e.dataset.job);
+ $(id).innerHTML=markup;
+ $(id).querySelectorAll('details').forEach(e=>e.open=open.includes(e.dataset.job));
+}
+function headlines(){
+ return {
+  fresh:fresh.length,
+  replies:Object.entries(agentNames).map(([id,name])=>{
+   const last=finished(id)[0];
+   return {name,color:agentColor[id],
+    state:running.includes(id)?'Trabajando en un encargo':last?last.status+' · '+stamp(ended(last)):connected?'Sin respuestas todavía':'Sin conexión local',
+    text:last?last.answer.slice(0,600).replace(/[*`#|]/g,''):connected?'Envía un encargo desde la pizarra.':'Abre «Ráfaga Oficina» en el escritorio para recibir sus respuestas.'};
+  }),
+  updates:updates.length?updates.map(u=>({who:agentNames[u.agent],color:agentColor[u.agent],title:u.title})):
+   changes.map(([,date,title])=>({who:date.slice(5).split('-').reverse().join('/'),color:'#aab8cf',title}))
+ };
+}
+async function markSeen(ids){
+ seen=[...seen,...ids];
+ try{
+  const res=await fetch('/api',{method:'POST',headers,body:JSON.stringify({seen:ids})});
+  if(!res.ok)throw Error();
+ }catch{seen=seen.filter(id=>!ids.includes(id))}
+}
+function news(){
+ fresh=newsIds().filter(id=>!seen.includes(id));
+ if(connected&&tab==='updates'&&!document.hidden&&fresh.length){
+  fresh.forEach(id=>highlight.add(id));markSeen(fresh);fresh=[];
+ }
+ $('fresh').textContent=fresh.length||'';
+ document.title=(fresh.length?'('+fresh.length+') ':'')+'Ráfaga — Oficina del equipo';
+ $('newsnote').textContent=connected?'Respuestas a tus encargos y commits guardados en este equipo. Se actualiza cada pocos segundos.':
+  'Las respuestas y las actualizaciones en directo aparecen al abrir «Ráfaga Oficina» en el escritorio.';
+ paint('replies',Object.entries(agentNames).map(([id,name])=>{
+  const [last,...older]=finished(id);
+  return '<section class="panel"><div class="between"><h2 style="color:'+agentColor[id]+'">'+name+'</h2><button data-note="'+id+'">'+icon('pen')+(running.includes(id)?'Ver encargo':'Escribir')+'</button></div>'+
+   (running.includes(id)?'<p class="s1">Trabajando en un encargo…</p>':'')+
+   (last?'<p>'+tagNew(last.id)+'<b>'+esc(last.status)+'</b> · '+stamp(ended(last))+'<br><small>'+esc(last.prompt.slice(0,160))+(last.prompt.length>160?'…':'')+'</small></p><div class="answer" tabindex="0">'+esc(last.answer)+'</div><small>'+esc(last.branch)+'</small>':
+    '<p>'+(connected?'Todavía no hay respuestas.':'Sin conexión con la oficina local.')+'</p>')+
+   older.slice(0,4).map(j=>'<details data-job="'+esc(j.id)+'"><summary>'+tagNew(j.id)+esc(j.prompt.slice(0,80))+'<small>'+esc(j.status)+' · '+stamp(ended(j))+'</small></summary><div class="answer" tabindex="0">'+esc(j.answer)+'</div></details>').join('')+'</section>';
+ }).join(''));
+ $('commits').hidden=!updates.length;
+ paint('feed',updates.map(u=>'<details data-job="'+esc(u.id)+'"><summary>'+tagNew(u.id)+'<b style="color:'+agentColor[u.agent]+'">'+agentNames[u.agent]+'</b> · '+esc(u.title)+'<small>'+stamp(u.at)+' · '+esc(place(u))+'</small></summary><p>'+esc(u.body||'Sin más detalles en el commit.')+'</p><small>'+esc(u.id)+'</small></details>').join(''));
+ const text=JSON.stringify(headlines());
+ if(scene&&text!==lastNews){lastNews=text;scene.news()}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)news()});
 function choose(v){
  target=v;
  document.querySelectorAll('[data-agent]').forEach(b=>b.classList.toggle('on',b.dataset.agent===v));
@@ -158,18 +220,16 @@ async function sync(){
   if(!res.ok)throw Error();
   const data=await res.json();
   connected=true;quotas=data.quotas;
-  const jobs=data.jobs;
-  running=jobs.filter(j=>['Preparando','Ejecutando'].includes(j.status)).map(j=>j.agent);
+  jobs=data.jobs;updates=data.updates;
+  running=jobs.filter(active).map(j=>j.agent);
+  // La primera vez, lo anterior se da por leído para no avisar de todo el historial.
+  if(data.seen)seen=unique([...seen,...data.seen]);
+  else await markSeen(newsIds());
   $('busy').textContent=running.length||'';
   scene?.activity();
-  const markup=jobs.map(j=>'<details data-job="'+esc(j.id)+'"><summary><b>'+agentNames[j.agent]+' · '+esc(j.status)+'</b><br><small>'+stamp(j.at)+'</small><p>'+esc(j.prompt.slice(0,100))+(j.prompt.length>100?'…':'')+'</p></summary><small>'+esc(j.branch)+(j.share?'<br>'+esc(j.share):'')+'</small>'+(j.prompt.length>100?'<p>'+esc(j.prompt)+'</p>':'')+'<p>'+esc(j.answer||'Esperando respuesta…')+'</p></details>').join('')||'<p>Todavía no hay encargos.</p>';
-  if(markup!==historyText){
-   const open=Array.from($('jobs').querySelectorAll('details[open]'),e=>e.dataset.job);
-   $('jobs').innerHTML=historyText=markup;
-   $('jobs').querySelectorAll('details').forEach(e=>e.open=open.includes(e.dataset.job));
-  }
+  paint('jobs',jobs.map(j=>'<details data-job="'+esc(j.id)+'"><summary><b>'+agentNames[j.agent]+' · '+esc(j.status)+'</b><br><small>'+stamp(j.at)+'</small><p>'+esc(j.prompt.slice(0,100))+(j.prompt.length>100?'…':'')+'</p></summary><small>'+esc(j.branch)+(j.share?'<br>'+esc(j.share):'')+'</small>'+(j.prompt.length>100?'<p>'+esc(j.prompt)+'</p>':'')+'<p>'+esc(j.answer||'Esperando respuesta…')+'</p></details>').join('')||'<p>Todavía no hay encargos.</p>');
  }catch{connected=false;quotas={};running=[];scene?.activity();$('busy').textContent=''}
- finally{reading=false;indicators()}
+ finally{reading=false;indicators();news()}
 }
 $('send').onclick=async()=>{
  const prompt=$('prompt').value.trim();
@@ -193,7 +253,7 @@ $('copy').onclick=async()=>{
 choose('auto');indicators();sync();
 if(localKey)setInterval(sync,6000);
 else $('jobs').innerHTML='<p>El historial está disponible en la oficina local.</p>';
-change('office');refresh();
+change('office');refresh();news();
 try{scene=makeOffice();scene.update()}catch(e){
  console.warn('Modo directorio',e);
  $('office').classList.add('flat');$('fallback').hidden=false;

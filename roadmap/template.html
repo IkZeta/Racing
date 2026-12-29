@@ -8,8 +8,8 @@
  <nav>
   <button data-tab="office" data-ico="box">Oficina</button>
   <button data-tab="work" data-ico="tasks">Tareas</button>
-  <button data-tab="notes" data-ico="pen">Pizarra<span id="busy"></span></button>
-  <button data-tab="updates" data-ico="git">Cambios</button>
+  <button data-tab="notes" data-ico="pen">Pizarra<span id="busy" class="count"></span></button>
+  <button data-tab="updates" data-ico="git">Novedades<span id="fresh" class="count"></span></button>
  </nav>
  <button id="quota" data-ico="gauge">Cuotas</button>
  <select id="version" aria-label="Versión"></select>
@@ -39,7 +39,10 @@
  <div id="filters"></div><div id="board"></div>
 </main>
 <main id="updates" class="page" hidden>
- <h1>Últimos cambios del juego</h1><div id="log" class="panel"></div>
+ <h1>Novedades</h1><p id="newsnote"></p>
+ <div id="replies" class="split"></div>
+ <section id="commits" class="panel" hidden><h2>Actualizaciones de Codex y Claude</h2><div id="feed"></div></section>
+ <section class="panel"><h2>Últimos cambios del juego</h2><div id="log"></div></section>
  <footer><a href="https://github.com/IkZeta/Racing" target="_blank" rel="noopener">Repositorio ↗</a><a href="https://github.com/IkZeta/Racing/blob/main/roadmap/README.md" target="_blank" rel="noopener">Relevo del equipo ↗</a>
  <a href="https://github.com/IkZeta/Racing/tree/main/roadmap/capturas" target="_blank" rel="noopener">Capturas ↗</a>
  <a href="https://github.com/IkZeta/Racing/blob/main/roadmap/tasks.json" target="_blank" rel="noopener">Datos ↗</a></footer>

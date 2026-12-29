@@ -57,9 +57,9 @@ def check():
             server.host="127.0.0.1:"+str(server.server_port)
             threading.Thread(target=server.serve_forever,daemon=True).start()
             headers={"X-Office":office.KEY,"Origin":"http://"+server.host,"Content-Type":"application/json"}
-            def request(code, fields=headers, method="POST", target="both"):
+            def request(code, fields=headers, method="POST", target="both", **body):
                 conn=HTTPConnection(server.host, timeout=5)
-                conn.request(method,"/api",json.dumps(dict(target=target,prompt="¡Hola! & ' \" <x>")),fields)
+                conn.request(method,"/api",json.dumps(body or dict(target=target,prompt="¡Hola! & ' \" <x>")),fields)
                 res=conn.getresponse()
                 data=json.load(res)
                 conn.close()
@@ -70,6 +70,9 @@ def check():
             request(403,headers|{"Host":"example.org"})
             request(403,headers|{"X-Office":"invalid"})
             request(400,target="otro")
+            first=request(200,method="GET")
+            assert first["seen"] is None and [u["title"] for u in first["updates"]]==["test"],first
+            assert first["updates"][0]["branch"]=="main" and first["updates"][0]["agent"]=="codex"
             request(202)
             request(400)
             request(400,target="auto")
@@ -81,9 +84,29 @@ def check():
                 time.sleep(.1)
             assert sorted(j["answer"] for j in jobs)==["Listo claude","Listo codex"],jobs
             assert len({j['branch'] for j in jobs})==2
+            assert all(j["end"]>=j["at"] for j in jobs)
+            # Una entrega en rama aparece firmada, sin la dirección del coautor.
+            tree=office.HOME/"trabajos"/next(j["id"] for j in jobs if j["agent"]=="codex")
+            subprocess.run(["git","-c","user.name=Local","-c","user.email=test@example.invalid","commit","-q","--allow-empty",
+                            "-m","T000 Entrega <b>","-m","Pruebas OK\n\nCo-Authored-By: Claude <privado@example.invalid>"],cwd=tree,check=True)
+            office.FEED["at"]=None
+            data=request(200,method="GET")
+            entry=next(u for u in data["updates"] if u["title"]=="T000 Entrega <b>")
+            assert entry["agent"]=="claude" and entry["body"]=="Pruebas OK" and entry["branch"].startswith("codex-local/nota-"),entry
+            assert "privado@" not in json.dumps(data) and len(data["updates"])==2
+            for bad in ("abc",["../x"],[1],["a"*12]*101):
+                request(400,seen=bad)
+            request(403,headers|{"Origin":"https://example.org"},seen=[entry["id"]])
+            request(202,seen=[entry["id"]])
+            request(202,seen=[entry["id"],jobs[0]["id"]])
+            office.SEEN=None
             office.JOBS.clear()
             office.restore()
             assert jobs==office.JOBS
+            assert request(200,method="GET")["seen"]==[entry["id"],jobs[0]["id"]]
+            with patch.object(office,"ROOT",Path(tmp)/"no-existe"):
+                office.FEED["at"]=None
+                assert len(request(200,method="GET")["updates"])==2
             server.shutdown()
     print("Pizarra OK")
 

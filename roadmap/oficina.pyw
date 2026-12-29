@@ -1,6 +1,7 @@
 """Pizarra privada. Ejecutar mediante pythonw, sin servicio permanente ni puertos públicos."""
 import json
 import os
+import re
 import secrets
 import subprocess
 import threading
@@ -18,6 +19,9 @@ KEY = secrets.token_hex(32)
 JOBS = []
 ACTIVE = {"Preparando", "Ejecutando"}
 LAST = time.monotonic()
+SEEN = None  # Identificadores de novedades leídas. None hasta la primera consulta.
+FEED = dict(at=None, items=[])
+FEED_LOCK = threading.Lock()
 RULES = """Estás en una copia de trabajo aislada de Ráfaga. Lee AGENTS.md y el roadmap.
 Respeta las asignaciones. Si haces cambios, déjalos en tu rama local para revisión.
 No publiques, no cambies de rama ni modifiques otros árboles de trabajo o el HTML del escritorio.
@@ -59,7 +63,65 @@ def persist():
     tmp.replace(HOME / "jobs.json")
 
 
+def clean_ids(ids, limit=100):
+    if (not isinstance(ids, list) or len(ids) > limit or
+            not all(isinstance(i, str) and re.fullmatch("[0-9a-f]{12}", i) for i in ids)):
+        raise ValueError("Lista de novedades incorrecta.")
+    return ids
+
+
+def mark_seen(ids):
+    global SEEN
+    ids = clean_ids(ids)
+    with LOCK:
+        SEEN = list(dict.fromkeys((SEEN or []) + ids))[-500:]
+        HOME.mkdir(parents=True, exist_ok=True)
+        tmp = HOME / "seen.tmp"
+        tmp.write_text(json.dumps(SEEN), encoding="utf8")
+        tmp.replace(HOME / "seen.json")
+
+
+def git_log(*revs):
+    fields = ("%H", "%ct", "%S", "%(trailers:key=Co-Authored-By,valueonly,separator=%x2C)", "%s", "%b")
+    result = subprocess.run(["git", "log", "--no-merges", "--source", "-20",
+                             "--format=" + "%x1f".join(fields) + "%x1e", *revs, "--"],
+                            cwd=ROOT, capture_output=True, timeout=20,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if result.returncode:
+        raise OSError("git log")
+    items = []
+    for record in result.stdout.decode("utf8", "replace").split("\x1e"):
+        if not record.strip():
+            continue
+        commit, at, ref, authors, title, body = record.strip("\r\n").split("\x1f", 5)
+        branch = re.sub("^refs/(heads|remotes/[^/]+)/", "", ref)
+        # Todos los commits comparten autor de Git. Codex integra main y Claude firma como coautor.
+        claude = "claude" in authors.lower() or branch.startswith("claude/")
+        body = "\n".join(x for x in body.splitlines() if not x.lower().startswith("co-authored-by:"))
+        items.append(dict(id=commit[:12], at=int(at), branch=branch, title=title,
+                          agent="claude" if claude else "codex", body=body.strip()[:3000]))
+    return items
+
+
+def updates():
+    """Commits locales recientes de main y de las ramas sin integrar. No consulta la red."""
+    with FEED_LOCK:
+        if FEED["at"] is None or time.monotonic() - FEED["at"] > 15:
+            try:
+                items = git_log("main") + git_log("--branches", "--remotes", "--not", "main")
+                FEED["items"] = sorted(items, key=lambda i: i["at"], reverse=True)
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass  # Se conserva la última lectura válida.
+            FEED["at"] = time.monotonic()
+        return FEED["items"]
+
+
 def restore():
+    global SEEN
+    try:
+        SEEN = clean_ids(json.loads((HOME / "seen.json").read_text(encoding="utf8")), 500)
+    except (OSError, ValueError):
+        SEEN = None
     path = HOME / "jobs.json"
     if path.exists():
         JOBS[:] = json.loads(path.read_text(encoding="utf8"))
@@ -86,7 +148,7 @@ def worker(job):
     except Exception as exc:
         status, answer = "Error", str(exc)
     with LOCK:
-        job.update(status=status, answer=answer[:48000])
+        job.update(status=status, answer=answer[:48000], end=int(time.time()))
         persist()
 
 
@@ -142,10 +204,10 @@ class Office(BaseHTTPRequestHandler):
         if self.path != "/api" or not self.valid():
             return self.reply({}, 403)
         LAST = time.monotonic()
-        quotas = agents.quotas()
+        quotas, feed = agents.quotas(), updates()
         with LOCK:
             recent = JOBS[:40]
-            self.reply(dict(quotas=quotas, jobs=recent))
+            self.reply(dict(quotas=quotas, jobs=recent, updates=feed, seen=SEEN))
 
     def do_POST(self):
         if (self.path != "/api" or not self.valid() or
@@ -159,7 +221,10 @@ class Office(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(n))
             if not isinstance(data, dict):
                 raise ValueError("Petición incorrecta.")
-            submit(data)
+            if "seen" in data:
+                mark_seen(data["seen"])
+            else:
+                submit(data)
         except ValueError as exc:
             return self.reply(dict(error=str(exc)), 400)
         self.reply(dict(ok=True), 202)

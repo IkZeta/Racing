@@ -153,6 +153,45 @@ function makeOffice(){
   }
  });
  const board3d=display(outer,5.74,1.86,-1.7,3.6,2.05,whiteboard,-half);
+ // Pantalla de novedades, frente a la pizarra. Se redibuja solo cuando cambia su contenido.
+ let redraw;
+ const newsboard=texture(1280,729,(c,done)=>{
+  const wrap=(text,x,y,width,lines,step)=>{
+   const words=text.split(/\s+/).filter(Boolean);let line='';
+   while(words.length&&lines>0){
+    const next=line?line+' '+words[0]:words[0];
+    if(c.measureText(next).width<=width||!line){line=next;words.shift();if(words.length)continue}
+    lines--;
+    if(!lines&&words.length)line+='…';
+    c.fillText(line,x,y,width);y+=step;line='';
+   }
+  };
+  redraw=()=>{
+   const {replies,updates,fresh}=headlines();
+   c.fillStyle='#0c1728';c.fillRect(0,0,1280,729);c.fillStyle='#ffda4b';c.fillRect(0,0,1280,10);
+   c.font='900 66px Arial';c.fillText('NOVEDADES',46,88);
+   if(fresh){
+    c.fillStyle='#56e4c2';c.font='900 42px Arial';c.textAlign='right';
+    c.fillText(fresh+(fresh===1?' NUEVA':' NUEVAS'),1234,82);c.textAlign='left';
+   }
+   replies.forEach((r,i)=>{
+    const x=40+i*610;
+    c.fillStyle='#1b2b43';c.fillRect(x,118,590,322);c.fillStyle=r.color;c.fillRect(x,118,8,322);
+    c.font='900 48px Arial';c.fillText(r.name,x+32,176);
+    c.fillStyle='#ffda4b';c.font='bold 27px Arial';c.fillText(r.state,x+32,216,530);
+    c.fillStyle='#f4f7ff';c.font='30px Arial';wrap(r.text,x+32,264,526,5,38);
+   });
+   c.fillStyle='#aab8cf';c.font='bold 28px Arial';c.fillText('ÚLTIMAS ACTUALIZACIONES',46,494);
+   updates.slice(0,4).forEach((u,i)=>{
+    const y=544+i*49;
+    c.fillStyle=u.color;c.font='bold 30px Arial';c.fillText(u.who,46,y,130);
+    c.fillStyle='#f4f7ff';c.font='30px Arial';wrap(u.title,190,y,1040,1,0);
+   });
+   done();
+  };
+  redraw();
+ });
+ const news3d=display(outer,-5.72,1.86,-1.7,3.6,2.05,newsboard,half);
  for(const [z,name] of [[2,'lava'],[7,'cristales'],[10.9,'orilla']])display(outer,5.75,2.08,z,3.15,1.75,poster(name),-half);
  display(outer,0,2.08,12.95,4.8,2.4,poster('surf',true),Math.PI);
  function plant(p,x,z,s=1,y=0){
@@ -335,6 +374,7 @@ function makeOffice(){
   while(o){
    if(o===board3d)return -2;
    if(o===screen)return -3;
+   if(o===news3d)return -4;
    if(desks.includes(o))return desks.indexOf(o);
    o=o.parent;
   }
@@ -344,6 +384,7 @@ function makeOffice(){
  function interact(i){
   if(i===-2)change('notes');
   if(i===-3)change('work');
+  if(i===-4)change('updates');
   if(i>=0)desk(i);
  }
  function frame(now){
@@ -484,5 +525,5 @@ function makeOffice(){
  stick.onlostpointercapture=resetPad;
  window.addEventListener('resize',resize);
  resize();home();requestAnimationFrame(frame);
- return {update,go,resize,activity,resume};
+ return {update,go,resize,activity,resume,news:redraw};
 }
