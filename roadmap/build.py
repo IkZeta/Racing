@@ -33,7 +33,7 @@ for marker, filename in [('__STYLE__','style.css'), ('__THREE__','vendor/three.m
     if marker in html:
         source = (root/filename).read_text(encoding='utf8')
         if marker=='__THREE__' and source.startswith('console.warn('):
-            source = source.split('\n',1)[1]  # Omit the UMD deprecation notice, keep the license.
+            source = 'void ' + source.split('\n',1)[1]  # Omit the UMD deprecation notice, keep the license.
         assert '</script' not in source.lower()
         html = html.replace(marker,source)
 assert '__DATA__' not in html and 'id="board"' in html

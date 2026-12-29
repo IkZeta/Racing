@@ -1,50 +1,61 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ráfaga · Roadmap</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#060c13;color:#e0edf7;font:14px system-ui;--ice:#78d5ff;--hot:#ff8355;--line:#223547;--panel:#0a141e}button,select,input,a{font:inherit;color:inherit}button,select,input{background:#0b1722;border:1px solid #304658;border-radius:4px;padding:8px 11px}button,select,summary{cursor:pointer}button:hover,a:hover,button.on{border-color:var(--ice);color:var(--ice);background:#102537}header,nav,.row,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding:16px 3%;background:#09111b;border-bottom:1px solid var(--line)}strong{font:bold italic 23px system-ui;letter-spacing:-1px}strong:before{content:'///';color:var(--hot);margin-right:9px}small,header span,nav button,footer{font:bold 11px monospace;letter-spacing:1px;text-transform:uppercase;color:#9eb3c5}header a,.right{margin-left:auto}main{padding:22px 3%}section{display:grid;grid-template-columns:1.15fr 1fr 1.15fr;border:1px solid #34516a;background:var(--panel)}article{padding:20px;min-width:0;border-right:1px solid var(--line)}article:first-child{background:linear-gradient(125deg,#102131,#09131d 80%)}h2{font-size:21px;margin:12px 0 7px}p{color:#abc1d3;line-height:1.5}em{color:var(--hot);font: bold 15px monospace}b{color:var(--ice)}big{font:bold 36px monospace}progress{appearance:none;display:block;width:100%;height:5px;border:0;margin:13px 0;background:#1a3040}progress::-webkit-progress-bar{background:#1a3040}progress::-webkit-progress-value{background:var(--ice)}progress::-moz-progress-bar{background:var(--ice)}.log{display:flex;align-items:center;gap:10px;text-decoration:none;font:12px monospace;margin-top:12px}.log span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.log i{color:#82dcad;font-style:normal}.log u{color:#ff9899;text-decoration:none}nav{margin:20px 0 12px}#board{display:flex;gap:12px;overflow-x:auto;padding-bottom:22px;scrollbar-color:#476782 #101d29;scroll-snap-type:x proximity}.phase{flex:0 0 clamp(275px,23vw,370px);scroll-snap-align:start;background:#09121c;border:1px solid var(--line);border-top:3px solid #638299;padding:13px}.phase.done{border-top-color:var(--ice)}.phase.next{border-top-color:var(--hot)}.phase.next progress::-webkit-progress-value{background:var(--hot)}.phase h2{margin:5px 0}.phase>small{display:flex;justify-content:space-between}details{background:#102235;border:1px solid #223c54;margin-top:10px}summary{padding:14px;font-weight:600}summary small{float:right}.task{width:100%;text-align:left;padding:13px;background:#0a1622;border:0;border-top:1px solid var(--line);border-radius:0}.task div{margin:7px 0;font-weight:600;font-size:15px}.s0{color:var(--ice)}.s1{color:var(--hot)}.s2{color:#b4d6ee}.s3{color:#b5afcf}dialog{background:#0d1d2c;color:inherit;border:1px solid #547792;padding:25px;width:min(460px,94%)}dialog::backdrop{background:#010710cc}footer{margin-top:15px;line-height:1.6}a{color:var(--ice)}@media(max-width:850px){section{grid-template-columns:1fr}article{border-bottom:1px solid var(--line)}.phase{flex-basis:88%}nav .right{margin:0}header a{display:none}}
-</style>
-<header><strong>RÁFAGA</strong><span> / Copa del Alba　·　Roadmap</span><a href="https://github.com/IkZeta/Racing" target="_blank" rel="noopener">IkZeta / Racing ↗</a><select id="version" aria-label="Versión"></select></header>
-<main><section><article id="focusCard"></article><article id="stats"></article><article id="log"><small>Últimos cambios del juego</small></article></section>
-<nav id="filters"></nav><div class="row"><small id="count"></small><button class="right" id="prev" aria-label="Anterior">←</button><button id="next" aria-label="Siguiente">→</button></div><br>
-<div id="board"></div><footer>Seguimiento por ramas · <a href="https://github.com/IkZeta/Racing/blob/main/roadmap/README.md">Relevo del equipo ↗</a> · <a href="https://github.com/IkZeta/Racing/tree/main/roadmap/capturas">Capturas ↗</a> <a class="right" href="https://github.com/IkZeta/Racing/blob/main/roadmap/tasks.json">Datos en GitHub ↗</a></footer></main>
-<dialog id="card"><form method="dialog"><button style="float:right">Cerrar ×</button></form><div id="info"></div></dialog>
-<script>
-const [tasks,changes]=__DATA__;
-const $=id=>document.getElementById(id), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-const states=['Hecho','En curso','Comprometido','Provisional'], unique=a=>[...new Set(a)], done=a=>a.filter(t=>t.status===states[0]).length;
-const link=h=>'https://github.com/IkZeta/Racing/commit/'+encodeURIComponent(h);
-let filter='',owner='',expand=false;
-$('version').innerHTML=unique(tasks.map(t=>t.version)).map(v=>'<option value="'+esc(v)+'">Versión '+esc(v)+'</option>').join('');
-const activeVersion=tasks.find(t=>t.status==='En curso')||tasks.find(t=>t.status==='Comprometido');
-if(activeVersion) $('version').value=activeVersion.version;
-for(const [h,date,title,a,d] of changes)$('log').innerHTML+='<a class="log" target="_blank" rel="noopener" href="'+link(h)+'" title="'+esc(date+' · '+title)+'"><b>'+esc(h)+'</b><span>'+esc(title)+'</span><i>+'+a+'</i><u>−'+d+'</u></a>';
-function badge(t){return '<small class="s'+states.indexOf(t.status)+'">'+esc(t.status)+'</small>'}
-function progressNote(t){return t.progress?'<p>'+esc(t.progress)+'</p>':''}
-function show(id){
- const t=tasks.find(x=>x.id===id);
- $('info').innerHTML='<em>'+esc(id)+'</em>　'+badge(t)+'<h2>'+esc(t.title)+'</h2><p>'+esc(t.phase+' / '+t.category+' · '+t.owner)+'</p>'+progressNote(t)+'<small>Criterio de cierre</small><p>'+esc(t.acceptance)+'</p>'+(t.commit?'<a target="_blank" rel="noopener" href="'+link(t.commit)+'">Ver commit '+esc(t.commit)+' ↗</a>':'<small>Sin commit de cierre</small>');
- $('card').showModal()
-}
-function render(){
- const list=tasks.filter(t=>t.version===$('version').value), phases=unique(list.map(t=>t.phase)), focus=list.find(t=>t.status===states[1])||list.find(t=>t.status===states[2])||list.find(t=>t.status===states[3]);
- const byPhase=p=>list.filter(t=>t.phase===p), pct=Math.round(done(list)*100/list.length);
- $('focusCard').innerHTML=focus?'<small>'+(focus.status===states[1]?'En curso':focus.status===states[3]?'Propuesta futura':'Siguiente tarea')+'</small><h2><em>'+esc(focus.id)+'</em> '+esc(focus.title)+'</h2><p>'+esc(focus.phase+' · '+focus.owner)+'</p>'+progressNote(focus)+'<button data-id="'+esc(focus.id)+'">Ver ficha ↗</button>':'Versión completada';
- $('stats').innerHTML='<small>Ráfaga '+esc($('version').value)+'</small><p><big>'+pct+'%</big>　'+done(list)+' de '+list.length+' tareas</p><progress value="'+pct+'" max="100"></progress>Fases completadas　<b>'+phases.filter(p=>byPhase(p).every(t=>t.status===states[0])).length+' / '+phases.length+'</b>';
- $('filters').innerHTML=['',...states].map((s,i)=>'<button data-state="'+i+'" class="'+(s===filter?'on':'s'+(i-1))+'">'+(s||'Todas')+' · '+list.filter(t=>!s||t.status===s).length+'</button>').join('')+'<select class="right" aria-label="Responsable" id="owner"><option value="">Todo el equipo</option>'+unique(list.map(t=>t.owner)).map(o=>'<option '+(o===owner?'selected':'')+'>'+esc(o)+'</option>').join('')+'</select><button id="expand">'+(expand?'Plegar':'Desplegar')+' todo</button>';
- $('owner').onchange=e=>{owner=e.target.value;render()};
- $('expand').onclick=()=>{expand=!expand;render();document.querySelectorAll('details').forEach(x=>x.open=expand)};
- let n=0;
- $('board').innerHTML=phases.map((p,i)=>{
- const all=byPhase(p), rows=all.filter(t=>(!filter||filter===t.status)&&(!owner||owner===t.owner));if(!rows.length)return '';n+=rows.length;
- return '<div class="phase '+(done(all)===all.length?'done':p===focus?.phase?'next':'')+'"><small>Fase '+(i+1)+'<b>'+done(all)+' / '+all.length+' · '+Math.round(100*done(all)/all.length)+'%</b></small><h2>'+esc(p)+'</h2><progress value="'+done(all)+'" max="'+all.length+'"></progress>'+unique(rows.map(t=>t.category)).map(c=>{
- const group=rows.filter(t=>t.category===c);
- return '<details '+(expand||filter||owner||group.includes(focus)?'open':'')+'><summary>'+esc(c)+'<small>'+done(group)+' / '+group.length+'</small></summary>'+group.map(t=>'<button class="task" data-id="'+esc(t.id)+'">'+badge(t)+'<div>'+esc(t.id+' · '+t.title)+'</div><small>'+esc(t.owner)+'</small></button>').join('')+'</details>'
- }).join('')+'</div>'
- }).join('')||'<p>Sin tareas para estos filtros.</p>';
- $('count').textContent=n+' tareas visibles · Avance total por fase';
-}
-document.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.id)show(b.dataset.id);if(b.dataset.state){filter=['',...states][b.dataset.state];render()}};
-$('version').onchange=()=>{filter=owner='';render();$('board').scrollLeft=0};
-for(const id of ['prev','next'])$(id).onclick=()=>$('board').scrollBy({left:(id==='prev'?-1:1)*(($('board').firstElementChild?.offsetWidth||300)+12),behavior:'smooth'});
-render()
-</script></html>
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ráfaga — Oficina del equipo</title><link rel="icon" href="data:,">
+<style>__STYLE__</style></head>
+<body>
+<header>
+ <div class="brand"><i></i>RÁFAGA</div>
+ <nav>
+  <button data-tab="office" data-ico="box">Oficina</button>
+  <button data-tab="work" data-ico="tasks">Tareas</button>
+  <button data-tab="notes" data-ico="pen">Pizarra<span id="busy"></span></button>
+  <button data-tab="updates" data-ico="git">Cambios</button>
+ </nav>
+ <button id="quota" data-ico="gauge">Cuotas</button>
+ <select id="version" aria-label="Versión"></select>
+</header>
+<main id="office">
+ <canvas id="world" aria-label="Oficina 3D. Usa WASD para caminar y las flechas para mirar."></canvas>
+ <div id="fallback" hidden></div>
+ <div id="labels"></div>
+ <div id="summary" class="glass"><div class="between"><small id="room"></small><b id="percent"></b></div>
+ <div id="total"></div><div class="track"><div></div></div></div>
+ <div id="tools"><button id="directory" class="glass" data-ico="users">Directorio</button>
+ <button id="light" class="glass" data-ico="sun" title="Luces (G)" aria-label="Luces"></button>
+ <button id="home" class="glass" data-ico="home" title="Volver a la entrada (H)" aria-label="Volver a la entrada"></button>
+ <button id="full" class="glass" data-ico="full" title="Pantalla completa" aria-label="Pantalla completa"></button></div>
+ <div id="aim"></div><div id="pad" class="glass"><i></i></div>
+ <div id="controls" class="glass">
+ <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover</span>
+ <span data-ico="mouse">Arrastrar para mirar</span>
+ <span><kbd>Shift</kbd> Correr</span>
+ <span><kbd>E</kbd> Interactuar</span>
+ <span><kbd>G</kbd> Luces</span></div>
+</main>
+<main id="work" class="page" hidden>
+ <div class="between"><h1>Tareas</h1><b id="count"></b></div>
+ <div id="filters"></div><div id="board"></div>
+</main>
+<main id="updates" class="page" hidden>
+ <h1>Últimos cambios del juego</h1><div id="log" class="panel"></div>
+ <footer><a href="https://github.com/IkZeta/Racing" target="_blank" rel="noopener">Repositorio ↗</a><a href="https://github.com/IkZeta/Racing/blob/main/roadmap/README.md" target="_blank" rel="noopener">Relevo del equipo ↗</a>
+ <a href="https://github.com/IkZeta/Racing/tree/main/roadmap/capturas" target="_blank" rel="noopener">Capturas ↗</a>
+ <a href="https://github.com/IkZeta/Racing/blob/main/roadmap/tasks.json" target="_blank" rel="noopener">Datos ↗</a></footer>
+</main>
+<main id="notes" class="page" hidden>
+ <div class="between"><h1>Pizarra</h1><button id="signals" data-ico="gauge">Cuotas</button></div>
+ <div class="split">
+ <section class="panel"><h2>Nuevo encargo</h2>
+ <div id="target"><button data-agent="codex">Codex</button><button data-agent="claude">Claude</button><button data-agent="both">Ambos</button></div>
+ <textarea id="prompt" maxlength="8000" aria-label="Encargo" placeholder="¿Qué quieres que prepare el equipo?"></textarea>
+ <div class="between"><button id="copy">Copiar</button><button id="send" class="primary" data-ico="send" disabled>Enviar</button></div>
+ <p id="feedback" role="status"></p><p id="privacy"></p>
+ </section>
+ <section class="panel"><h2>Actividad de la pizarra</h2><div id="jobs"></div></section>
+ </div>
+</main>
+<dialog id="card"><button id="close" aria-label="Cerrar" data-ico="close"></button><div id="info"></div></dialog>
+<script>const [tasks,changes]=__DATA__, pictures=__IMAGES__;</script>
+<script>__THREE__</script>
+<script>__SCENE__</script>
+<script>__APP__</script></body></html>
