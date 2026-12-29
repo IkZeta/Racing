@@ -8,11 +8,11 @@ enum { EASY, NORMAL, HARD }
 # throttle: acelerador en cabeza. skill: probabilidad de aprovechar una habilidad
 # en cada intervalo. attack: lo mismo para atacar. line: probabilidad de buscar
 # el turbo o el salto con premio. defend: probabilidad de responder a un aviso de
-# ataque. react: segundos que tarda en responder.
+# ataque. react: segundos que tarda en responder. whim: segundos de error al valorar una ruta.
 const PROFILES := [
-	{"throttle": 0.93, "skill": 0.2, "attack": 0.1, "line": 0.55, "defend": 0.2, "react": 0.4},
-	{"throttle": 0.97, "skill": 0.5, "attack": 0.25, "line": 0.8, "defend": 0.45, "react": 0.3},
-	{"throttle": 1.0, "skill": 0.85, "attack": 0.5, "line": 0.95, "defend": 0.75, "react": 0.2},
+	{"throttle": 0.93, "skill": 0.2, "attack": 0.1, "line": 0.55, "defend": 0.2, "react": 0.4, "whim": 0.9},
+	{"throttle": 0.97, "skill": 0.5, "attack": 0.25, "line": 0.8, "defend": 0.45, "react": 0.3, "whim": 0.6},
+	{"throttle": 1.0, "skill": 0.85, "attack": 0.5, "line": 0.95, "defend": 0.75, "react": 0.2, "whim": 0.4},
 ]
 const WINDOW := 1.2
 const PAD := 48.0
@@ -24,9 +24,28 @@ const CRUISE := 30.0
 const SEA_START := 65.0
 const SEA_LIMIT := 125.0
 const SEA_JUMP := 1.5
+# Bosque: tramo para apartarse hacia el puente, carril donde se separa y final de la isleta.
+const FORK_START := 200.0
+const FORK_END := 246.0
+const FORK_LANE := -9.6
+const BRIDGE_LANE := -17.0
+const MERGE := 326.0
+# Aros sobre el mar: despegue y punto desde el que se vuelve a la carretera.
+const SKY_START := 64.0
+const SKY_LIMIT := 78.0
+# Un impulso gastado antes de aquí vuelve a estar listo para despegar.
+const SKY_SAVE := 750.0
+# Segundos que gana o pierde cada ruta frente a la carretera, por vuelta. tests/bench/T065.md
+const SEA_VALUE := 0.1
+const RINGS_VALUE := -0.15
+const BRIDGE_VALUE := -0.2
+const BRIDGE_DIG := -0.35
+# Metros por delante en los que un rival cuenta como tráfico.
+const TRAFFIC := 12.0
 
 
-static func decide(race, i: int, lead: float) -> Dictionary:
+# plan impone rutas en las mediciones: {"bay": "tierra", "mar" o "aros", "forest": "puente" o "calzada"}.
+static func decide(race, i: int, lead: float, plan := {}) -> Dictionary:
 	var r: Dictionary = race.racers[i]
 	var profile: Dictionary = PROFILES[race.difficulty]
 	# Quien va rezagado acelera a fondo y desaprovecha menos habilidades.
@@ -55,21 +74,30 @@ static func decide(race, i: int, lead: float) -> Dictionary:
 	# antes, el acantilado cierra el paso. Pasado SEA_LIMIT ya no compensa bajar.
 	var coast := fmod(r.distance, 800.0)
 	var at_sea: bool = r.lane > race.SHORE and race.sea_drop(r.distance) > 0.0
-	var bay: bool = at_sea or (r.stage > 0 and race.travel_kind(r.character) == "water" \
-		and coast >= SEA_START and coast < SEA_LIMIT)
+	# Las rutas solo se valoran en los tramos donde se pueden elegir.
+	var shore := "tierra"
+	if coast >= SKY_SAVE or coast < SEA_LIMIT:
+		shore = plan.bay if plan.has("bay") else bay_route(race, i, urgency)
+	var sky: bool = (shore == "aros" or r.piloting) and _can_fly(race, r, coast)
+	var bay: bool = not sky and (at_sea or (shore == "mar" and coast >= SEA_START and coast < SEA_LIMIT))
 	if bay:
 		lane = 10.0 if coast < 98.0 else (16.0 if coast < 123.0 else (12.0 if coast < 154.0 else 7.5))
+	var bridge: bool = _on_bridge(race, r, coast)
+	if not bridge and _can_fork(race, r, coast):
+		bridge = (plan.forest if plan.has("forest") else forest_route(race, i, urgency)) == "puente"
+	if bridge:
+		lane = BRIDGE_LANE if coast < MERGE else 0.0
 	# Separación lateral para que no corran superpuestos.
 	lane += (_noise(race.rng_seed, i, 1) - 0.5) * 1.1
 
 	var to_rock := ROCK - offset
-	var jump: bool = not at_sea and to_rock > 0.0 and to_rock < r.speed * 0.36 and absf(r.lane - side * 3.4) > 1.4
+	var jump: bool = not at_sea and not bridge and to_rock > 0.0 and to_rock < r.speed * 0.36 and absf(r.lane - side * 3.4) > 1.4
 	# Salta al mar cuando el borde queda al alcance del desplazamiento en el aire.
 	if bay and not at_sea and r.lane > SEA_JUMP:
 		jump = true
 
 	# El turbo no se acumula: impulsar justo antes de pisar un turbo lo malgasta.
-	var pad_ahead: bool = not bay and sharp and offset < PAD and PAD - offset < r.speed * 0.5
+	var pad_ahead: bool = not bay and not bridge and sharp and offset < PAD and PAD - offset < r.speed * 0.5
 	var ready: bool = r.stun == 0.0 and r.boost == 0.0
 	var evolve: bool = ready and r.stage < 2 and r.energy >= 100.0
 	var dash: bool = r.stun == 0.0 and r.boost <= _spare_boost(race, r) and not evolve and r.dash_cd == 0.0 and not pad_ahead and r.speed > 15.0 \
@@ -86,11 +114,96 @@ static func decide(race, i: int, lead: float) -> Dictionary:
 				jump = false
 			"dodge":
 				lane = _dodge_lane(race, r, lane)
-	return {
+	var order := {
 		"steer": race.aim(r, lane),
 		"throttle": lerpf(profile.throttle, 1.0, urgency),
 		"jump": jump, "dash": dash, "evolve": evolve, "attack": attack, "block": block
 	}
+	if shore == "aros" and r.stage == 2 and (coast >= SKY_SAVE or coast < SKY_START):
+		order.dash = false
+	if sky:
+		order.merge(_fly(race, r, coast), true)
+	return order
+
+
+# Ruta de la bahía: "tierra", "mar" para quien surfea o "aros" para el vuelo adulto. La
+# forma juvenil no llega a los aros más altos. La excavación no gana nada en el agua.
+static func bay_route(race, i: int, urgency: float) -> String:
+	var r: Dictionary = race.racers[i]
+	var kind: String = race.travel_kind(r.character)
+	if kind == "water" and r.stage > 0:
+		# Quien aún no es adulto aprovecha los tres orbes del mar.
+		var value := SEA_VALUE + (0.3 if r.stage < 2 else 0.0)
+		return "mar" if _worth_leaving(race, i, urgency, value, 11000, r.lane > SEA_JUMP and r.height > 0.0) else "tierra"
+	if kind == "air" and r.stage == 2:
+		return "aros" if _worth_leaving(race, i, urgency, RINGS_VALUE, 12000, false) else "tierra"
+	return "tierra"
+
+
+static func forest_route(race, i: int, urgency: float) -> String:
+	var r: Dictionary = race.racers[i]
+	var value: float = BRIDGE_DIG if race.travel_kind(r.character) == "dig" else BRIDGE_VALUE
+	return "puente" if _worth_leaving(race, i, urgency, value, 13000, r.lane < -4.0) else "calzada"
+
+
+# Deja la carretera si la ruta compensa: valor propio de la especie, rivales que amenazan
+# desde atrás, tráfico delante y un margen de error que depende de la dificultad. Quien va
+# rezagado no se arriesga con una ruta más lenta. already evita cambiar de idea a medio camino.
+static func _worth_leaving(race, i: int, urgency: float, value: float, key: int, already: bool) -> bool:
+	var r: Dictionary = race.racers[i]
+	var own := value
+	var threats := 0
+	var traffic := 0
+	for j in race.racers.size():
+		var rival: Dictionary = race.racers[j]
+		var gap: float = rival.distance - r.distance
+		if j == i or rival.finish > 0.0 or absf(rival.lane) > race.EDGE:
+			continue
+		if gap < 0.0 and gap > -race.attack_range(j) and rival.attack_cd < 1.0:
+			threats += 1
+		elif gap >= 0.0 and gap < TRAFFIC:
+			traffic += 1
+	value += minf(0.3, threats * 0.05) + minf(0.2, traffic * 0.05)
+	value += urgency * (0.2 if own >= 0.0 else -0.2)
+	# La próxima bahía se valora desde SKY_SAVE, antes de cruzar la meta.
+	var lap := floori((r.distance + race.LENGTH - SKY_SAVE) / race.LENGTH)
+	value += (_noise(race.rng_seed, i, key + lap) - 0.5) * PROFILES[race.difficulty].whim
+	return value + (0.4 if already else 0.0) > 0.0
+
+
+static func _on_bridge(race, r: Dictionary, coast: float) -> bool:
+	return r.lane < -race.EDGE and coast > FORK_START and coast < 360.0
+
+
+# Hay sitio para llegar a la rama izquierda antes de que la isleta cierre el paso.
+static func _can_fork(race, r: Dictionary, coast: float) -> bool:
+	return coast >= FORK_START and coast < FORK_END \
+		and (r.lane - FORK_LANE) / race.agility(r) * maxf(r.speed, 10.0) < FORK_END - coast
+
+
+static func _can_fly(race, r: Dictionary, coast: float) -> bool:
+	if r.stage < 2 or r.stun > 0.0 or race.travel_kind(r.character) != "air":
+		return false
+	if r.piloting:
+		return coast >= SKY_START and coast < 215.0
+	return coast >= SKY_START and coast < SKY_LIMIT and r.dash_cd == 0.0
+
+
+# Pasa por los aros que quedan y baja a la carretera.
+static func _fly(race, r: Dictionary, coast: float) -> Dictionary:
+	var lane := 1.0
+	var height: float = 5.5 if r.lane > race.SHORE else 0.0
+	for gate in race.SKY_GATES:
+		if coast < gate.x:
+			lane = gate.y
+			height = gate.z
+			break
+	var gap: float = height - r.height
+	# Todavía sobre la carretera: la altura se cuenta desde el agua.
+	if r.lane <= race.SHORE and coast < 160.0:
+		gap -= race.sea_drop(r.distance)
+	return {"steer": race.aim(r, lane), "dash": not r.piloting, "jump": false,
+		"rise": gap > 0.3 or not r.piloting, "dive": r.piloting and gap < -0.5}
 
 
 # El vuelo y el cable pasan por encima de los turbos. Solo compensan si el trayecto

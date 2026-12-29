@@ -1,5 +1,7 @@
 # T057 · IA y rutas de la bahía
 
+> Medidas de antes de T065. La IA ya no elige solo por especie: ver [T065](../bench/T065.md).
+
 Reglas de `2acef61`, sin cambios en el juego. La IA lleva al mar a quien surfea y deja en tierra al resto. Esta medida compara esa decisión con la contraria.
 
 ## Conclusión
@@ -55,7 +57,7 @@ Doce carreras por fila, con doce corredores y las mismas parrillas y semillas en
 
 ## Qué comprueba `tests/routes_test.gd`
 
-- Los doce personajes, en tres etapas, tres dificultades y tres semillas: quien surfea desde la forma juvenil entra y sale del mar una vez, y nadie más se moja. Sin saltos de carril ni retrocesos.
+- Los doce personajes, en tres etapas, tres dificultades y tres semillas: quien surfea prefiere el mar y entra y sale una vez, algún volador adulto pasa por los aros y nadie más se moja. Sin saltos de carril ni retrocesos.
 - Cuatro o más cambios de superficie en una misma bahía, con vuelta a tierra.
 - Tres carreras completas: puestos sin repetir y ordenados por metros, y una restauración en cada cruce de la orilla que debe seguir idéntica durante 90 pasos.
 - Un estado con un corredor fuera de la orilla se rechaza.

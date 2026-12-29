@@ -4,6 +4,7 @@ extends SceneTree
 # Imprime una fila por personaje: tiempo de carrera con doce corredores, medido con las
 # mismas parrillas y semillas para las tres rutas.
 const Race = preload("res://tests/routes/forced_race.gd")
+const Base = preload("res://race.gd")
 const Sim = preload("res://tests/bench/race_sim.gd")
 const LEVELS := ["Fácil", "Normal", "Difícil"]
 
@@ -16,7 +17,7 @@ func race_time(character: int, level: int, index: int, route: String) -> Diction
 		race.racers[i].character = grid[i]
 	var slot := grid.find(character)
 	if route != "libre":
-		race.routes[slot] = route
+		race.routes[slot] = {"bay": route, "forest": "calzada"}
 	var me: Dictionary = race.racers[slot]
 	var sea := 0.0
 	var hits := 0
@@ -37,12 +38,10 @@ func _init() -> void:
 	var count := int(args[1]) if args.size() > 1 else 12
 	var chosen: Array = Array(args[2].split(",")).map(func(c): return int(c)) if args.size() > 2 else range(12)
 	for character in chosen:
-		var kind: String = Race.Base.travel_kind(character)
+		var kind: String = Base.travel_kind(character)
 		var row := {}
-		for route in ["tierra", "mar"]:
+		for route in ["libre", "tierra", "mar"]:
 			row[route] = range(count).map(func(n): return race_time(character, level, n, route))
-		# La IA lleva al mar a quien surfea y deja en tierra al resto (lo comprueba routes_test).
-		row.libre = row.mar if kind == "water" else row.tierra
 		var gain: Array = range(count).map(func(n): return row.tierra[n].time - row.mar[n].time)
 		var mean := func(list): return list.reduce(func(a, b): return a + b, 0.0) / list.size()
 		var average: float = mean.call(gain)

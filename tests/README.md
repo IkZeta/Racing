@@ -82,3 +82,7 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 ## Rutas de la bahía
 
 `tests/routes_test.gd` comprueba qué ruta elige la IA en cada dificultad, los cambios de superficie, los puestos y la restauración a mitad de cruce. `tests/routes/bench.gd` compara ir por tierra o por mar. Resultados y límites en `tests/routes/README.md`.
+
+## Decisiones de ruta de la IA
+
+`tests/ia_rutas_test.gd` comprueba qué rutas puede elegir cada especie y forma, el efecto de rivales, remontada y dificultad, y que cada ruta se recorre sin choques en conducción normal y libre. `tests/routes/policy.gd` compara carreras completas. Resultados en `tests/bench/T065.md`.

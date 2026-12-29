@@ -43,18 +43,26 @@ func cross(race, label: String) -> Dictionary:
 
 
 func check_choices() -> void:
+	var swims := 0 # De 72 visitas de quien surfea, con forma juvenil o adulta.
+	var flights := 0
 	for level in 3:
 		for character in 12:
 			for stage in 3:
 				for race_seed in 3:
 					var label := "%s, personaje %d, etapa %d" % [LEVELS[level], character, stage]
-					var seen := cross(arrive(character, stage, level, race_seed), label)
+					var seen := cross(arrive(character, stage, level, race_seed * 31 + character * 5 + level), label)
 					check(seen.ticks < 1200, label + ": sale de la bahía")
-					if stage > 0 and Race.travel_kind(character) == "water":
+					if stage > 0 and Race.travel_kind(character) == "water" and seen.sea > 0.0:
+						swims += 1
 						check(seen.changes.size() == 2 and seen.sea > 2.0, "%s: entra y sale del mar una vez: %s" % [label, seen.changes])
 						check(seen.orbs == 3 or stage == 2, "%s: recoge los orbes del mar: %d" % [label, seen.orbs])
+					elif stage == 2 and Race.travel_kind(character) == "air" and seen.far > Race.EDGE:
+						flights += 1
+						check(seen.changes.is_empty() and seen.sea == 0.0, label + ": vuela sobre el mar sin mojarse")
 					else:
 						check(seen.changes.is_empty() and seen.far <= Race.EDGE, "%s: sigue en tierra: %.1f" % [label, seen.far])
+	check(swims > 36 and swims < 72, "quien surfea prefiere el mar, no siempre: %d de 72" % swims)
+	check(flights > 0, "algún adulto vuela por los aros")
 
 
 # La ruta impuesta solo cambia la decisión: sin imponerla la carrera es idéntica.
@@ -68,7 +76,7 @@ func check_forced() -> void:
 	for character in [0, 2, 4]:
 		for route in ["tierra", "mar"]:
 			var race = arrive(character, 2, 1, 1, Forced)
-			race.routes[0] = route
+			race.routes[0] = {"bay": route}
 			var seen := cross(race, "%d por %s" % [character, route])
 			check((seen.sea > 1.5) == (route == "mar"), "%d va por %s: %.1f s de mar" % [character, route, seen.sea])
 
@@ -148,7 +156,7 @@ func check_races() -> void:
 		check(race.tick < 12000 and restored >= 12, "%s: carrera terminada con %d restauraciones" % [LEVELS[level], restored])
 		for i in 12:
 			var water: bool = Race.travel_kind(race.racers[i].character) == "water"
-			check((sea[i] > 60) == water, "%s: personaje %d, %.1f s de mar" % [LEVELS[level], i, sea[i] / 60.0])
+			check(water or sea[i] == 0, "%s: personaje %d, %.1f s de mar" % [LEVELS[level], i, sea[i] / 60.0])
 
 
 # Un estado con un corredor fuera de la orilla no se acepta.
