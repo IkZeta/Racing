@@ -125,17 +125,17 @@ func setup_world():
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("cfddff")
-	env.ambient_light_energy = 0.65
+	env.ambient_light_energy = 0.57
 	env.ambient_light_sky_contribution = 0
 	env.fog_enabled = true
-	env.fog_light_color = Color("a8ddff")
-	env.fog_density = 0.00165
+	env.fog_light_color = Color("a1d6f1")
+	env.fog_density = 0.00225
 	env.fog_sky_affect = 0.0
 	world.environment = env
 	add_child(world)
 	sun.rotation_degrees = Vector3(-49, -35, 0)
 	sun.light_color = Color("fff0d6")
-	sun.light_energy = 0.61
+	sun.light_energy = 0.63
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 74
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -677,6 +677,7 @@ func _sink(actor, r):
 func update_view(dt):
 	var hero = race.racers[0]
 	update_camera(hero, dt)
+	track.reflect_landscape(camera, hero.distance, hero.lane)
 	var chest := Vector3.UP * RUNNER_SCALE
 	for i in race.racers.size():
 		var actor = actors[i]

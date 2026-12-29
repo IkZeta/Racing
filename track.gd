@@ -19,13 +19,16 @@ var _n: = PackedVector3Array()
 var _c: = PackedColorArray()
 var _clouds: MeshInstance3D
 var _pattern: ImageTexture
+var _foliage := preload("res://foliage.gd").new()
 var _balloons: MeshInstance3D
 var _petals: MeshInstance3D
 var _sparks: MeshInstance3D
 var _current: ShaderMaterial
 var _surf: ShaderMaterial
 var _buoys: MeshInstance3D
+const LandscapeReflection = preload("res://landscape_reflection.gd")
 var _weather := 0.0
+var _mirror: LandscapeReflection
 var _material: = StandardMaterial3D.new()
 
 static func zone_at(s: float) -> String:
@@ -141,14 +144,14 @@ func _stripe(s: float, d: float, l: float, r: float, col: Color, h: = 0.0) -> vo
 func _asphalt() -> void:
 	# La carretera permanece abierta de extremo a extremo.
 	for i in range(0, LENGTH, 2):
-		var tint := Color("364661")
+		var tint := Color("344255",0.91)
 		match zone_at(i):
-			"cherry": tint = Color("59485e", 0.62)
+			"cherry": tint = Color("493953", 0.91)
 			"cave": tint = Color("292b54", 0.0)
 			"volcano": tint = Color("453338", 0.0)
 		_quad(pos(i,-6), pos(i,6), pos(i+2,6), pos(i+2,-6), tint)
 	var surface := _finish("Asphalt")
-	# Una tabla de ruido repetible para grano, agua y nubes, con mipmaps.
+	# Textura de ruido repetible para el asfalto, la vegetación, el agua y las nubes.
 	var generator := RandomNumberGenerator.new()
 	generator.seed = 539
 	var data := PackedByteArray()
@@ -163,6 +166,8 @@ func _asphalt() -> void:
 shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+uniform sampler2D landscape : filter_linear, repeat_disable;
+uniform float reflection_weight = 0.0;
 varying vec2 ground;
 void vertex() {
 	ground = VERTEX.xz;
@@ -174,20 +179,17 @@ void fragment() {
 	float grain = sample_field(ground * 26.0);
 	float chips = sample_field(ground * 4.1);
 	float field = sample_field(ground * 0.44) * 0.7 + sample_field(ground * 1.24) * 0.22 + chips * 0.08;
-	float pool = smoothstep(0.472, 0.554, field) * COLOR.a;
-	vec3 base = COLOR.rgb * (0.66 + 0.34 * grain + 0.18 * chips + 0.16 * field);
-	// Reflejo estilizado de la bóveda sin segunda cámara ni lectura de pantalla.
-	vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
-	vec2 dome = ray.xz * (5.0 / max(0.23, ray.y)) + (chips - 0.5) * 0.22;
-	float cloud = sample_field(dome) * 0.75 + sample_field(dome * 2.71) * 0.25;
-	vec3 sky = mix(vec3(0.03, 0.31, 0.86), vec3(0.41, 0.74, 0.98), 1.0 - smoothstep(0.0, 0.6, ray.y));
-	sky = mix(sky, vec3(0.97, 0.98, 1.0), smoothstep(0.50, 0.68, cloud));
-	// Las balsas grandes reflejan el cielo y su borde conserva el grano seco.
-	float sheen = pool * (0.98 - 0.29 * clamp(ray.y, 0.0, 1.0));
-	float fringe = smoothstep(0.47, 0.48, field) * (1.0 - smoothstep(0.48, 0.53, field));
-	base *= 1.0 - 0.34 * fringe * COLOR.a;
-	ALBEDO = mix(base, sky * 0.54, sheen);
-	EMISSION = sky * sheen * 0.61;
+	float pool = smoothstep(0.426, 0.555, field) * COLOR.a;
+	vec3 base = COLOR.rgb * (0.61 + 0.19 * grain + 0.13 * chips + 0.16 * field);
+	vec2 mirror_uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y);
+	mirror_uv += vec2(chips - 0.5, grain - 0.5) * vec2(0.009, 0.012);
+	vec3 reflected = texture(landscape, mirror_uv).rgb;
+	vec3 sky = mix(vec3(0.24,0.61,0.86), reflected, reflection_weight);
+	float grazing = 1.0 - clamp(dot(VIEW, NORMAL), 0.0, 1.0);
+	float sheen = (pool * 0.88 + 0.12 * COLOR.a) * (0.69 + grazing * 0.31);
+	base *= 1.0 - 0.38 * smoothstep(0.335,0.46,field) * COLOR.a;
+	ALBEDO = base * (1.0 - sheen) + sky * sheen * 0.27;
+	EMISSION = sky * sheen * 0.72;
 	ROUGHNESS = 0.9;
 }
 """
@@ -206,16 +208,42 @@ func _flower_banks() -> void:
 			var edge := 6.72
 			var axis := _right(i)
 			var forward := UP.cross(axis)
-			var root := pos(i, side * (edge + patches.randf_range(0, 0.85))) - UP * (0.21 if edge > 11 else 0.05)
-			var hue := Color("ad4e81") if cherry else Color("378844")
-			for j in 7:
-				var foot := root + forward * patches.randf_range(-0.54,0.54)
-				var tip := foot + UP * patches.randf_range(0.23,0.67) + axis * patches.randf_range(-0.31,0.31)
-				var tint := hue.lerp(Color("ffbace") if cherry else Color("c9f451"), patches.randf())
-				_tri(foot - axis * 0.1, foot + axis * 0.1, tip, tint, -forward)
-				if j == 0 and patches.randf() < 0.42:
-					_puff(tip, Vector3(0.12,0.09,0.12), WHITE if i % 3 else SAND, 4)
-	_finish("FlowerBanks").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var hue := Color("91386c") if cherry else Color("1b6951")
+			var tips := Color("ffd2dc") if cherry else Color("d3f754")
+			for band in 3:
+				var lane := edge + band * 0.79 + patches.randf_range(0.0,0.65)
+				var root := pos(i, side * lane) - UP * 0.045
+				for j in 9:
+					var foot := root + forward * patches.randf_range(-0.54,0.54)
+					var tip := foot + UP * patches.randf_range(0.17,0.55) + axis * patches.randf_range(-0.23,0.23)
+					var tint := hue.lerp(tips,patches.randf_range(0.3,1.0))
+					var blade := axis.rotated(UP,patches.randf_range(-1.3,1.3))*patches.randf_range(0.04,0.094)
+					_tri(foot - blade,foot + blade,tip,tint,-forward)
+					for k in range(_v.size()-3,_v.size()):
+						if _v[k] != tip:
+							_c[k] = hue
+							_c[k].a = 0.0
+					if j == 0 and patches.randf() < 0.27:
+						_puff(tip, Vector3(0.115,0.084,0.115), WHITE if i % 3 else SAND, 4)
+	var banks := _finish("FlowerBanks")
+	banks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_paint(banks, """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec2 world;
+void vertex() {
+	world = VERTEX.xz;
+	float wind = sin(world.x*0.61+world.y*0.92+TIME*2.7);
+	VERTEX.xz += vec2(0.064,0.047)*wind*COLOR.a;
+}
+void fragment() {
+	float patches = texture(pattern,world*0.0045).r;
+	NORMAL = (VIEW_MATRIX*vec4(0.0,1.0,0.0,0.0)).xyz;
+	ALBEDO = COLOR.rgb * (0.48 + 0.42*patches);
+	EMISSION = COLOR.rgb * (0.075+0.12*COLOR.a);
+}
+""")
 
 func _road() -> void :
 	for i in range(0, LENGTH, 2):
@@ -335,7 +363,8 @@ func _tree(p: Vector3, h: float, pink: = false) -> void :
 
 func _crown(center: Vector3, radii: Vector3, tint: Color) -> void:
 	var start := _v.size()
-	_puff(center, radii, tint, 9)
+	_foliage.crown(center, radii, tint)
+	_puff(center, radii * 0.94, tint, 9)
 	for i in 5:
 		var angle := TAU * i / 5 + center.x
 		var sprig := Vector3(cos(angle) * 0.76, 0.2 * sin(angle * 2.0), sin(angle) * 0.76)
@@ -516,23 +545,25 @@ float field(vec2 p) {
 	return texture(pattern, p / 128.0).r;
 }
 float billows(vec2 p) {
-	return field(p)*0.51 + field(p*2.15)*0.26 + field(p*4.3)*0.15 + field(p*9.6)*0.08;
+	return field(p)*0.46 + field(p*2.15)*0.27 + field(p*4.3)*0.16 + field(p*9.6)*0.08 + field(p*21.0)*0.03;
 }
 void fragment() {
 	vec3 d = normalize(direction);
 	float elevation = max(d.y, 0.0);
-	vec3 sky = mix(vec3(0.81,0.96,1.0), vec3(0.025,0.38,0.92), smoothstep(0.0,0.52,elevation));
-	sky = mix(sky, vec3(0.035,0.23,0.7), smoothstep(0.45,0.95,elevation));
-	vec2 p = d.xz * (2.6 / (elevation+0.096));
-	// Luz de borde y base azulada a partir de dos muestras de la misma nube.
-	p += vec2(field(p*1.6), field(p*1.9+3.0))*0.52;
+	float sun = max(dot(d,normalize(vec3(0.52,0.56,-0.65))),0.0);
+	vec3 sky = mix(vec3(0.73,0.93,1.0), vec3(0.055,0.61,0.97), smoothstep(0.0,0.22,elevation));
+	sky = mix(sky, vec3(0.025,0.29,0.79), smoothstep(0.13,0.74,elevation));
+	vec2 p = d.xz * (1.45 / (elevation+0.13));
+	p += vec2(field(p*1.6), field(p*1.9+3.0))*0.54;
 	float density = billows(p);
-	float light = clamp(0.6 + 4.0*(density-billows(p*0.957+vec2(0.1,0.0))),0.0,1.0);
-	vec3 cloud = mix(vec3(0.43,0.69,0.97),vec3(1.0,1.0,0.99),light);
-	float rim = 1.0-smoothstep(0.52,0.61,density);
-	cloud = mix(cloud,vec3(1.0),rim*0.66);
-	float cover = smoothstep(0.46,0.57,density) * smoothstep(0.0,0.115,elevation);
-	ALBEDO = mix(sky,cloud,cover);
+	float light = clamp(0.48 + 4.5*(density-billows(p*0.94+vec2(0.12,0.0))),0.0,1.0);
+	vec3 cloud = mix(vec3(0.48,0.73,0.94),vec3(1.0,1.0,0.98),light);
+	float rim = 1.0-smoothstep(0.50,0.64,density);
+	cloud = mix(cloud,vec3(1.0),rim*0.51);
+	float cover = smoothstep(0.48,0.596,density) * smoothstep(0.0,0.12,elevation);
+	float mist = smoothstep(0.52,0.77,field(p*vec2(0.7,3.8))*0.74+field(p*4.0)*0.26);
+	sky = mix(sky,vec3(0.93,0.99,1.0),mist*0.30);
+	ALBEDO = mix(sky,cloud,cover) + vec3(1.0,0.91,0.68)*(0.18*pow(sun,9.0)+0.54*pow(sun,84.0));
 }
 """)
 
@@ -639,6 +670,12 @@ void fragment() {
 			var summit := base + UP * h * (0.45 + 0.18 * sin(k * 3.61 + i))
 			_pole(base, summit, 24, 16, Color("418197"), 7)
 			_puff(summit, Vector3(17, 7, 17), Color("6dc669"), 7)
+			for j in 4:
+				var turn := i*1.81 + k*3.1 + j*1.53
+				var offset := Vector3(cos(turn),0,sin(turn))*14.0
+				var spur := summit + offset + UP*(4.0+sin(turn*7.5)*7.0)
+				_pole(base + offset, spur, 11, 6, Color("436c7d"), 6)
+				_puff(spur, Vector3(7,4,8), Color("68ad52"), 6)
 
 
 func build() -> void :
@@ -647,11 +684,48 @@ func build() -> void :
 	_material.vertex_color_is_srgb = true
 	_material.roughness = 0.9
 	_road()
-	_finish("Road")
+	var roadside := _finish("Road")
 	_asphalt()
+	_paint(roadside, """
+shader_type spatial;
+render_mode specular_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec2 world;
+void vertex() { world = VERTEX.xz; }
+void fragment() {
+	float light = texture(pattern,world*0.0019).r;
+	float detail = texture(pattern,world*0.039).r;
+	float turf = smoothstep(0.10,0.22,COLOR.g-COLOR.r)*smoothstep(0.16,0.32,COLOR.g-COLOR.b);
+	vec3 meadow = COLOR.rgb * mix(vec3(0.26,0.52,0.64),vec3(1.0,0.97,0.75),light) * (0.78+detail*0.32);
+	ALBEDO = mix(COLOR.rgb,meadow,turf);
+}
+""")
 	_flower_banks()
 	_sea()
-	_finish("Lagoon").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lagoon := _finish("Lagoon")
+	lagoon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_paint(lagoon, """
+shader_type spatial;
+render_mode specular_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec3 point;
+void vertex() {
+	point = VERTEX;
+}
+void fragment() {
+	vec2 cliff = vec2(point.x*0.82+point.z*0.66,point.y);
+	float stone = texture(pattern,cliff*vec2(0.0016,0.00052)).r;
+	float veins = texture(pattern,cliff*vec2(0.002,0.0038)).r;
+	float terrace = fract(point.y*0.096 + stone*0.44 + veins*0.18);
+	float ledge = smoothstep(0.66,0.86,terrace)*(1.0-smoothstep(0.9,1.0,terrace));
+	float island = smoothstep(188.0,208.0,length(point.xz));
+	vec3 rock = COLOR.rgb * (0.53+0.44*stone+0.22*veins+ledge*0.16);
+	vec3 vegetation = mix(vec3(0.11,0.45,0.32),vec3(0.55,0.77,0.22),veins);
+	float moss = smoothstep(0.63,0.9,stone*0.38 + veins*0.62);
+	rock = mix(rock,vegetation,moss*0.73);
+	ALBEDO = mix(COLOR.rgb,rock,island);
+}
+""")
 	_land()
 	_groves()
 	_cave()
@@ -668,6 +742,26 @@ func build() -> void :
 	preload("res://coast_art.gd").build(self)
 	preload("res://cherry_art.gd").build(self)
 	_route_marks()
+	add_child(_foliage.bake())
+	if DisplayServer.get_name() != "headless" and is_inside_tree():
+		_mirror = LandscapeReflection.new()
+		_mirror.attach(self)
+
+
+func reflect_landscape(camera: Camera3D, meters: float, lane: float) -> void:
+	if not _mirror:
+		return
+	# Plano tangente bajo el piloto. Transición continua al bajar al canal.
+	var s := fposmod(meters, LENGTH)
+	var across := _right(s)
+	var coast := smoothstep(5.5, 9.0, lane)
+	var here := pos(s) - UP * Race.sea_drop(s) * coast
+	var ahead := pos(s+2) - UP * Race.sea_drop(s+2) * coast
+	var behind := pos(s-2) - UP * Race.sea_drop(s-2) * coast
+	var plane := Plane(across.cross(ahead-behind).normalized(), here)
+	var visibility := 1.0 - smoothstep(364.0, 382.0, s) + smoothstep(695.0, 721.0, s)
+	_mirror.follow(camera, plane, visibility)
+
 
 func _process(delta: float) -> void :
 	if _clouds:
@@ -1005,6 +1099,8 @@ func _tidal_channel() -> void:
 shader_type spatial;
 render_mode unshaded;
 uniform float clock;
+uniform sampler2D landscape : filter_linear, repeat_disable;
+uniform float reflection_weight = 0.0;
 uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
 void fragment() {
 	vec2 p = UV;
@@ -1027,7 +1123,10 @@ void fragment() {
 	vec3 shallow = vec3(0.025,0.86,0.78);
 	vec3 sea = mix(deep,shallow,0.12 + 0.59*(1.0-smoothstep(0.0,12.0,p.x)) + 0.2*wave);
 	vec3 reflection = mix(vec3(0.13,0.64,1.0),vec3(0.89,1.0,1.0),smoothstep(0.85,1.56,cloud));
-	sea = mix(sea,reflection,0.21 + 0.60*fresnel);
+	vec2 distortion = vec2(wave, swell*0.36 + ripple*0.24) * vec2(0.033,0.052);
+	vec2 mirror_uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + distortion;
+	reflection = mix(reflection,texture(landscape,mirror_uv).rgb,reflection_weight*0.94);
+	sea = mix(sea,reflection,0.23 + 0.56*fresnel);
 	// Espuma en la orilla de la carretera.
 	float edge = min(p.x, min(p.y-60.0,196.0-p.y));
 	float foam = 1.0-smoothstep(0.18,0.51,edge+0.38*wave);
