@@ -82,3 +82,7 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 ## Rutas de la bahía
 
 `tests/routes_test.gd` comprueba qué ruta elige la IA en cada dificultad, los cambios de superficie, los puestos y la restauración a mitad de cruce. `tests/routes/bench.gd` compara ir por tierra o por mar. Resultados y límites en `tests/routes/README.md`.
+
+## HUD en caché
+
+`tests/hud_test.gd` cuenta los repintados de cada parte del HUD: moverse no repinta ninguna, y la energía, las recargas o el cambio a mando solo las suyas. Mediciones y límites en `tests/bench/T067.md`.
