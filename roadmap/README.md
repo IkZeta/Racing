@@ -40,8 +40,8 @@ T036 a T046 integradas. T046 verificada en localhost. Codex Local conecta las es
 | T044 | claude/entrenamiento | practice/ y tests/. Escena independiente con obstáculos y retos reiniciables de vuelo, surf, túnel y cable. |
 | T045 | claude/rendimiento-pre5 | tests/bench/ y tests/. Medir tiempos de cuadro y optimizar cuellos de botella tras integrar Pre5. Documentar equipo, antes y después y aislar optimizaciones. |
 | T046 | claude/sesion-lan | net/ y tests/. Crear y unir partida, correr con dos jugadores y gestionar desconexiones. Sin servidores públicos ni cambios de red del equipo. |
-| T050 | claude/comparador-visual | Tras T045 y T046, o si están bloqueadas. Solo tests/visual/ y tests/visual_test.gd. Comparar Pre5 y Pre6 sin cambiar el juego. |
-| T051 | claude/audio-velocidad | Tras T050 o independiente. Solo audio/ y tests/speed_audio_test.gd. Entregar módulo con ejemplo de uso para que Codex Local lo conecte. |
+| T050 | claude/comparador-visual | Integrada. Comparador de siete vistas de Pre5 y Pre6. |
+| T051 | claude/audio-velocidad | Integrada en 29ae7ad. Prueba de mezcla y silencio en tests/speed_audio_test.gd. |
 | T053 | claude/perfil-pre6 | Tras T045 y Pre6 publicada. Solo tests/bench/ y tests/. Usar la misma RTX, configuración y vistas para comparar. Informar antes de tocar el renderizado. |
 | T057 | claude/rutas-abiertas | Tras T054. Solo tests/routes/ y tests/routes_test.gd. Comparar IA, cambios de superficie y restauración. |
 

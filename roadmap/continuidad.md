@@ -23,6 +23,18 @@ En el menú, H abre repeticiones, J abre retos, L entra en LAN y P inicia el tut
 
 1. Conservar el checkout del usuario y trabajar en Racing-codex-local o en otra rama codex-local/ desde main remoto. Comprobar main y claude/* con ls-remote, fetch y revisión de diferencias. No usar PR.
 2. Priorizar T055 y T056. Probar dirección libre entre puntos de paso, terreno y corredores aéreos con recogidas en altura. La unión de las rutas es diseño propio. Ver referencia.md. Mantener el avance por vueltas justo entre rutas.
-3. T050 integrada con siete vistas comparadas. Revisar T051, T053 y T057 cuando Claude las publique. T029 espera a T020.
-4. Brasa adulta, Cala y Cobre están en Arte-privado fuera de Git. Se conservaron los originales en Descargas y se validaron copias con mapas PBR 4K en Blender 5.3.1. Falta rig, animación y prueba de las tres etapas en Godot. No publicar los activos ni gastar nuevos créditos. Tripo mostró 2.610 antes y después de descargar. No se verificó el consumo histórico de 210.
+3. T050 integrada con siete vistas comparadas. T051 integrada en 29ae7ad. Revisar T053 y T057 cuando Claude las publique. T029 espera a T020.
+4. Brasa adulta, Cala y Cobre están en Arte-privado fuera de Git. Se conservaron los originales en Descargas y se validaron copias con mapas PBR 4K en Blender 5.3.1. La versión privada ya usa esqueletos y animación procedural en las tres formas adultas. Faltan las formas propias de cría y juvenil y pulir los apoyos y las transiciones. No publicar los activos ni gastar nuevos créditos. Tripo mostró 2.610 antes y después de descargar. No se verificó el consumo histórico de 210.
 5. Conservar el vídeo y las capturas de referencia fuera de Git. La carpeta local Referencia-Rafaga-1798473810430 contiene 24 muestras. Las imágenes publicadas en capturas/pre6 proceden del juego.
+
+## Prueba privada de Tripo sobre Pre6
+
+El código de 3d1d25e reconoce modelos opcionales en private_art/. El paquete público conserva las criaturas de Godot. No subir modelos, imágenes, ejecutables privados ni texturas. En Arte-privado, rig.py construye los GLB con esqueleto desde las copias optimizadas. Pre6 es la copia de exportación con los activos y las pruebas privadas. Mantener tests/tripo_check.gd y las comprobaciones adicionales de tests/windows/verify.gd al actualizar esa copia.
+
+Ejecutar Arte-privado/Jugar-Pre6-Tripo/Rafaga.exe junto a su PCK. El menú muestra Brasa adulta. Con A y D se elige corredor y con V se cambia la etapa. Las carreras empiezan con cría. La progresión y el tamaño base se conservan.
+
+Pasaron 40 comprobaciones del código público, incluidas las autopruebas del arnés. Se comprobaron los tres esqueletos, los materiales, la visibilidad por etapa y el movimiento en Godot. El ejecutable de Windows cargó los tres modelos y completó tres vueltas con 12 corredores. Semilla 1651418410, pico de audio 0,496 con Dummy en esa ejecución. Pendientes escucha y rendimiento de los activos en el equipo mínimo.
+
+SHA-256 del ZIP privado
+
+    ceaf3ad298081e308f5ffbcc10617e5e10903c91b3fc5cba62d634d4aa997b2a
