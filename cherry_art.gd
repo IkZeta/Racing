@@ -9,19 +9,38 @@ const ROCK := Color("735670")
 const PETAL := Color("ffd2df")
 const BRIDGE_IN := 270
 const BRIDGE_OUT := 306
+const FLAGS := [Color("e8354a"), Color("ffd06a"), Color("fff0e2"), Color("2fb7a8"), Color("8a5bc4")]
+# Arcos de banderines entre los dos caminos, lejos de los pórticos de 266 y 291.
+const FESTOONS := [247,277, 301, 326]
+# Luz filtrada por las copas. Dos lecturas de la tabla compartida, giradas
+# entre sí para ocultar la rejilla. A distancia los mipmaps la suavizan.
+const DAPPLE := """
+float dapple(sampler2D tex, vec2 at, float time) {
+	at += 0.24 * vec2(sin(time*0.71 + at.y*0.15), cos(time*0.57 + at.x*0.17));
+	float crowns = texture(tex, at*0.0019).r;
+	float leaves = texture(tex, vec2(at.x*0.8-at.y*0.6, at.x*0.6+at.y*0.8)*0.0068).r;
+	return smoothstep(0.43, 0.59, crowns*0.42 + leaves*0.58);
+}
+"""
 
 
 static func build(t) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9068
 	_banks(t)
-	_stream(t)
 	_deck(t)
+	_stream(t)
+	_rails(t)
+	_grove(t)
 	_gate(t)
 	_plant(t, rng)
 	t._finish("PuenteDeLaLuna")
 	_lanterns(t)
 	_petals(t, rng)
+	_bunting(t)
+	_road_light(t)
+	_shafts(t)
+	_gusts(t)
 
 
 # Ambas márgenes comparten límites de simulación. La vía izquierda se abre
@@ -72,12 +91,14 @@ shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
 varying vec2 p;
+""" + DAPPLE + """
 void vertex() { p = VERTEX.xz; }
 void fragment() {
 	float soil = texture(pattern,p*0.012).r;
 	float gravel = texture(pattern,p*0.153).r;
 	float petals = smoothstep(0.82,0.96,texture(pattern,p*0.045).r);
 	ALBEDO = mix(COLOR.rgb*(0.68+0.39*soil+0.23*gravel),vec3(1.0,0.64,0.73),petals);
+	ALBEDO *= mix(vec3(0.58,0.53,0.74), vec3(1.16,1.08,0.95), dapple(pattern, p, TIME));
 	ROUGHNESS = 0.92;
 }
 """)
@@ -134,6 +155,23 @@ static func _deck(t) -> void:
 		t._quad(a.lerp(d,0.94),b.lerp(c,0.94),c,d,INK)
 		t._quad(a,d,d-UP*0.42,a-UP*0.42,RED,-t._right(s))
 		t._quad(b,c,c-UP*0.42,b-UP*0.42,RED,t._right(s))
+	t._paint(t._finish("TablasDelPuente"), """
+shader_type spatial;
+render_mode specular_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec2 p;
+""" + DAPPLE + """
+void vertex() { p = VERTEX.xz; }
+void fragment() {
+	float grain = texture(pattern, p*0.11).r;
+	ALBEDO = COLOR.rgb * (0.86 + 0.28*grain);
+	ALBEDO *= mix(vec3(0.60,0.54,0.74), vec3(1.18,1.08,0.93), dapple(pattern, p, TIME));
+	ROUGHNESS = 0.9;
+}
+""")
+
+
+static func _rails(t) -> void:
 	for lane in [-22.38, -11.62]:
 		for s in range(BRIDGE_IN, BRIDGE_OUT+1, 3):
 			var post: Vector3 = t.floor_pos(s,lane)
@@ -239,3 +277,204 @@ void vertex() {
 void fragment() { ALBEDO = COLOR.rgb; }
 """
 	petals.material_override = mat
+
+
+# Arboleda lejana de pocas caras. Pierde contraste hacia el interior de la
+# isla para separar el puente del fondo.
+static func _grove(t) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7407
+	for row in 2:
+		for s in range(222 + row * 5, 358, 10):
+			var edge: Vector3 = t.floor_pos(s + rng.randf_range(-2, 2), -25)
+			var inland := Vector3(0, 4, 0) - edge
+			var root := edge + inland * ((8.0 + row * 9.0 + rng.randf() * 3.0) / inland.length())
+			var h := rng.randf_range(9.0, 12.0) + row * 3.5
+			var haze := 0.22 + row * 0.26
+			var tint := Color("ee7f9f").lerp(Color("ffc4d5"), rng.randf()).lerp(Color("cfc4ea"), haze)
+			t._pole(root - UP, root + UP * h * 0.72, h * 0.045, h * 0.025, Color("70455a").lerp(Color("a99bc4"), haze), 5)
+			for j in 3:
+				var side := Vector3.RIGHT.rotated(UP, TAU * j / 3.0 + s) * h * 0.22
+				t._puff(root + side + UP * h * (0.66 + 0.11 * j), Vector3(0.33, 0.23, 0.33) * h, tint.lightened(j * 0.06), 7)
+
+
+# UV.x es la distancia normalizada a la cuerda y UV.y la fase del viento.
+# Las cuerdas y los mástiles quedan en cero y no se mueven.
+static func _tag(t, uv: Array[Vector2], top := 0.0, drop := 0.0, phase := 0.0) -> void:
+	for i in range(uv.size(), t._v.size()):
+		uv.append(Vector2(clampf((top - t._v[i].y) / drop, 0.0, 1.0) if drop > 0.0 else 0.0, phase))
+
+
+static func _garland(t, uv: Array[Vector2], a: Vector3, b: Vector3, sag: float, count: int, size: Vector2, across: Vector3) -> void:
+	var last := a
+	var face := across.cross(UP)
+	for i in count:
+		var f := (i + 1.0) / count
+		var next := a.lerp(b, f) - UP * sag * 4.0 * f * (1.0 - f)
+		t._pole(last, next, 0.032, 0.032, INK, 3)
+		_tag(t, uv)
+		var top := (last + next) * 0.5
+		var half := across * size.x * 0.5
+		var mid := top - UP * size.y * 0.5
+		var tint: Color = FLAGS[i % FLAGS.size()]
+		t._quad(top - half, top + half, mid + half * 0.56, mid - half * 0.56, tint, face)
+		t._tri(mid - half * 0.56, mid + half * 0.56, top - UP * size.y, tint, face)
+		_tag(t, uv, top.y, size.y, i * 0.83 + a.x)
+		last = next
+
+
+static func _mast(t, uv: Array[Vector2], foot: Vector3, top: Vector3) -> void:
+	t._pole(foot, top, 0.17, 0.1, RED, 6)
+	t._pole(top, top + UP * 0.5, 0.2, 0.0, GOLD, 6)
+	_tag(t, uv)
+
+
+# Los arcos cruzan por encima del techo de vuelo de 9 m. Las guirnaldas bajas
+# recorren el exterior de las barandillas y miran hacia quien se acerca.
+static func _bunting(t) -> void:
+	var uv: Array[Vector2] = []
+	for s in FESTOONS:
+		var right: Vector3 = t._right(s)
+		var tops: Array[Vector3] = []
+		for lane in [-23.4, -9.0, 8.1]:
+			var top: Vector3 = t.pos(s, lane) + UP * (15.6 if lane < 0.0 else 14.2)
+			_mast(t, uv, t.pos(s, lane) - UP * 0.8, top)
+			tops.append(top)
+		_garland(t, uv, tops[0], tops[1], 0.9, 15, Vector2(0.68, 1.05), right)
+		_garland(t, uv, tops[1], tops[2], 1.0, 17, Vector2(0.68, 1.05), right)
+	for lane in [-22.95, -11.05]:
+		var last := Vector3.ZERO
+		for s in range(BRIDGE_IN, BRIDGE_OUT + 1, 9):
+			var top: Vector3 = t.floor_pos(s, lane) + UP * 4.9
+			_mast(t, uv, _water(t, s, lane), top)
+			if s > BRIDGE_IN:
+				var across: Vector3 = (t._right(s) * 0.75 + (top - last).normalized() * 0.66).normalized()
+				_garland(t, uv, last, top, 0.65, 10, Vector2(0.46, 0.7), across)
+			last = top
+	var flags: MeshInstance3D = t._finish("Guirnaldas", PackedVector2Array(uv))
+	flags.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flags.extra_cull_margin = 0.5
+	t._paint(flags, """
+shader_type spatial;
+render_mode cull_disabled, specular_disabled;
+void vertex() {
+	float gust = 0.62 + 0.38*sin(TIME*0.83 + VERTEX.x*0.07);
+	float wave = sin(TIME*4.1 + UV.y - UV.x*1.9);
+	VERTEX += NORMAL * UV.x * gust * (0.14 + 0.2*wave);
+	VERTEX.y += UV.x * UV.x * gust * 0.09;
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	// La tela deja pasar parte de la luz.
+	EMISSION = COLOR.rgb * 0.26 * step(0.001, UV.x);
+	ROUGHNESS = 0.95;
+}
+""")
+
+
+# El asfalto es una malla común a toda la pista. Una sola capa sobre el tramo
+# del bosque evita cambiar su material en las otras zonas.
+static func _road_light(t) -> void:
+	var lift := UP * 0.03
+	for s in range(204, 374, 2):
+		var fade := smoothstep(202.0, 226.0, s) * (1.0 - smoothstep(350.0, 374.0, s))
+		t._quad(t.pos(s, -6) + lift, t.pos(s, 6) + lift, t.pos(s+2, 6) + lift, t.pos(s+2, -6) + lift, Color(fade, 0, 0))
+	var light: MeshInstance3D = t._finish("LuzMoteada")
+	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	t._paint(light, """
+shader_type spatial;
+render_mode unshaded, depth_draw_never, shadows_disabled;
+uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+varying vec2 p;
+""" + DAPPLE + """
+void vertex() { p = VERTEX.xz; }
+void fragment() {
+	float light = dapple(pattern, p, TIME);
+	ALBEDO = mix(vec3(0.05,0.025,0.10), vec3(1.0,0.72,0.55), light);
+	ALPHA = mix(0.40, 0.13, light) * COLOR.r;
+}
+""")
+	# Por debajo de la sombra de contacto de los corredores.
+	light.material_override.render_priority = -1
+
+
+# Haces paralelos en los márgenes y la isleta. Nunca atraviesan los caminos.
+static func _shafts(t) -> void:
+	var uv: Array[Vector2] = []
+	for i in 12:
+		var s := 232 + i * 10
+		var lane: float = [-24.6, -8.2, 13.4][i % 3]
+		if i % 3 == 1 and Race.branch_island(s) < 0.9:
+			continue
+		var foot: Vector3 = t.floor_pos(s, lane)
+		var right: Vector3 = t._right(s)
+		var top := foot + UP * 13.0 - right * 2.4
+		var half := right * 0.85
+		var ends := [foot - half, foot + half, top + half * 0.7, top - half * 0.7]
+		var corners := [Vector2(0,0), Vector2(1,0), Vector2(1,1), Vector2(0,1)]
+		for j in [0, 1, 2, 0, 2, 3]:
+			t._v.append(ends[j])
+			t._n.append(right.cross(UP))
+			t._c.append(Color("ffdca8"))
+			uv.append(corners[j])
+	var shafts: MeshInstance3D = t._finish("HacesDeLuz", PackedVector2Array(uv))
+	shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	t._paint(shafts, """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+void fragment() {
+	float edge = sin(UV.x*PI);
+	float ends = smoothstep(0.0,0.22,UV.y) * (1.0-smoothstep(0.45,1.0,UV.y));
+	// Se apaga al acercarse para no velar la cámara.
+	float near = smoothstep(4.0, 13.0, -VERTEX.z);
+	ALBEDO = COLOR.rgb;
+	ALPHA = edge*edge*ends*near*(0.17 + 0.04*sin(TIME*0.6 + UV.y*3.0));
+}
+""")
+
+
+# Cada pétalo guarda su centro en VERTEX, la esquina en UV y la fase en el alfa.
+# Todo el recorrido se calcula en la GPU con una llamada de dibujo.
+static func _gusts(t) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7419
+	var uv: Array[Vector2] = []
+	for i in 420:
+		var s := rng.randf_range(218, 356)
+		var lane := rng.randf_range(-23, 8)
+		var center: Vector3 = t.floor_pos(s, lane) + UP * rng.randf_range(0.5, 7.5)
+		var size := rng.randf_range(0.06, 0.13)
+		var tint := PETAL if i % 3 else Color("ff8fb7")
+		tint.a = rng.randf()
+		var corners := [Vector2(-1,0), Vector2(0,0.62), Vector2(1,0), Vector2(0,-0.62)]
+		for j in [0, 1, 2, 0, 2, 3]:
+			t._v.append(center)
+			t._n.append(UP)
+			t._c.append(tint)
+			uv.append(corners[j] * size)
+	var gusts: MeshInstance3D = t._finish("RafagasDePetalos", PackedVector2Array(uv))
+	gusts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gusts.extra_cull_margin = 13.0
+	t._paint(gusts, """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+uniform vec3 wind;
+void vertex() {
+	float phase = COLOR.a;
+	float travel = fract(TIME*0.17 + phase);
+	vec3 center = VERTEX + wind * (travel-0.5) * 22.0;
+	center.y += sin(travel*TAU*1.5 + phase*31.0) * 0.38;
+	// Frentes que recorren el bosque, con calma entre ellos.
+	float front = smoothstep(-0.15, 0.65, sin(dot(center.xz, wind.xz)*0.11 - TIME*0.9));
+	float size = front * smoothstep(0.0,0.12,travel) * (1.0-smoothstep(0.88,1.0,travel));
+	// Los pétalos se encogen junto a la cámara y no tapan la trazada.
+	size *= smoothstep(2.0, 5.0, length((MODELVIEW_MATRIX*vec4(center,1.0)).xyz));
+	float spin = TIME*(2.4 + phase*2.0) + phase*40.0;
+	vec3 u = vec3(cos(spin), 0.35*sin(spin*0.7), sin(spin));
+	vec3 v = normalize(vec3(-sin(spin)*0.6, 1.0, cos(spin)*0.6));
+	VERTEX = center + (u*UV.x + v*UV.y) * size;
+}
+void fragment() { ALBEDO = COLOR.rgb; }
+""")
+	var across: Vector3 = t._right(288)
+	gusts.material_override.set_shader_parameter("wind", (across.cross(UP) * 0.5 - across).normalized())
