@@ -20,6 +20,10 @@ const ROCK := 71.0
 const CLOSE := 10.0
 # Velocidad con turbo para calcular dónde termina un vuelo o un cable.
 const CRUISE := 30.0
+# Tramo de la vuelta en el que se puede bajar al mar y carril desde el que se salta.
+const SEA_START := 65.0
+const SEA_LIMIT := 125.0
+const SEA_JUMP := 1.5
 
 
 static func decide(race, i: int, lead: float) -> Dictionary:
@@ -47,16 +51,22 @@ static func decide(race, i: int, lead: float) -> Dictionary:
 		lane = -side * 3.4
 	elif offset > PAD and offset < ROCK and r.evolved and sharp:
 		lane = 0.0
-	# Elegir mar o asfalto por afinidad. La decisión se conserva durante toda la bahía.
+	# Elegir mar o asfalto por afinidad. En el agua se sigue hasta que la orilla se nivela:
+	# antes, el acantilado cierra el paso. Pasado SEA_LIMIT ya no compensa bajar.
 	var coast := fmod(r.distance, 800.0)
-	var bay: bool = r.stage > 0 and race.travel_kind(r.character) == "water" and coast >= 65.0 and coast < 154.0
+	var at_sea: bool = r.lane > race.SHORE and race.sea_drop(r.distance) > 0.0
+	var bay: bool = at_sea or (r.stage > 0 and race.travel_kind(r.character) == "water" \
+		and coast >= SEA_START and coast < SEA_LIMIT)
 	if bay:
-		lane = 10.0 if coast < 98.0 else (16.0 if coast < 123.0 else 12.0)
+		lane = 10.0 if coast < 98.0 else (16.0 if coast < 123.0 else (12.0 if coast < 154.0 else 7.5))
 	# Separación lateral para que no corran superpuestos.
 	lane += (_noise(race.rng_seed, i, 1) - 0.5) * 1.1
 
 	var to_rock := ROCK - offset
-	var jump: bool = not bay and to_rock > 0.0 and to_rock < r.speed * 0.36 and absf(r.lane - side * 3.4) > 1.4
+	var jump: bool = not at_sea and to_rock > 0.0 and to_rock < r.speed * 0.36 and absf(r.lane - side * 3.4) > 1.4
+	# Salta al mar cuando el borde queda al alcance del desplazamiento en el aire.
+	if bay and not at_sea and r.lane > SEA_JUMP:
+		jump = true
 
 	# El turbo no se acumula: impulsar justo antes de pisar un turbo lo malgasta.
 	var pad_ahead: bool = not bay and sharp and offset < PAD and PAD - offset < r.speed * 0.5
@@ -148,7 +158,11 @@ static func _dodge_lane(race, r: Dictionary, lane: float) -> float:
 	var side := signf(lane - r.incoming.lane)
 	if side == 0.0:
 		side = 1.0
-	if absf(r.incoming.lane + side * margin) > race.EDGE:
+	var at_sea: bool = r.lane > race.SHORE
+	var low: float = race.SHORE if at_sea else -race.EDGE
+	var high: float = race.right_edge(r.distance) if at_sea else race.EDGE
+	var target: float = r.incoming.lane + side * margin
+	if target < low or target > high:
 		side = -side
 	return r.incoming.lane + side * margin
 

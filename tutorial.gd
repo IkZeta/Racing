@@ -21,7 +21,7 @@ const LESSONS := [
 		"character": 0, "stage": 1, "at": 25.0, "speed": 15.0, "limit": 71.0, "late": "Despega más cerca y por el centro"},
 	{"id": "dig", "title": "Brote excava", "text": "Pulsa {dash} poco antes de la roca\ny pasa por debajo. No saltes.",
 		"character": 4, "stage": 1, "at": 25.0, "speed": 15.0, "limit": 71.0, "late": "Excava más cerca y por el centro"},
-	{"id": "water", "title": "Cala surfea", "text": "Gira al mar por la derecha y usa {dash}.\nSigue la curva de los 3 orbes del agua.",
+	{"id": "water", "title": "Cala surfea", "text": "Salta al mar por la derecha y usa {dash}.\nSigue la curva de los 3 orbes del agua.",
 		"character": 2, "stage": 1, "at": 72.0, "speed": 18.0, "limit": 192.0, "late": "Necesitas 3 orbes y un impulso"},
 	{"id": "wire", "title": "Cobre sube al cable", "text": "Pulsa {evolve} para ser adulta y después {dash}\ncuando aparezca el aviso del cable.",
 		"character": 11, "stage": 1, "energy": 100.0, "at": 34.0, "speed": 15.0, "limit": 166.0, "late": "Evoluciona antes de engancharte"}
