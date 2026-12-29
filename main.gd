@@ -613,13 +613,14 @@ func _aim(actor, r, time, stage) -> Vector3:
 
 
 func _sink(actor, r):
+	if r.depth > 0.0:
+		actor.position.y -= r.depth
+		return
 	match Race.travel_mode(r):
 		"wire": actor.position.y -= 1.24 * clampf(r.height / Race.WIRE_HEIGHT, 0.0, 1.0)
 		"dig":
 			var depth = minf(r.travel_left, Race.TRAVEL_DURATION[r.stage] - r.travel_left)
-			if r.piloting:
-				actor.position.y -= r.depth
-			else:
+			if not r.piloting:
 				actor.position.y -= 2.25 * smoothstep(0, 0.16, depth)
 		"water": actor.position.y -= 0.22
 

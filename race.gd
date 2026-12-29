@@ -218,6 +218,8 @@ func _valid_racer(r: Variant) -> bool:
 			return false
 	if r.depth < 0.0 or r.depth > Mobility.DIG_LIMIT[r.stage] or (r.depth > 0.0 and (r.height > 0.0 or travel_kind(r.character) != "dig")):
 		return false
+	if r.lane < -EDGE and under_roots(r) and r.depth < 1.1:
+		return false
 	if r.piloting and (not r.wire.is_empty() or r.stage == 0 or travel_kind(r.character) == "water"):
 		return false
 	var wire: Dictionary = r.wire
@@ -298,6 +300,28 @@ static func lagoon(r: Dictionary) -> bool:
 
 # La altura se mide sobre la superficie que hay debajo: carretera hasta SHORE y agua
 # después. Al cruzar se convierte para que la altura absoluta no cambie.
+# Cruzar bajo las raíces entre la calzada y el puente. Si termina el impulso
+# dentro de la isleta, guiar hacia la boca más cercana antes de salir.
+static func under_roots(r: Dictionary) -> bool:
+	var gap := 3.65 * branch_island(r.distance)
+	return gap > 0.0 and absf(r.lane + 9.0) < gap - 0.0001
+
+
+static func _tunnel(r: Dictionary, offset: float, dt: float) -> void:
+	var gap := 3.65 * branch_island(r.distance)
+	var under := under_roots(r)
+	if not under and (r.depth < 1.35 or gap == 0.0):
+		_shift_lane(r, offset)
+		return
+	if under and (r.depth < 1.18 or r.travel_left <= 0.4):
+		var side := -1.0 if r.lane < -9.0 else 1.0
+		offset = side * 13.0 * dt
+	r.lane = clampf(r.lane + offset, left_edge(r.distance), EDGE)
+	if under_roots(r):
+		r.depth = maxf(r.depth, 1.1)
+		r.vertical = minf(0.0, r.vertical) if r.depth <= 1.1 else r.vertical
+
+
 static func _shift_lane(r: Dictionary, offset: float) -> void:
 	var edge := right_edge(r.distance)
 	var drop := sea_drop(r.distance)
@@ -305,7 +329,7 @@ static func _shift_lane(r: Dictionary, offset: float) -> void:
 	var lane := minf(edge, r.lane + offset)
 	if lane < -EDGE or r.lane < -EDGE:
 		lane = branch_lane(r.distance, lane, r.lane)
-	if drop > 0.0 and at_sea != (lane > SHORE):
+	if at_sea != (lane > SHORE):
 		if at_sea:
 			if r.height >= drop:
 				r.height -= drop
@@ -505,6 +529,7 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 		if mode in ["air", "dig"] and not r.piloting and axis != 0.0:
 			r.piloting = true
 			r.travel_left += PILOT_TIME[r.stage] - TRAVEL_DURATION[r.stage]
+		r.dash_cd = maxf(r.dash_cd, r.travel_left + 1.5)
 		if (r.piloting and mode in ["air", "dig"]) or r.depth > 0.0:
 			var kind := "dig" if r.depth > 0.0 else mode
 			lateral = maxf(lateral, Mobility.lateral(kind, r))
@@ -524,7 +549,10 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 			if r.height == 0.0:
 				r.vertical = 0.0
 		# Después de la altura: el salto cuenta desde el mismo tick en que despega.
-		_shift_lane(r, r.steer * lateral * dt)
+		if r.depth > 0 and r.lane < 0 and branch_island(r.distance) > 0:
+			_tunnel(r, r.steer * lateral * dt, dt)
+		else:
+			_shift_lane(r, r.steer * lateral * dt)
 	var top: float = 22.0 + r.stage * 1.5
 	if lagoon(r):
 		top *= 1.10 if travel_mode(r) == "water" else 0.87
@@ -547,8 +575,8 @@ func _move(i: int, dt: float, cmd: Dictionary) -> void :
 	if r.lane > EDGE:
 		r.lane = minf(r.lane, right_edge(r.distance))
 	elif r.lane < -EDGE:
-		r.lane = branch_lane(r.distance, r.lane, r.lane)
-	if travel_mode(r) == "air" and r.lane > SHORE:
+		r.lane = maxf(r.lane, left_edge(r.distance)) if r.depth >= 1.1 else branch_lane(r.distance, r.lane, r.lane)
+	if r.lane > SHORE and travel_mode(r) == "air":
 		var lap := floorf(before / LENGTH) * LENGTH
 		for gate in SKY_GATES:
 			if before < lap + gate.x and r.distance >= lap + gate.x and Vector2(r.lane - gate.y, r.height - gate.z).length() < 2.45:

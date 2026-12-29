@@ -26,6 +26,16 @@ func run() -> void:
 				copy.advance_tick({0: order})
 		check(var_to_bytes(copy.snapshot()) == var_to_bytes(sim.snapshot()), "pilotaje determinista")
 		check(r.depth == 0.0 and r.height == 0.0 and not r.piloting, "salida voluntaria %d h %.2f profundidad %.2f" % [character,r.height,r.depth])
+	var burrow := Race.new(4)
+	var mole: Dictionary = burrow.racers[0]
+	mole.merge({"stage": 2, "speed": 24.0, "distance": 249.0, "lane": -3.0}, true)
+	var underground := false
+	for i in 106:
+		burrow.advance_tick({0: {"dash": i == 0, "dive": true, "steer": -1.0, "throttle": 1.0}})
+		if Race.under_roots(mole):
+			underground = true
+			check(mole.depth >= 1.1 and Race.new().restore(burrow.snapshot()), "cruce bajo las raíces")
+	check(underground and mole.lane < -13.0, "túnel de la carretera al puente")
 	for bridge in [true, false]:
 		var sim := Race.new(1)
 		var r: Dictionary = sim.racers[0]
