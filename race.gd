@@ -16,6 +16,8 @@ const BAY_EDGE := 23.0
 # Separación mínima con el acantilado para seguir contando como agua.
 const WALL_GAP := 0.01
 const BAY_ORBS := [Vector2(98, 10), Vector2(123, 16), Vector2(149, 12)]
+# Impulso mínimo al surfear por un orbe de la bahía.
+const SURF_GATE_BOOST := 0.8
 const ELEMENTS := [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2]
 const SKILLS := [
 	"Turbo largo", "Escudo al correr", "Gran salto", "Ataque lejano",
@@ -620,6 +622,8 @@ func _cross_items(i: int, before: float) -> void :
 			continue
 		elif r.stage < 2:
 			r.energy = minf(100.0, r.energy + (22.0 if r.character == 10 else 15.0))
+		if travel_mode(r) == "water" and Vector2(item.s, item.lane) in BAY_ORBS:
+			r.boost = maxf(r.boost, SURF_GATE_BOOST)
 		item.taken |= 1 << i
 		_event("pickup", i, i)
 
