@@ -33,6 +33,7 @@ kbd:last-child,#controls svg{margin-right:4px}
 .tag b{display:block;font-size:17px}.tag small{font-weight:500;color:#ccdaee}.tag svg:last-child{width:15px;color:#c5cfdf}
 .symbol{display:grid;place-items:center;width:37px;height:37px;color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent);border-radius:10px;font:700 19px monospace;flex-shrink:0}
 .symbol svg{width:24px!important;height:24px;color:inherit!important}
+.tag.working{border-color:var(--mint)}.working small{color:var(--mint)}
 #pad{display:none;touch-action:none;bottom:32px;left:32px;width:98px;height:98px;border-radius:50%;background:#10203988}
 #pad i{background:white;border-radius:50%;width:36px;height:36px;position:absolute;left:30px;top:30px;opacity:.8}
 .page,#fallback{overflow:auto;padding:30px max(4%,(100vw - 1200px)/2) 60px}
@@ -53,7 +54,7 @@ dialog{padding:0;width:min(620px,95vw);max-height:88dvh;color:white;box-shadow:0
 #info{padding:28px}#info h2{margin:8px 40px 12px 0;font-size:25px}#info .row{margin:14px 0}
 .cover{height:165px;background-position:center;background-size:cover;margin:-28px -28px 20px;border-bottom:4px solid var(--accent)}
 textarea{display:block;width:100%;min-height:180px;resize:vertical;line-height:1.5;margin:16px 0}
-#feedback{color:var(--gold)}#privacy,#feedback,#jobs p{font-size:14px}#jobs p{white-space:pre-wrap}#jobs summary{overflow-wrap:anywhere}#jobs small{float:none}#jobs b{color:var(--mint)}
+#feedback{color:var(--gold)}#privacy,#feedback,#jobs p{font-size:14px}#jobs p{white-space:pre-wrap}#jobs summary{overflow-wrap:anywhere}#jobs small{float:none}#jobs details[open] summary p{margin-bottom:2px}#jobs b{color:var(--mint)}
 @media(max-width:950px){header{gap:6px}.brand{font-size:21px;margin:0}nav button{gap:5px}#quota{font-size:12px}#version,#quota{padding:9px 7px}#controls{gap:10px}}
 @media(pointer:coarse),(max-width:760px){#controls{display:none}#pad{display:block}}
 @media(max-width:810px){

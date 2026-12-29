@@ -126,11 +126,17 @@ def _kill_tree(process: subprocess.Popen) -> None:
 
 def _codex_command() -> list[str]:
     wrapper = shutil.which("codex.cmd")
+    if not wrapper and os.environ.get('APPDATA'):
+        wrapper = str(Path(os.environ['APPDATA']) / 'npm/codex.cmd')
     if wrapper:
         folder = Path(wrapper).resolve().parent
         script = folder / "node_modules/@openai/codex/bin/codex.js"
         local_node = folder / "node.exe"
         node = str(local_node) if local_node.is_file() else shutil.which("node.exe")
+        if not node and os.environ.get('ProgramFiles'):
+            installed = Path(os.environ['ProgramFiles']) / 'nodejs/node.exe'
+            if installed.is_file():
+                node = str(installed)
         if script.is_file() and node:
             return [node, str(script)]
     binary = shutil.which("codex.exe")

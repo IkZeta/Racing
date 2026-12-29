@@ -2,6 +2,18 @@
 
 Abre [index.html](index.html) desde la carpeta local en tu navegador. El HTML funciona sin servidor. Los porcentajes cuentan tareas terminadas por versión, sin ponderarlas por horas. Las fases son grupos de trabajo y pueden solaparse.
 
+## Oficina del equipo
+
+Abre **Ráfaga Oficina** en el escritorio para usar la pizarra privada. En Windows también puedes ejecutar `python -B roadmap/oficina.pyw` con Python 3.11 o posterior desde el repositorio de integración con rama local `main`. El lanzador abre el navegador y escucha solo en 127.0.0.1. Se cierra tras diez minutos sin consultas ni encargos en curso. El HTML independiente permite recorrer la oficina, filtrar tareas y copiar prompts sin arrancar el servicio.
+
+- Camina con WASD, corre con Mayús y mira arrastrando o usando las flechas. Pulsa E o selecciona un puesto. G cambia las luces, H vuelve al inicio y M abre el directorio. En móvil usa el control táctil. Si WebGL no está disponible aparece el directorio.
+- La pantalla central abre Tareas. La pizarra de la derecha abre el formulario. Los puestos muestran asignaciones por versión. Solo la indicación «Pizarra en curso» identifica un encargo iniciado desde la oficina.
+- Elige Codex, Claude o Ambos y pulsa Enviar. Cada destinatario recibe una sesión nueva de su CLI ya autenticada, con el texto del encargo y las instrucciones del proyecto. Los envíos consumen cuota y pueden editar archivos. Cada sesión trabaja en una copia de la rama local main con una rama propia. El plazo por sesión es de 45 minutos.
+- Consulta Actividad para ver la respuesta y la rama. Revisa los cambios con `git worktree list` y `git -C RUTA status`. El lanzador deja las copias para revisión. No integra cambios automáticamente. Conserva el historial y las copias en `%LOCALAPPDATA%\RafagaOffice`, fuera de los archivos publicados. El historial local es texto sin cifrar. Evita incluir secretos.
+- Cuotas muestra la última lectura válida por ventana y su renovación. Se destaca el menor porcentaje restante en amarillo al 20 % y rojo al 5 %. Codex toma los últimos registros de uso locales. Claude informa al terminar encargos de la pizarra. Los consumos de otras sesiones pueden tardar en reflejarse. Una lectura caducada desaparece hasta la próxima actualización.
+
+El generador incorpora Three.js 0.160.1 (MIT, licencia en `vendor/three.LICENSE`) y miniaturas de capturas propias de `capturas/`. Los monitores son ilustrativos. No hay vídeo en directo. Ejecuta `python -B roadmap/test_office.py` para comprobar los controles de acceso, el historial y el reparto de encargos con agentes simulados y un repositorio temporal.
+
 ## Entrega actual
 
 [Pre8 y controles](../README.md) · [Perfil público de Pre6](../tests/bench/T053.md) · [Comparativa de IA anterior al desnivel](../tests/routes/README.md)

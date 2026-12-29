@@ -293,6 +293,14 @@ function makeOffice(){
    d.visible=!!team[i];labels[i].hidden=true;
    if(team[i])labels[i].innerHTML=symbol(i)+'<span><b>'+esc(team[i].name)+'</b><small>'+team[i].caption+'</small></span>'+icon('right');
   });
+  activity();
+ }
+ function activity(){
+  team.forEach((person,i)=>{
+   const busy=running.includes(agentId(person.name));
+   labels[i].classList.toggle('working',busy);
+   labels[i].querySelector('small').textContent=busy?'Pizarra en curso':person.caption;
+  });
  }
  function walk(dx,dz){
   const can=(x,z)=>{
@@ -408,5 +416,5 @@ function makeOffice(){
  stick.onlostpointercapture=resetPad;
  window.addEventListener('resize',resize);
  resize();home();requestAnimationFrame(frame);
- return {update,go,resize};
+ return {update,go,resize,activity};
 }

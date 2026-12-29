@@ -25,6 +25,8 @@ const row=t=>'<button class="task" data-id="'+esc(t.id)+'"><span>'+esc(t.title)+
 const palette=['#58e9cb','#ffa07c','#93bdff','#d79afb','#ffd25c','#b3e984'];
 const images=['cerezos','surf','orilla','cristales','lava','adelantamiento'];
 const symbol=i=>'<span class="symbol" style="--accent:'+palette[i]+'">'+icon(['code','star','box','pen','git','tasks'][i])+'</span>';
+let running=[];
+const agentId=name=>name==='Claude Code'?'claude':name==='Codex Local'||name==='Codex'&&!team.some(p=>p.name==='Codex Local')?'codex':'';
 let list,team,scene,tab,filter='',owner='',expand=false,search='',fromDesk=-1;
 const priority=t=>t.delivery&&!t.commit?-1:[3,0,1,2][states.indexOf(t.status)];
 const versions=unique(tasks.map(t=>t.version)).reverse();
@@ -82,9 +84,9 @@ function desk(i){
  if(!team[i])return;
  fromDesk=i;
  const {name,all}=team[i],open=all.filter(t=>t.status!=='Hecho');
- const agent=name==='Claude Code'?'claude':name.startsWith('Codex')?'codex':'';
+ const agent=agentId(name);
  modal('<div class="cover" style="--accent:'+palette[i]+';background-image:url('+pictures[images[i]]+')"></div><small class="tiny">Puesto '+(i+1)+' · v'+esc($('version').value)+' · '+done(all)+' / '+all.length+' hechas</small><h2>'+esc(name)+'</h2>'+
- (agent?'<button class="primary" data-note="'+agent+'">'+icon('pen')+' Escribir encargo</button>':'')+
+ (agent?'<button class="primary" data-note="'+agent+'">'+icon('pen')+(running.includes(agent)?' Ver encargo en ejecución':' Escribir encargo')+'</button>':'')+
  '<p>Asignaciones del roadmap. El estado de una tarea no indica si hay una sesión abierta.</p>'+
  (open.length?'<h3>Pendientes</h3>'+open.map(row).join(''):'')+'<h3>Terminadas</h3>'+all.filter(t=>t.status==='Hecho').map(row).join(''));
 }
@@ -155,14 +157,16 @@ async function sync(){
   const data=await res.json();
   connected=true;quotas=data.quotas;
   const jobs=data.jobs;
-  $('busy').textContent=jobs.filter(j=>['Preparando','Ejecutando'].includes(j.status)).length||'';
-  const markup=jobs.map(j=>'<details data-job="'+esc(j.id)+'"><summary><b>'+agentNames[j.agent]+' · '+esc(j.status)+'</b><br><small>'+stamp(j.at)+'</small><p>'+esc(j.prompt.slice(0,100))+'</p></summary><small>'+esc(j.branch)+'</small><p>'+esc(j.prompt)+'</p><p>'+esc(j.answer||'Esperando respuesta…')+'</p></details>').join('')||'<p>Todavía no hay encargos.</p>';
+  running=jobs.filter(j=>['Preparando','Ejecutando'].includes(j.status)).map(j=>j.agent);
+  $('busy').textContent=running.length||'';
+  scene?.activity();
+  const markup=jobs.map(j=>'<details data-job="'+esc(j.id)+'"><summary><b>'+agentNames[j.agent]+' · '+esc(j.status)+'</b><br><small>'+stamp(j.at)+'</small><p>'+esc(j.prompt.slice(0,100))+(j.prompt.length>100?'…':'')+'</p></summary><small>'+esc(j.branch)+'</small>'+(j.prompt.length>100?'<p>'+esc(j.prompt)+'</p>':'')+'<p>'+esc(j.answer||'Esperando respuesta…')+'</p></details>').join('')||'<p>Todavía no hay encargos.</p>';
   if(markup!==historyText){
    const open=Array.from($('jobs').querySelectorAll('details[open]'),e=>e.dataset.job);
    $('jobs').innerHTML=historyText=markup;
    $('jobs').querySelectorAll('details').forEach(e=>e.open=open.includes(e.dataset.job));
   }
- }catch{connected=false;quotas={};$('busy').textContent=''}
+ }catch{connected=false;quotas={};running=[];scene?.activity();$('busy').textContent=''}
  finally{reading=false;indicators()}
 }
 $('send').onclick=async()=>{
