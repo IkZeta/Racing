@@ -139,7 +139,7 @@ func _refresh() -> void:
 	clock = playback.position() * Race.TICK
 	_debt = 0.0
 	race.forget()
-	effects.stop_audio()
+	_stop_audio()
 	effects.clear_fx()
 	race.copy(playback.race)
 	update_view(0.0)
@@ -216,7 +216,7 @@ func _unhandled_key_input(ev) -> void:
 		KEY_PAGEUP: _next_file(-1)
 		KEY_PAGEDOWN: _next_file(1)
 		KEY_N: exhibition()
-		KEY_M: effects.set_muted(not effects.muted)
+		KEY_M: _toggle_mute()
 		KEY_ESCAPE: get_tree().change_scene_to_file("res://main.tscn")
 
 

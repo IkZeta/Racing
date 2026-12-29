@@ -5,6 +5,7 @@ const Race = preload("res://race.gd")
 const Track = preload("res://track.gd")
 const Runner = preload("res://runner.gd")
 const Hud = preload("res://hud.gd")
+const SpeedMix = preload("res://audio/speed_mix.gd")
 const Effects = preload("res://effects.gd")
 const Trial = preload("res://trial.gd")
 const Tutorial = preload("res://tutorial.gd")
@@ -16,6 +17,7 @@ var track = Track.new()
 var camera: = Camera3D.new()
 var ui = Hud.new()
 var effects = Effects.new()
+var speed_mix := SpeedMix.new()
 var selected := 0
 var preview_stage := 0
 var difficulty := Race.Ai.NORMAL
@@ -85,6 +87,7 @@ func _ready():
 		shadow.material_override = m
 		add_child(shadow)
 		shadows.append(shadow)
+	add_child(speed_mix)
 	add_child(effects)
 	effects.build(track, race, RUNNER_SCALE)
 	add_child(camera)
@@ -173,7 +176,7 @@ func restart(state):
 	phase = state
 	if phase != "title":
 		preview_stage = 0
-	effects.stop_audio()
+	_stop_audio()
 	effects.clear_fx()
 	pending = 3.0
 	launch_hold = 0.0
@@ -247,11 +250,19 @@ func _pad_connection(_device, connected):
 	show_pad = not Input.get_connected_joypads().is_empty()
 	ui.queue_redraw()
 
+func _stop_audio() -> void:
+	effects.stop_audio()
+	speed_mix.stop()
+
+func _toggle_mute() -> void:
+	effects.set_muted(not effects.muted)
+	speed_mix.muted = effects.muted
+
 func _pause():
 	resume_phase = phase
 	phase = "paused"
 	_clear_controls()
-	effects.stop_audio()
+	_stop_audio()
 	ui.queue_redraw()
 
 func _notification(what):
@@ -384,7 +395,7 @@ func _unhandled_key_input(ev):
 	if phase == "title" and key == KEY_V:
 		preview_form(preview_stage + 1)
 	if key == KEY_M:
-		effects.set_muted(not effects.muted)
+		_toggle_mute()
 	if key == KEY_ENTER or key == KEY_KP_ENTER:
 		if phase in ["title", "results"]:
 			restart("count")
@@ -629,6 +640,10 @@ func update_view(dt):
 		if mode == "dig":
 			shadows[i].hide()
 	update_ghost()
-	effects.ambience(Track.zone_at(hero.distance), hero, dt, phase)
+	var zone = Track.zone_at(hero.distance)
+	effects.ambience(zone, hero, dt, phase)
+	if speed_mix.muted != effects.muted:
+		speed_mix.muted = effects.muted
+	speed_mix.update(race.racers, zone, dt, phase)
 	effects.sync(race, clock, dt, phase)
 	ui.queue_redraw()

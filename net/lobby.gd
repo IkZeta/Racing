@@ -227,7 +227,7 @@ func _begin() -> void:
 	view.hero = client.slot
 	_clear_presses()
 	_seat_view()
-	effects.stop_audio()
+	_stop_audio()
 	effects.clear_fx()
 	preview_stage = 0
 	message_left = 0.0
