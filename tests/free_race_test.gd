@@ -165,7 +165,7 @@ func check_invalid() -> void:
 	normal.racers[0].heading = 0.5
 	check(not race.restore(normal), "una carrera normal no admite rumbo")
 	check(race.restore(good), "acepta el estado bueno")
-	# La carrera normal conserva el estado 5 de Pre7: LAN 4 y repeticiones guardadas.
+	# La conducción normal mantiene los campos de los corredores de Pre7.
 	normal = Race.new().snapshot()
 	check(normal.version == Race.SNAPSHOT_VERSION and normal.keys() == ["version", "tick", "elapsed", "difficulty", "seed", "racers", "taken"], "el estado normal no cambia")
 	check(normal.racers[0].keys() == PRE7, "ni los campos de sus corredores")

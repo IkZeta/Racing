@@ -86,3 +86,9 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 ## HUD en caché
 
 `tests/hud_test.gd` cuenta los repintados de cada parte del HUD: moverse no repinta ninguna, y la energía, las recargas o el cambio a mando solo las suyas. Mediciones y límites en `tests/bench/T067.md`.
+
+## Windows sin interrupciones
+
+Usa `--headless --audio-driver Dummy` para la simulación, la importación y la exportación. La prueba `settings_test.gd` utiliza un archivo temporal y el arnés desactiva la lectura de los ajustes del jugador.
+
+Para comprobar una vista con OpenGL, en PowerShell define `$env:GODOT` con la ruta absoluta del ejecutable de consola. Ejecuta `python tests/windows/capture.py pre8_test.gd` o sustituye el último argumento por `settings_test.gd`, `pre7_test.gd` o `skins_test.gd`. El proceso se crea en otro escritorio Win32, sin activarlo, con audio Dummy. Las imágenes y el registro se escriben en build/. Si falla la creación del escritorio, se cancela la prueba. Evita lanzar el juego en el escritorio activo para sustituirla.

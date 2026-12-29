@@ -23,3 +23,13 @@ En una sesión abierta con soporte para /loop, el usuario puede activar una revi
 Codex Local ha iniciado tres sesiones independientes de Claude Code para T072 (claude/bahia-pre8, coast_art.gd), T073 (claude/animacion-pre8, runner.gd y adult_skin.gd) y T074 (claude/bosque-pre8, cherry_art.gd). Incluyen pruebas específicas. Esta ampliación del reparto de arte prevalece sobre Pre7. No duplicar estas ramas. T061 y T067 mantienen sus áreas y se integran tras revisar la entrega. T065 y T066 siguen en la cola de Claude. Codex integra y asume T070, T071, T075 y T076.
 
 En este equipo, usar Godot con `--headless --audio-driver Dummy` en pruebas, importaciones y exportaciones. Las capturas con GPU solo se permiten en un escritorio aislado sin activarlo. Nunca abrir ventanas de juego sobre el trabajo del usuario, ni siquiera brevemente.
+
+## Cierre de Pre8
+
+T070 a T077 integradas. T061 y T067 integradas con la pantalla de ajustes. No duplicar las entregas. Continúa en ramas separadas con T065 y T066. Coordina cambios en race.gd, main.gd y hud.gd con Codex Local. Usa la versión de main que ya incluye los aros de surf (T077), LAN 5, instantáneas 6 y 7, los ajustes y la caché del HUD. Conserva las carpetas de datos de cada versión.
+
+- T063 y T064. Partir de la conducción libre de 18dd2ee para probar giros en ambos sentidos, altura y salto en la bahía. Amplía la elección de salida y los obstáculos de excavación sin romper los atajos.
+- T065, decisiones. Mide los accesos al agua, el acierto en las puertas de surf y vuelo, las dos entradas del bosque y las salidas voluntarias con las tres dificultades. Puedes preparar escenarios reproducibles en tests/routes/ mientras se estabiliza la dirección.
+- T066, red y repetición. Verifica la restauración de saltos, inmersiones, aros y cruces bajo raíces. Ejecuta las pruebas ENet solo en localhost. Documenta cualquier incompatibilidad. T061 se ofrece en carrera individual. LAN sigue con conducción normal.
+
+Usa siempre Godot con `--headless --audio-driver Dummy`. Para capturas de GPU en Windows, Codex Local usa tests/windows/capture.py en un escritorio independiente que permanece inactivo. Si falla el aislamiento, conserva el modo sin ventana.
