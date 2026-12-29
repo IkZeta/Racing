@@ -165,7 +165,9 @@ func check_main() -> void:
 	var spent := 0
 	for i in 60 * 25:
 		game.phase = "racing"
-		game.advance(TICK, {"throttle": 1.0, "dash": i % 90 == 0, "steer": 1.0 if i < 400 else 0.0})
+		var player: Dictionary = game.race.racers[0]
+		var jump: bool = player.distance >= 68.0 and player.distance < 110.0 and player.lane <= 6.0
+		game.advance(TICK, {"throttle": 1.0, "dash": i % 90 == 0, "jump": jump, "steer": 1.0 if i < 400 else 0.0})
 		game.update_view(TICK)
 		var from := Time.get_ticks_usec()
 		mix.update(game.race.racers, "coast", 0.0, "racing")

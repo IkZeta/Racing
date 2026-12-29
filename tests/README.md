@@ -78,3 +78,7 @@ Desde T062, `bay_test.gd` comprueba el desnivel de `Race.sea_drop`: bloqueo sin 
 ## Circuito de práctica
 
 `tests/practice_test.gd` supera los cuatro retos de `practice/` con todos los personajes admitidos y comprueba que no se ganan sin su modalidad. También prueba menú, reinicio, medallas y archivo guardado, en una ruta propia de `user://`. Reglas y límites en `practice/README.md`.
+
+## Rutas de la bahía
+
+`tests/routes_test.gd` comprueba qué ruta elige la IA en cada dificultad, los cambios de superficie, los puestos y la restauración a mitad de cruce. `tests/routes/bench.gd` compara ir por tierra o por mar. Resultados y límites en `tests/routes/README.md`.

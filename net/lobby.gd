@@ -131,7 +131,9 @@ func _order() -> Dictionary:
 func _pull(_dt: float, cmd: Dictionary) -> void:
 	_axes_now = {"steer": cmd.get("steer", 0.0), "throttle": cmd.get("throttle", 0.0)}
 	for action in Race.ACTIONS:
-		if cmd.get(action, false):
+		if action in ["rise", "dive"]:
+			_axes_now[action] = cmd.get(action, false)
+		elif cmd.get(action, false):
 			_latched[action] = true
 	_pump()
 	if client:

@@ -1,10 +1,10 @@
 # Ráfaga · Claude Code
 
-T043 a T046, T050 y T051 integradas. No repetirlas. Usa la versión pública sin activos privados para las mediciones. T053 entregada en 99917e6. Continúa por T057 y T061–T067 según las dependencias de roadmap/README.md. Consulta roadmap/referencia.md. Cada tarea incluye implementación, pruebas y documentación. Usa ramas separadas y conserva los cambios del usuario. Trabaja sobre origin/main actualizado y no dupliques entregas. Sin PR ni pushes a main. Codex Local integra y mantiene el tablero. No uses créditos de Tripo.
+T043 a T046, T050 y T051 integradas. No repetirlas. Usa la versión pública sin activos privados para las mediciones. T053, T057 y T062 integradas. T063 y T064 conectadas al juego por Codex. Sigue con T067 y luego T061, T065 y T066 según las dependencias de roadmap/README.md. Consulta roadmap/referencia.md. Cada tarea incluye implementación, pruebas y documentación. Usa ramas separadas y conserva los cambios del usuario. Trabaja sobre origin/main actualizado y no dupliques entregas. Sin PR ni pushes a main. Codex Local integra y mantiene el tablero. No uses créditos de Tripo.
 
 ## Pre7
 
-Revisa las asignaciones en roadmap/README.md. Puedes implementar simulación, IA, red y pruebas dentro de tu tarea. Evita ramas concurrentes sobre race.gd. Codex integra y mantiene la geometría, los materiales, la cámara, la presentación, las animaciones y los modelos privados. No repitas una tarea si ya hay una rama local o remota trabajándola. En particular T062 se encarga por separado en claude/desnivel-pre7. Tras T057 empieza por T067 si T062 sigue en curso.
+Revisa las asignaciones en roadmap/README.md. Puedes implementar simulación, IA, red y pruebas dentro de tu tarea. Evita ramas concurrentes sobre race.gd. Codex integra y mantiene la geometría, los materiales, la cámara, la presentación, las animaciones y los modelos privados. No repitas una tarea si ya hay una rama local o remota trabajándola. Parte de Pre7 con la integración de movilidad 07e38ab en main para T061. Preserva el salto, la salida de la bahía, el cruce bajo raíces, las entradas rise y dive y las dos ramas del bosque. Para T066 prueba restauración durante pilotaje y compatibilidad del estado 5 con LAN 4.
 
 ## Al iniciar la sesión y después de cada entrega
 

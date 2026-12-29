@@ -148,6 +148,7 @@ func build(index: int) -> void :
 		# Sin esta consulta el sombreador no se crearía hasta usar el material.
 		_faded_shader.get_rid()
 	_rig = _joint(self, Vector3.UP * 0.56)
+	_rig.visible = _adult == null
 	_begin()
 	_oval(Vector3(0, 0.27, 0), Vector3(0.358, 0.405, 0.326), _fur, 18)
 	_oval(Vector3(0, 0.26, - 0.136), Vector3(0.3, 0.357, 0.236), MILK, 16)
@@ -492,11 +493,9 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	var rush: = clampf(speed / 30.0, 0.0, 1.0)
 	_phase = fmod(_phase + dt * (10.0 + rush * 11.0), TAU)
 	if _adult:
-		_adult.visible = stage == 2
-		_rig.visible = stage != 2
-		if _adult.visible:
-			_adult.gait(time, _phase, run, rush, steer, airborne, boosting, stunned)
-			return
+		_adult.set_form(stage, dt, speed > 0.1)
+		_adult.gait(time, _phase, run, rush, steer, airborne, boosting, stunned)
+		return
 	var swing: = sin(_phase) * run
 	var bounce: = cos(2.0 * _phase) * run
 	var tail_swing := sin(_phase - 0.72) * run
@@ -559,7 +558,7 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 func pose_travel(mode: String, time: float) -> void:
 	if mode.is_empty():
 		return
-	if _adult and _adult.visible:
+	if _adult:
 		_adult.travel(mode, time)
 		return
 	var stroke := sin(time * 10.0 + _kind)
