@@ -29,6 +29,8 @@ var _dark: Color
 var _light: Color
 var _silk: Color
 var _trim: Color
+const AdultSkin = preload("res://adult_skin.gd")
+var _adult: AdultSkin
 var _rig: Node3D
 var _head: Node3D
 var _tail: Node3D
@@ -121,6 +123,13 @@ func _leaf(a: Vector3, b: Vector3, width: float, depth: float, color: Color,
 
 func build(index: int) -> void :
 	_kind = index
+	if AdultSkin.MODELS.has(index):
+		var skin := AdultSkin.new()
+		if skin.mount(index):
+			_adult = skin
+			add_child(_adult)
+		else:
+			skin.free()
 	_digger = index in [4,5,8,11]
 	_flier = index in [0,1,7,9]
 	_phase = index * 1.4
@@ -458,6 +467,8 @@ func warm_up_fade(camera: Camera3D) -> void:
 
 # Brillo uniforme para distinguir al fantasma de un rival desvanecido.
 func make_ghost(tint: Color) -> void:
+	if _adult:
+		_adult.ghost(tint)
 	_material.emission_enabled = true
 	_material.emission = tint
 	_material.emission_energy_multiplier = 0.55
@@ -469,6 +480,8 @@ func set_opacity(opacity: float) -> void:
 		return
 	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH if opacity < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
 	_material.albedo_color.a = opacity
+	if _adult:
+		_adult.fade(opacity)
 
 
 func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
@@ -478,6 +491,12 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	var run: = clampf(speed / 6.0, 0.0, 1.0)
 	var rush: = clampf(speed / 30.0, 0.0, 1.0)
 	_phase = fmod(_phase + dt * (10.0 + rush * 11.0), TAU)
+	if _adult:
+		_adult.visible = stage == 2
+		_rig.visible = stage != 2
+		if _adult.visible:
+			_adult.gait(time, _phase, run, rush, steer, airborne, boosting, stunned)
+			return
 	var swing: = sin(_phase) * run
 	var bounce: = cos(2.0 * _phase) * run
 	var tail_swing := sin(_phase - 0.72) * run
@@ -539,6 +558,9 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 # Aplicar después de pose. La simulación y el desplazamiento del actor son externos.
 func pose_travel(mode: String, time: float) -> void:
 	if mode.is_empty():
+		return
+	if _adult and _adult.visible:
+		_adult.travel(mode, time)
 		return
 	var stroke := sin(time * 10.0 + _kind)
 	# Alternar batido y planeo sin modificar la altura de simulación.

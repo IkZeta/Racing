@@ -99,6 +99,10 @@ func _ready():
 	ui.game = self
 	overlay.add_child(ui)
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if roster[1]._adult != null:
+		selected = 1
+		preview_stage = 2
+		restart("title")
 	update_view(0.0)
 
 func setup_world():
