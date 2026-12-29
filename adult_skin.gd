@@ -1,10 +1,61 @@
 extends Node3D
 # El paquete público funciona también sin los recursos locales.
 const MODELS := {1: "Brasa", 2: "Cala", 11: "Cobre"}
+# Alturas iniciales medidas en los vértices animados a escala de carrera 0,7.
+# Brasa 1,569 m, Cala 1,441 m, Cobre 1,533 m. La escala adulta se conserva.
+const SIZES := {
+	1: [0.9556, 0.99, 1.0],
+	2: [0.817, 0.91, 1.0],
+	11: [0.874, 0.935, 1.0],
+}
+const YOUTH := [1.0, 0.48, 0.0]
+const GROWTH_SECONDS := 0.32
+
 var skeleton: Skeleton3D
 var materials: Array[BaseMaterial3D] = []
 var bones := {}
 var fox := false
+var kind_id := -1
+var form := -1
+var youth := 0.0
+var _growth := 1.0
+
+func set_form(stage: int, dt: float, moving: bool) -> void:
+	if form == stage and _growth >= 1.0:
+		return
+	# El selector y los reinicios son instantáneos. En carrera crece sobre
+	# el mismo esqueleto, sin duplicar la malla ni interrumpir la zancada.
+	if form != stage:
+		_growth = 0.0 if moving and form >= 0 and stage == form + 1 else 1.0
+		form = stage
+	_growth = minf(1.0, _growth + dt / GROWTH_SECONDS) if moving else 1.0
+	var t := smoothstep(0.0, 1.0, _growth)
+	var before := maxi(0, form - 1)
+	youth = lerpf(YOUTH[before], YOUTH[form], t)
+	var sizes: Array = SIZES[kind_id]
+	scale = Vector3.ONE * lerpf(sizes[before], sizes[form], t)
+	# Acortar las piernas desde los pivotes de la cadera y los hombros.
+	# La tibia hereda esa escala y las patas permanecen en el suelo.
+	var shortening := 0.055 if fox else 0.04
+	skeleton.set_bone_pose_position(bones.Trunk, Vector3.DOWN * shortening * youth)
+	var skull := Vector3(1.4, 1.35, 1.32) if fox else Vector3(1.21, 1.16, 1.15)
+	_shape("Skull", skull)
+	_shape("Rudder", Vector3(0.82, 0.82, 0.55) if kind_id == 2 else Vector3(0.72, 0.73, 0.59))
+	for tag in ["L", "R"]:
+		_shape("Haunch" + tag, Vector3(1.08, 1.0 - shortening / 0.24, 1.1))
+		if fox:
+			_shape("Arm" + tag, Vector3(1.08, 1.0 - shortening / 0.315, 1.1))
+			# Las plumas juveniles ganan altura antes de abrirse lateralmente.
+			var wing := Vector3.ONE.lerp(Vector3(0.40, 0.43, 0.68), youth)
+			wing.y += 0.30 * (4.0 * youth * (1.0 - youth))
+			skeleton.set_bone_pose_scale(bones["Fan" + tag], wing)
+		elif kind_id == 2:
+			_shape("Arm" + tag, Vector3(0.94, 0.61, 0.8))
+		else:
+			_shape("Arm" + tag, Vector3(0.73, 0.68, 0.73))
+
+func _shape(bone: String, infant: Vector3) -> void:
+	skeleton.set_bone_pose_scale(bones[bone], Vector3.ONE.lerp(infant, youth))
 
 func mount(kind: int) -> bool:
 	if not MODELS.has(kind):
@@ -23,8 +74,11 @@ func mount(kind: int) -> bool:
 	skeleton = rigs[0]
 	for i in skeleton.get_bone_count():
 		bones[skeleton.get_bone_name(i)] = i
+	kind_id = kind
 	fox = kind == 1
-	for bone in ["Skull", "Rudder", "ArmL", "ArmR", "HaunchL", "HaunchR", "ShinL", "ShinR"]:
+	if fox and not bones.has_all(["FanL", "FanR", "PawL", "PawR"]):
+		return false
+	for bone in ["Trunk", "Skull", "Rudder", "ArmL", "ArmR", "HaunchL", "HaunchR", "ShinL", "ShinR"]:
 		if not bones.has(bone):
 			return false
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -41,8 +95,7 @@ func mount(kind: int) -> bool:
 	model.rotation.y = PI
 	model.scale = Vector3.ONE * (2.62 if kind == 11 else 2.92)
 	model.position.z = 0.59 if kind == 2 else 0.22 if fox else 0.0
-	hide()
-	return true
+	return not materials.is_empty()
 
 func fade(alpha: float) -> void:
 	for mat in materials:
@@ -59,30 +112,45 @@ func bend(bone: String, pitch: float, yaw := 0.0, roll := 0.0) -> void:
 	if bones.has(bone):
 		skeleton.set_bone_pose_rotation(bones[bone], Quaternion.from_euler(Vector3(pitch, yaw, roll)))
 
+# Compensación de apoyo por fase para las patas de longitudes distintas.
+# Evita calcular la envolvente de la malla animada en cada fotograma.
+func _ground_height(run: float, lift: float, stride: float) -> float:
+	if fox:
+		return 0.07 * lift + (0.04 + 0.04 * youth) * run + 0.03 * stride
+	if kind_id == 11:
+		return 0.09 * lift + (0.085 + 0.02 * youth) * run + 0.10 * maxf(0.0, -stride)
+	return 0.09 * lift + (0.055 + 0.04 * youth) * run
+
 func gait(time: float, phase: float, run: float, rush: float, steer: float,
 		airborne: bool, boosting: bool, stunned: bool) -> void:
 	var breath := sin(time * 3.4)
-	var lift := absf(cos(phase)) * run
+	var contact := cos(phase)
+	var lift := contact * contact * run
 	var stride := sin(phase) * run
-	position.y = lift * 0.075 + 0.009 * (1.0 + breath) * (1.0 - run)
+	position.y = _ground_height(run, lift, stride) * scale.y
 	rotation = Vector3(-rush * (0.055 if fox else 0.16), -0.045 * stride, -0.12 * steer)
 	if stunned:
 		rotation.z += 0.16 * sin(time * 29.0)
 		rotation.x += 0.2
-	bend("Skull", rotation.x * 0.68 + 0.04 * breath, 0.16 * steer, 0.03 * stride)
-	bend("Rudder", 0.08 * breath + 0.16 * lift, 0.34 * run * sin(phase - 0.72) + 0.26 * steer)
+	bend("Skull", rotation.x * 0.68 + (0.04 + 0.026 * youth) * breath, 0.16 * steer, 0.03 * stride)
+	var sway := 0.34 * run * sin(phase - 0.72) + 0.12 * (1.0 - run) * sin(2.4 * time)
+	bend("Rudder", 0.08 * breath + 0.16 * lift, sway + 0.26 * steer)
 	for tag in ["L", "R"]:
 		var side := -1.0 if tag == "L" else 1.0
 		var step := stride * side
-		var fold := maxf(0.0, side * cos(phase)) * run
+		var fold := maxf(0.0, side * contact) * run
 		bend("Haunch" + tag, 0.47 if airborne else 0.58 * step - 0.12 * fold)
 		bend("Shin" + tag, 0.35 if airborne else 0.43 * fold)
-		bend("Arm" + tag, -0.39 if airborne else -0.49 * step)
+		var reach := -0.60 * run if kind_id == 11 else 0.0
+		bend("Arm" + tag, -0.39 if airborne else -0.49 * step + reach)
 		if fox:
-			bend("Paw" + tag, 0.38 * maxf(0.0, -side * cos(phase)) * run)
-			bend("Fan" + tag, 0.0, side * (0.28 if boosting else 0.14 * rush), side * (0.05 * breath + 0.09 * lift))
+			bend("Paw" + tag, 0.38 * maxf(0.0, -side * contact) * run)
+			var sweep := 0.49 * youth + (0.28 if boosting else 0.14 * rush)
+			var flap := -0.25 * youth * youth + 0.05 * breath + 0.09 * lift
+			bend("Fan" + tag, 0.0, side * sweep, side * flap)
 
 func travel(mode: String, time: float) -> void:
+	position.y = 0.0
 	var wave := sin(time * 10.0)
 	if mode == "air":
 		wave *= 1.0 - 0.88 * smoothstep(-0.15, 0.72, sin(time * 3.2))
