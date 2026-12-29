@@ -6,7 +6,17 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La escena genera el circuito y la
 
 [Galería de las 36 formas](roadmap/arte/etapas/index.html) · Las pisadas cambian entre asfalto, pétalos, roca con eco y ceniza.
 
-## 0.2 Pre6
+## 0.2 Pre7
+
+- Sigue por la costa o, desde el borde derecho, pulsa D y Espacio para saltar a la bahía. El surf empieza en la forma juvenil de una especie de agua.
+- Tras la bahía gira a la izquierda hacia el Puente de la Luna o continúa por la carretera. Las dos rutas vuelven a unirse antes de la cueva.
+- Desde juvenil, pulsa Shift con Brasa para volar. Mantén Espacio para ganar altura y S para descender. Suelta ambos para planear. Cruza los tres aros dorados sobre el mar para recibir impulso.
+- Con una especie excavadora, pulsa Shift y mantén S para profundizar, incluso junto al cable. Espacio permite salir. Bajo las raíces de los cerezos puedes pasar entre las dos rutas al superar 1,35 m de profundidad.
+- La altura y la profundidad se controlan durante 3,2 s en juvenil y 5 s en adulta al iniciar el pilotaje. Sigue usando W y A/D para conducir. El eje longitudinal de la vuelta sigue activo.
+
+La distribución privada local incluye los tres modelos con proporciones distintas por edad. El repositorio conserva las criaturas de Godot y admite los modelos opcionales de forma local. El protocolo LAN es 4 y el estado de carrera es 5. Usa la misma versión en ambos equipos.
+
+### Bahía del Faro
 
 Entre los metros 60 y 196, sigue por asfalto o salta por la derecha para [entrar a la bahía](roadmap/capturas/pre6/orilla.png). El agua queda hasta 4 m más abajo, así que hay que saltar o volar para bajar. Busca los tres orbes y vuelve a tierra por la salida, donde el agua sube al nivel de la carretera. Antes de ella el acantilado cierra el paso salvo a un salto más alto que él. Las especies con [surf](roadmap/capturas/pre6/surf.png) ganan velocidad en el agua a partir de la etapa juvenil. Las demás pueden cruzar con una penalización. La salida se estrecha progresivamente.
 
@@ -32,7 +42,7 @@ Escape, Intro, R, M, Start y Back están reservados para los menús, la pausa y 
 
 ## Contrarreloj
 
-En el menú, pulsa T o X en el mando para correr sin rivales contra el fantasma de tu mejor carrera con ese personaje. El recuadro superior muestra la diferencia en segundos en el mismo punto de la pista. En los resultados se comparan las tres vueltas. Cada personaje guarda su récord en la carpeta de datos del usuario, en `contrarreloj/`. Si cambian las reglas de la carrera, los récords anteriores dejan de ser válidos y se descartan.
+En el menú, pulsa T o X en el mando para correr sin rivales contra el fantasma de tu mejor carrera con ese personaje. El recuadro superior muestra la diferencia en segundos en el mismo punto de la pista. En los resultados se comparan las tres vueltas. Cada personaje guarda su récord en la carpeta de datos del usuario, en `contrarreloj-pre7/`. Los récords de Pre6 permanecen separados.
 
 ## Controles y pausa
 

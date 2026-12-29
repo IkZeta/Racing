@@ -4,6 +4,8 @@ Abre [index.html](index.html) desde la carpeta local en tu navegador. El HTML fu
 
 ## Entrega actual
 
+[Pre7 y controles](../README.md) · [Perfil público de Pre6](../tests/bench/T053.md) · [Comparativa de IA anterior al desnivel](../tests/routes/README.md)
+
 [Pre6, pruebas, límites y continuidad](continuidad.md) · [Referencia visual](referencia.md) · [Asfalto y bahía](capturas/pre6/orilla.png) · [Surf](capturas/pre6/surf.png)
 
 Codex Local dirige e integra. Actualiza tasks.json y ejecuta python roadmap/build.py al empezar, avanzar y terminar cada tarea. En el equipo de integración el generador sustituye el HTML local de forma atómica. El sincronizador de Windows mantiene la consulta de main cada 60 segundos. Tras publicar, comprobar el hash de main y que git hash-object --no-filters del HTML del escritorio coincide con git rev-parse HEAD:roadmap/index.html.
@@ -47,7 +49,7 @@ T036 a T046 integradas. T046 verificada en localhost. Codex Local conecta las es
 
 ### Reparto Pre7
 
-Claude puede avanzar en T067 y T057 en paralelo a los cambios de simulación. Antes de trabajar en race.gd hay que partir de la última entrega integrada que lo modifica. Las tareas de vuelo y excavación comparten una interfaz de movimiento. Acordar los campos de entrada antes de cambiar el protocolo.
+T053, T057 y T062 integradas. T063 y T064 conectadas al juego. Continuar con T067 y T061 desde Pre7. Antes de trabajar en race.gd hay que partir de la última entrega integrada que lo modifica. Las tareas de vuelo y excavación comparten una interfaz de movimiento. Acordar los campos de entrada antes de cambiar el protocolo.
 
 | Tarea | Rama | Alcance |
 |---|---|---|

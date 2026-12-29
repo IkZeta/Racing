@@ -1,3 +1,26 @@
+# Ráfaga 0.2 Pre7 · Continuidad del 29 de diciembre de 2026
+
+Código jugable 07e38ab en codex-local/costa-pre7. La copia de trabajo habitual es Racing-codex-local. Mantén intactos los tres cambios del checkout Racing y el PCK de recuperación. Haz fetch y compara las ramas al iniciar. El usuario ha delegado sistemas a Claude Code y la coordinación, arte, pruebas de integración y publicación a Codex Local.
+
+## Versión Windows privada
+
+En Arte-privado, abre Jugar-Pre7-Tripo/Rafaga.exe junto a su PCK. El ZIP Rafaga-Pre7-Tripo-Windows-x64.zip tiene SHA-256 4a785f8685230d54f71b534df2905990679ce2783e75e4e4bef7cf16513017f3. Pre6 y las descargas originales siguen separadas.
+
+La exportación privada parte de una copia local en Arte-privado/Pre7 con el directorio private_art de la prueba Pre6. El verificador local añade la comprobación de las nueve variantes al de Windows. Mantén los GLB, mapas de textura, capturas, comparativas y binarios privados fuera de Git. No gastar créditos. En Git solo se distribuye el código opcional con las criaturas públicas de reserva.
+
+Las 44 comprobaciones locales de tests/run.sh pasaron, incluidas las autopruebas que esperan fallos. El control de teclado simulado alcanzó 8,58 m con Brasa, 2,4 m de profundidad con Cobre y surf con Cala.
+
+Prueba de lanzamiento en Windows con Godot 4.7.2, release, Dummy y semilla 713161609. Verificados tres esqueletos, nueve variantes, salida, pausa, reanudación, reinicio y tres vueltas con doce corredores. Tiempo simulado de 118,59 s y pico de audio de 0,487. La revisión de imagen se hizo en RTX 4060 Ti a 1152 × 648 desde Godot. Falta medir Pre7 en la GTX 1050 Ti. Las mediciones T053 y las 864 carreras de T057 son anteriores a Pre7.
+
+## Siguiente trabajo
+
+1. Revisar la entrega de T067 y coordinar T061, T065 y T066. La rama claude/navegacion-pre7 ya tiene un módulo independiente en 8ee148b, pendiente de conexión por Claude. Preservar el control original al probar rumbo bidimensional y puertas. Se mantienen los 800 m por vuelta y avance longitudinal en esta versión.
+2. En la costa, salto por la derecha y diferencia máxima de cuatro metros. En el bosque, la rama izquierda lleva al puente. Se puede cruzar bajo las raíces al excavar más de 1,35 m. Faltan rutas en otros sectores, más obstáculos bajo tierra y libertad de vuelo sobre los islotes.
+3. Continuar T020 y T052. Cada especie usa una malla y un esqueleto con tres juegos de proporciones. Las comparativas locales están en Arte-privado/Formas-lab/Comparativas. Esculpir anatomías propias y pulir el contacto al suelo. Mantener el tamaño de cría y la escala 0,7.
+4. Red LAN 4, estado 5 y contrarreloj 2 en carpeta distinta. No mezclar versiones ni borrar las grabaciones antiguas. Falta validación en dos equipos físicos. T059 sigue abierta por avisos de recursos al cerrar algunas pruebas.
+
+---
+
 # Ráfaga 0.2 Pre6 · Continuidad del 29 de diciembre de 2026
 
 Codex Local dirige, integra y se encarga del arte. Claude Code trabaja en ramas claude/ con el reparto de CLAUDE.md. El tablero registra el estado de cada entrega. No se presupone que una sesión esté activa.
