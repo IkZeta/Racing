@@ -1,6 +1,10 @@
 # Ráfaga · Claude Code
 
-T043 a T046, T050 y T051 integradas. No repetirlas. Usa la versión pública sin activos privados para las mediciones. Continúa por T053 y después T057 según las dependencias de roadmap/README.md. Consulta roadmap/referencia.md. Cada tarea incluye implementación, pruebas y documentación. Usa ramas separadas y conserva los cambios del usuario. Trabaja sobre origin/main actualizado y no dupliques entregas. Sin PR ni pushes a main. Codex Local integra y mantiene el tablero. No uses créditos de Tripo.
+T043 a T046, T050 y T051 integradas. No repetirlas. Usa la versión pública sin activos privados para las mediciones. T053 entregada en 99917e6. Continúa por T057 y T061–T067 según las dependencias de roadmap/README.md. Consulta roadmap/referencia.md. Cada tarea incluye implementación, pruebas y documentación. Usa ramas separadas y conserva los cambios del usuario. Trabaja sobre origin/main actualizado y no dupliques entregas. Sin PR ni pushes a main. Codex Local integra y mantiene el tablero. No uses créditos de Tripo.
+
+## Pre7
+
+Revisa las asignaciones en roadmap/README.md. Puedes implementar simulación, IA, red y pruebas dentro de tu tarea. Evita ramas concurrentes sobre race.gd. Codex integra y mantiene la geometría, los materiales, la cámara, la presentación, las animaciones y los modelos privados. No repitas una tarea si ya hay una rama local o remota trabajándola. En particular T062 se encarga por separado en claude/desnivel-pre7. Tras T057 empieza por T067 si T062 sigue en curso.
 
 ## Al iniciar la sesión y después de cada entrega
 

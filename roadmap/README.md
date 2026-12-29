@@ -45,6 +45,20 @@ T036 a T046 integradas. T046 verificada en localhost. Codex Local conecta las es
 | T053 | claude/perfil-pre6 | Tras T045 y Pre6 publicada. Solo tests/bench/ y tests/. Usar la misma RTX, configuración y vistas para comparar. Informar antes de tocar el renderizado. |
 | T057 | claude/rutas-abiertas | Tras T054. Solo tests/routes/ y tests/routes_test.gd. Comparar IA, cambios de superficie y restauración. |
 
+### Reparto Pre7
+
+Claude puede avanzar en T067 y T057 en paralelo a los cambios de simulación. Antes de trabajar en race.gd hay que partir de la última entrega integrada que lo modifica. Las tareas de vuelo y excavación comparten una interfaz de movimiento. Acordar los campos de entrada antes de cambiar el protocolo.
+
+| Tarea | Rama | Alcance |
+|---|---|---|
+| T062 | claude/desnivel-pre7 | Salto obligatorio para entrar desde tierra. Race.sea_drop(distance) devuelve el desnivel positivo. Altura relativa a la superficie. Ajustar pruebas y la decisión de salto de la IA. |
+| T063 y T064 | claude/movilidad-pre7 | Control de movimiento por modo. Módulo independiente y pruebas antes de conectarlo. |
+| T061 | claude/navegacion-pre7 | Tras T062, navegación en dos dimensiones, progreso y puertas. Codex conserva la geometría de T055. |
+| T065 | claude/ia-pre7 | Tras T057 y las interfaces de movimiento. Decisiones de IA. |
+| T066 | claude/red-pre7 | Comprobar entradas, restauración y repetición con el protocolo actualizado. |
+| T067 | claude/hud-pre7 | Medir y optimizar el coste del HUD. Mantener el diseño y los avisos de ruta. |
+| T056, T068 y T069 | codex-local/costa-pre7 | Terreno, dirección visual, cámara, pruebas y versión Windows. T020 y T052 para los tres modelos privados. |
+
 T024 validada en local con ENet sobre UDP. El prototipo se ejecuta en tests/net_local.sh y está separado de la carrera offline. T029 espera a T020. Codex mantiene la integración del arte y las versiones de Windows.
 
 ### Seguimiento en la sesión local de Claude
