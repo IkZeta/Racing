@@ -22,8 +22,34 @@ RULES = """Estás en una copia de trabajo aislada de Ráfaga. Lee AGENTS.md y el
 Respeta las asignaciones. Si haces cambios, déjalos en tu rama local para revisión.
 No publiques, no cambies de rama ni modifiques otros árboles de trabajo o el HTML del escritorio.
 Para Godot solo --headless --audio-driver Dummy. No abras ventanas. Conserva el PCK original.
-El usuario envió este encargo desde la pizarra:
 """
+REQUEST = "El usuario envió este encargo desde la pizarra:\n"
+NAMES = {"codex": "Codex", "claude": "Claude"}
+UNKNOWN = 20  # Sin lectura vigente se trata como cuota justa, no como agotada.
+RESERVE = 5  # Con este porcentaje o menos no se asignan encargos automáticos.
+
+
+def shares(target, quotas, busy):
+    """Elige agentes y explica el reparto. Manda la ventana con menos cuota restante."""
+    left = {a: min((q["remaining"] for q in quotas.get(a, [])), default=None) for a in NAMES}
+    score = {a: UNKNOWN if v is None else v for a, v in left.items()}
+    text = "Cuota restante al enviar: " + ", ".join(
+        f"{NAMES[a]} {'sin lectura' if v is None else str(v) + ' %'}" for a, v in left.items()) + "."
+    if target == "both":
+        # En caso de empate implementa Codex, que integra.
+        lead = max(NAMES, key=score.get)
+        return {a: text + (" Reparto: principal, implementa el encargo." if a == lead else
+                           " Reparto: apoyo, revisa riesgos y propone pruebas sin duplicar la implementación.")
+                for a in NAMES}
+    if target != "auto":
+        return {target: text}
+    free = [a for a in NAMES if a not in busy]
+    if not free:
+        raise ValueError("Los dos agentes tienen un encargo en marcha. Espera una respuesta.")
+    able = [a for a in free if score[a] > RESERVE]
+    if not able:
+        raise ValueError("No hay un agente libre con cuota suficiente. Espera o elige uno a mano.")
+    return {max(able, key=score.get): text + " Reparto: asignado automáticamente."}
 
 
 def persist():
@@ -55,7 +81,7 @@ def worker(job):
         with LOCK:
             job.update(status="Ejecutando")
             persist()
-        answer = agents.run_agent(job["agent"], RULES + job["prompt"], dest)
+        answer = agents.run_agent(job["agent"], RULES + job["share"] + "\n" + REQUEST + job["prompt"], dest)
         status = "Respuesta"
     except Exception as exc:
         status, answer = "Error", str(exc)
@@ -66,18 +92,20 @@ def worker(job):
 
 def submit(data):
     target, msg = data.get("target"), data.get("prompt")
-    if target not in ("codex", "claude", "both") or not isinstance(msg, str) or not 1 <= len(msg.strip()) <= 8000:
+    if target not in ("codex", "claude", "both", "auto") or not isinstance(msg, str) or not 1 <= len(msg.strip()) <= 8000:
         raise ValueError("Revisa el texto y el destinatario.")
-    targets = ("codex", "claude") if target == "both" else (target,)
+    quotas = agents.quotas()
     with LOCK:
-        if any(j["status"] in ACTIVE and j["agent"] in targets for j in JOBS):
+        busy = {j["agent"] for j in JOBS if j["status"] in ACTIVE}
+        targets = shares(target, quotas, busy)
+        if busy & targets.keys():
             raise ValueError("Ese destinatario ya tiene un encargo en marcha. Espera su respuesta.")
         batch = []
-        for agent in targets:
+        for agent, share in targets.items():
             uid = secrets.token_hex(6)
             branch = ("codex-local" if agent == "codex" else "claude") + "/nota-" + uid
             batch.append(dict(id=uid, agent=agent, prompt=msg.strip(), status="Preparando",
-                              at=int(time.time()), branch=branch, answer=""))
+                              at=int(time.time()), branch=branch, share=share, answer=""))
         JOBS[:0] = batch
         persist()
         for job in batch:

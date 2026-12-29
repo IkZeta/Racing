@@ -18,7 +18,30 @@ office = module_from_spec(spec)
 spec.loader.exec_module(office)
 
 
+def check_shares():
+    def quota(**left):
+        return {a:[{"remaining":v} for v in values] for a,values in left.items()}
+    def auto(quotas, busy=()):
+        return list(office.shares("auto",quotas,set(busy)))
+    def refused(*args):
+        try:
+            auto(*args)
+        except ValueError:
+            return True
+        return False
+    assert auto(quota(codex=[90,30],claude=[60,55]))==["claude"]  # Manda la ventana más justa.
+    assert auto(quota(codex=[70],claude=[60]))==["codex"]
+    assert auto(quota(codex=[70],claude=[60]),["codex"])==["claude"]
+    assert auto(quota(codex=[10],claude=[]))==["claude"] and auto(quota(codex=[50]))==["codex"]
+    assert refused(quota(codex=[5],claude=[0])) and refused({},["codex","claude"])
+    both=office.shares("both",quota(codex=[15],claude=[80]),set())
+    assert "principal" in both["claude"] and "apoyo" in both["codex"]
+    assert "Claude 80 %" in both["codex"]
+    assert list(office.shares("codex",quota(codex=[0]),set()))==["codex"]
+
+
 def check():
+    check_shares()
     gate=threading.Event()
     def fake(name, prompt, cwd):
         assert (cwd/".git").exists() and prompt.endswith("¡Hola! & ' \" <x>")
@@ -49,6 +72,7 @@ def check():
             request(400,target="otro")
             request(202)
             request(400)
+            request(400,target="auto")
             gate.set()
             for _ in range(100):
                 jobs=request(200,method="GET")["jobs"]

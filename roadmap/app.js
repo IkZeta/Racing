@@ -13,7 +13,7 @@ const paths={
  users:'M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 21v-2c0-6 14-6 14 0v2m1-17q6 4 0 8m1 3q4 1 4 6',
  mouse:'M5 9a7 7 0 1 1 14 0v6a7 7 0 1 1-14 0Zm7-3v4',close:'M5 5l14 14m0-14L5 19',
  send:'M2 9 22 2l-7 20-4-10L2 9Zm9 3L22 2',right:'m9 5 7 7-7 7',
- code:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',star:'M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 16l18-8M16 3 8 21M3 8l18 8'
+ menu:'M4 6h16M4 12h16M4 18h16',code:'m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16',star:'M12 2v20M2 12h20M5 5l14 14M5 19 19 5M8 3l8 18M3 16l18-8M16 3 8 21M3 8l18 8'
 };
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>';
 document.querySelectorAll('[data-ico]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.ico)));
@@ -77,6 +77,7 @@ function people(){
 function modal(markup){
  $('info').innerHTML=markup;
  if(!$('card').open)$('card').showModal();
+ document.exitPointerLock?.();
  $('card').scrollTop=0;
  $('close').focus({preventScroll:true});
 }
@@ -100,6 +101,7 @@ function showTask(id){
 $('log').innerHTML=changes.map(([h,date,title,a,d])=>'<a class="log" target="_blank" rel="noopener" href="'+repo+'commit/'+encodeURIComponent(h)+'"><small>'+esc(date)+'</small><b>'+esc(h)+'</b><span>'+esc(title)+'</span><i class="plus">+'+a+'</i><i class="minus">−'+d+'</i></a>').join('');
 function change(next){
  tab=next;
+ document.exitPointerLock?.();
  $('card').close();fromDesk=-1;
  document.querySelectorAll('main').forEach(m=>m.hidden=m.id!==tab);
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
@@ -107,7 +109,7 @@ function change(next){
  if(tab==='notes')sync();
 }
 $('close').onclick=()=>$('card').close();
-$('card').onclose=()=>fromDesk=-1;
+$('card').onclose=()=>{fromDesk=-1;scene?.resume()};
 $('card').onclick=e=>{if(e.target===$('card'))$('card').close()};
 $('directory').onclick=()=>modal('<h2>Directorio</h2>'+people()+'<button data-note="both">'+icon('pen')+' Pizarra</button>');
 $('version').onchange=()=>{owner=filter=search='';expand=false;refresh()};
@@ -127,7 +129,7 @@ $('full').onclick=async()=>{if(document.fullscreenElement)await document.exitFul
 const localKey=location.hostname==='127.0.0.1'&&location.hash.match(/^#local=([a-f0-9]{64})$/)?.[1];
 const headers={'X-Office':localKey,'Content-Type':'application/json'};
 const agentNames={codex:'Codex',claude:'Claude'};
-let target='codex',connected=false,quotas={},historyText='',sending=false,reading=false;
+let target='auto',connected=false,quotas={},historyText='',sending=false,reading=false;
 const stamp=t=>new Date(t*1000).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});
 function choose(v){
  target=v;
@@ -160,7 +162,7 @@ async function sync(){
   running=jobs.filter(j=>['Preparando','Ejecutando'].includes(j.status)).map(j=>j.agent);
   $('busy').textContent=running.length||'';
   scene?.activity();
-  const markup=jobs.map(j=>'<details data-job="'+esc(j.id)+'"><summary><b>'+agentNames[j.agent]+' · '+esc(j.status)+'</b><br><small>'+stamp(j.at)+'</small><p>'+esc(j.prompt.slice(0,100))+(j.prompt.length>100?'…':'')+'</p></summary><small>'+esc(j.branch)+'</small>'+(j.prompt.length>100?'<p>'+esc(j.prompt)+'</p>':'')+'<p>'+esc(j.answer||'Esperando respuesta…')+'</p></details>').join('')||'<p>Todavía no hay encargos.</p>';
+  const markup=jobs.map(j=>'<details data-job="'+esc(j.id)+'"><summary><b>'+agentNames[j.agent]+' · '+esc(j.status)+'</b><br><small>'+stamp(j.at)+'</small><p>'+esc(j.prompt.slice(0,100))+(j.prompt.length>100?'…':'')+'</p></summary><small>'+esc(j.branch)+(j.share?'<br>'+esc(j.share):'')+'</small>'+(j.prompt.length>100?'<p>'+esc(j.prompt)+'</p>':'')+'<p>'+esc(j.answer||'Esperando respuesta…')+'</p></details>').join('')||'<p>Todavía no hay encargos.</p>';
   if(markup!==historyText){
    const open=Array.from($('jobs').querySelectorAll('details[open]'),e=>e.dataset.job);
    $('jobs').innerHTML=historyText=markup;
@@ -188,7 +190,7 @@ $('copy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('prompt').value);$('feedback').textContent='Copiado.'}
  catch{$('prompt').select();$('feedback').textContent='Usa Ctrl+C para copiar.'}
 };
-choose('codex');indicators();sync();
+choose('auto');indicators();sync();
 if(localKey)setInterval(sync,6000);
 else $('jobs').innerHTML='<p>El historial está disponible en la oficina local.</p>';
 change('office');refresh();

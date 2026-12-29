@@ -275,6 +275,16 @@ function makeOffice(){
  const keys=new Set(),pad={x:0,y:0};
  let yaw=0,pitch=0,w,h,near=-1,day=true,drag=null,step=0,previous=0;
  const limit=(v,min,max)=>Math.min(max,Math.max(min,v));
+ // El puerto local cambia en cada arranque: la cookie conserva los ajustes y localStorage cubre file://.
+ const prefs={sense:1,invert:false};
+ try{
+  const saved=(document.cookie.match(/(?:^|; )rafaga=([^;]+)/)?.[1]||localStorage.rafaga||'').match(/^([\d.]+)_([01])$/);
+  if(saved){prefs.sense=limit(+saved[1]||1,.2,3);prefs.invert=saved[2]==='1'}
+ }catch{}
+ function savePrefs(){
+  const value=prefs.sense+'_'+Number(prefs.invert);
+  try{document.cookie='rafaga='+value+'; max-age=31536000; path=/; SameSite=Strict';localStorage.rafaga=value}catch{}
+ }
  function resize(){
   w=canvas.clientWidth;h=canvas.clientHeight;if(!w||!h)return;
   camera.aspect=w/h;camera.fov=limit(2*Math.atan(1.03/camera.aspect)*180/Math.PI,58,98);
@@ -330,6 +340,7 @@ function makeOffice(){
   }
   return -1;
  }
+ function target3d(){const i=hit(w/2,h/2);return i===-1?near:i}
  function interact(i){
   if(i===-2)change('notes');
   if(i===-3)change('work');
@@ -338,7 +349,7 @@ function makeOffice(){
  function frame(now){
   requestAnimationFrame(frame);
   if(tab!=='office'||document.hidden||$('card').open){keys.clear();previous=0;return}
-  if(now-previous<(keys.size||drag||pad.x||pad.y?14:40))return;
+  if(now-previous<(locked()||keys.size||drag||pad.x||pad.y?14:40))return;
   const dt=Math.min(.06,(now-previous)/1000);previous=now;
   const key=k=>Number(keys.has(k));
   yaw+=dt*1.65*(key('ArrowLeft')-key('ArrowRight'));
@@ -375,9 +386,14 @@ function makeOffice(){
  }
  window.addEventListener('keydown',e=>{
   if(tab!=='office'||$('card').open||e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT')return;
+  if(e.code==='Escape'){
+   // Con el ratón capturado, el navegador lo libera y pointerlockchange abre el menú.
+   if(!locked()&&!e.repeat){e.preventDefault();menu()}
+   return;
+  }
   keys.add(e.code);
   if(e.repeat)return;
-  if(e.code==='KeyE'){const i=hit(w/2,h/2);if(i===-1&&near===-1)$('directory').click();else interact(i===-1?near:i)}
+  if(e.code==='KeyE'){const i=target3d();if(i===-1)$('directory').click();else interact(i)}
   if(e.code==='KeyH')home();
   if(e.code==='KeyG')$('light').click();
   if(e.code==='KeyM')$('directory').click();
@@ -391,8 +407,60 @@ function makeOffice(){
   lamps.color.set(day?0xffffff:0x48576c);sky.color.set(day?0xffffff:0x293960);
   $('light').setAttribute('aria-pressed',String(!day));
  };
+ // Ratón capturado como en un juego. Si el navegador lo rechaza se mantiene el arrastre.
+ const locked=()=>document.pointerLockElement===canvas;
+ const playing=()=>tab==='office'&&!$('card').open;
+ let wanted=false,blocked=false,lastTry=false,timer=0,opened=0;
+ function lock(last=false){
+  clearTimeout(timer);
+  if(!playing()||locked())return;
+  if(!canvas.requestPointerLock){blocked=true;return}
+  blocked=false;lastTry=last;
+  canvas.requestPointerLock()?.catch?.(()=>{});
+ }
+ function look(){$('look').textContent=locked()?'Ratón para mirar':'Clic para mirar'}
+ function resume(){if(wanted)lock()}
+ function menu(){
+  opened=performance.now();
+  modal('<h2>Opciones</h2><button class="primary" data-act="play">Continuar</button>'+
+  '<label class="option">Sensibilidad del ratón<input id="sense" type="range" min="0.2" max="3" step="0.1" value="'+prefs.sense+'"></label>'+
+  '<label class="option">Invertir eje vertical<input id="invert" type="checkbox" '+(prefs.invert?'checked':'')+'></label>'+
+  '<div class="row"><button data-act="light">Luces</button><button data-act="home">Volver a la entrada</button><button data-act="full">Pantalla completa</button></div>'+
+  '<div class="row"><button data-act="directory">Directorio</button><button data-tab="work">Tareas</button><button data-tab="notes">Pizarra</button><button data-act="quota">Cuotas</button></div>');
+  $('sense').oninput=e=>{prefs.sense=+e.target.value;savePrefs()};
+  $('invert').onchange=e=>{prefs.invert=e.target.checked;savePrefs()};
+  $('info').querySelector('[data-act=play]').focus();
+ }
+ $('info').addEventListener('click',e=>{
+  const act=e.target.closest('[data-act]')?.dataset.act;
+  if(act==='play'||act==='home'){if(act==='home')home();wanted=true;$('card').close()}
+  else if(act)$(act).click();
+ });
+ // El mismo Esc que libera el ratón no debe cerrar el menú recién abierto.
+ $('card').addEventListener('cancel',e=>{if(performance.now()-opened<300)e.preventDefault()});
+ $('options').onclick=menu;
+ document.addEventListener('pointerlockchange',()=>{
+  keys.clear();drag=null;look();
+  if(locked()){
+   wanted=true;blocked=false;document.activeElement?.blur();
+   if(!playing())document.exitPointerLock();
+  }else if(playing())menu();
+ });
+ document.addEventListener('pointerlockerror',()=>{
+  blocked=true;
+  // Chrome rechaza la captura durante algo más de un segundo después de pulsar Esc.
+  if(!lastTry)timer=setTimeout(()=>lock(true),1300);
+ });
+ document.addEventListener('mousemove',e=>{
+  if(!locked()||!playing())return;
+  const turn=v=>limit(v,-250,250)*.0022*prefs.sense;
+  yaw-=turn(e.movementX);pitch=limit(pitch-turn(e.movementY)*(prefs.invert?-1:1),-1.23,1.23);
+ });
  canvas.onpointerdown=e=>{
-  canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false};
+  if(e.button)return;
+  if(locked()){interact(target3d());return}
+  canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false,mouse:e.pointerType==='mouse'};
+  if(drag.mouse)lock();
  };
  canvas.onpointermove=e=>{
   if(!drag)return;
@@ -401,7 +469,7 @@ function makeOffice(){
   if(drag.moved){yaw=drag.yaw-x*.005;pitch=limit(drag.pitch-y*.005,-1.23,1.23)}
  };
  canvas.onpointerup=e=>{
-  if(drag&&!drag.moved)interact(hit(e.offsetX,e.offsetY));drag=null;
+  if(drag&&!drag.moved&&(!drag.mouse||blocked))interact(hit(e.offsetX,e.offsetY));drag=null;
  };
  canvas.onpointercancel=()=>drag=null;
  const stick=$('pad');
@@ -416,5 +484,5 @@ function makeOffice(){
  stick.onlostpointercapture=resetPad;
  window.addEventListener('resize',resize);
  resize();home();requestAnimationFrame(frame);
- return {update,go,resize,activity};
+ return {update,go,resize,activity,resume};
 }

@@ -15,7 +15,8 @@ nav button.active{border-color:var(--gold);color:var(--gold)}
 #quota{margin-left:auto;background:transparent}#quota.warn,#quota.danger{background:#ffbc2422;color:var(--gold)}#quota.danger{color:#ff907e;background:#fd482622}
 #busy:empty{display:none}#busy:not(:empty){border-radius:50%;background:var(--mint);color:var(--bg);padding:0 5px}
 main{height:calc(100dvh - var(--head));position:relative}
-#office{background:#233854;overflow:hidden;user-select:none}#world{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#world:active{cursor:grabbing}
+#office{background:#233854;overflow:hidden;user-select:none}#world{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+.option{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-top:18px;font-weight:600}.option input{padding:0;accent-color:var(--gold)}.option [type=range]{width:55%}.option [type=checkbox]{width:20px;height:20px}
 .glass,.tag{background:#0b1526ec;border:1px solid #ffffff35;box-shadow:0 4px 16px #07112529;border-radius:12px}
 button.glass:hover,.tag:hover,.tag.focus{background:#192941;border-color:var(--gold)}
 #tools,#summary,#controls,#aim,#pad,.tag{position:absolute}
