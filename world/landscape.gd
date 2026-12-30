@@ -197,7 +197,7 @@ void fragment() {
 
 const SMOKE := """
 shader_type spatial;
-render_mode unshaded, shadows_disabled;
+render_mode unshaded, shadows_disabled, depth_draw_never;
 varying float tone;
 void vertex() {
 	// COLOR.a guarda la fase de cada bocanada. Crece y deriva con el viento.
@@ -211,6 +211,9 @@ void fragment() {
 	float light = 0.5+0.5*NORMAL.y;
 	vec3 ember = mix(vec3(1.0,0.42,0.12),vec3(0.35,0.28,0.36),smoothstep(0.0,0.16,tone));
 	ALBEDO = mix(ember,mix(vec3(0.42,0.38,0.47),vec3(0.86,0.86,0.92),light),smoothstep(0.08,0.5,tone));
+	// El borde se deshace para que cada bocanada no muestre sus caras.
+	float facing = clamp(dot(normalize(NORMAL),normalize(VIEW)),0.0,1.0);
+	ALPHA = smoothstep(0.05,0.8,facing)*mix(0.85,0.3,tone);
 }
 """
 

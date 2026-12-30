@@ -409,10 +409,7 @@ func _volcano() -> void:
 	land.add_child(disc)
 	# Humo: la fase viaja en el alfa y el movimiento se calcula en la GPU.
 	for i in 26:
-		var start: int = model._v.size()
-		model._puff(Vector3(cos(i * 2.4) * 7.0, 0, sin(i * 2.4) * 7.0), Vector3(9, 7, 9) * (0.8 + 0.3 * sin(i * 1.7)), WHITE, 9)
-		for k in range(start, model._v.size()):
-			model._c[k].a = i / 26.0
+		_billow(Vector3(cos(i * 2.4) * 7.0, 0, sin(i * 2.4) * 7.0), Vector3(9, 7, 9) * (0.8 + 0.3 * sin(i * 1.7)), i / 26.0)
 	stamp([Transform3D(Basis.IDENTITY, Map.world(core, Map.probe(core).y + 6.0))], true, 0.0, 0.0, false, land.paint(land.SMOKE))
 	var plume: MultiMeshInstance3D = land.get_child(-1)
 	plume.custom_aabb = AABB(Map.world(core, 60.0) - Vector3(60, 0, 80), Vector3(190, 190, 160))
@@ -424,10 +421,7 @@ func _volcano() -> void:
 	for p in [Vector2(238, 402), Vector2(262, 366), Vector2(246, 96), Vector2(186, 120), Vector2(152, 372), Vector2(292, 392)]:
 		vents.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.09), Map.world(p, Map.probe(p).y)))
 	for i in 9:
-		var start: int = model._v.size()
-		model._puff(Vector3(cos(i * 2.4) * 8.0, 0, sin(i * 2.4) * 8.0), Vector3(9, 7, 9), WHITE, 7)
-		for k in range(start, model._v.size()):
-			model._c[k].a = i / 9.0
+		_billow(Vector3(cos(i * 2.4) * 8.0, 0, sin(i * 2.4) * 8.0), Vector3(9, 7, 9), i / 9.0)
 	stamp(vents, false, 0.0, 480.0, false, land.paint(land.SMOKE.replace("vec3(1.0,0.42,0.12)", "vec3(0.92,0.97,1.0)").replace("vec3(0.35,0.28,0.36)", "vec3(0.8,0.88,0.94)").replace("vec3(0.42,0.38,0.47)", "vec3(0.74,0.82,0.9)")))
 	# Costras incandescentes y agujas en las orillas de la colada.
 	var shards := []
@@ -440,6 +434,23 @@ func _volcano() -> void:
 		var at := Vector3(cos(k * 1.6), 0, sin(k * 2.1)) * (0.4 + 0.24 * k)
 		model._pole(at, at + Vector3(0.3 * sin(k * 3.0), 2.7 - 0.32 * k, 0.24 * cos(k * 2.0)), 0.66 - 0.06 * k, 0.05, Color("2d2129").lerp(Color("5b3134"), 0.16 * k), 5)
 	stamp(shards, true, 0.0, 320.0)
+
+
+# Bocanada esférica de normales suaves. La fase del humo viaja en el alfa.
+func _billow(at: Vector3, radius: Vector3, phase: float) -> void:
+	var tint := Color(1, 1, 1, phase)
+	var sides := 12
+	var bands := 7
+	for j in bands:
+		for i in sides:
+			var corner := []
+			for q in [[i, j], [i, j + 1], [i + 1, j], [i, j + 1], [i + 1, j + 1], [i + 1, j]]:
+				var up: float = PI * q[1] / bands
+				corner.append(Vector3(sin(up) * cos(TAU * q[0] / sides), cos(up), sin(up) * sin(TAU * q[0] / sides)))
+			for n: Vector3 in corner:
+				model._v.append(at + n * radius)
+				model._n.append(n)
+				model._c.append(tint)
 
 
 func _waterfalls() -> void:
@@ -513,21 +524,15 @@ func _sea_stacks() -> void:
 			stacks.append(Transform3D(Basis(UP, rng.randf() * TAU) * Basis.from_scale(Vector3(size, size * rng.randf_range(0.8, 2.1), size)), Map.world(p, Map.SEA_Y)))
 		elif reefs.size() < 130:
 			reefs.append(Transform3D(Basis(UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 2.6)), Map.world(p, Map.SEA_Y)))
-	var far := []
-	for i in 30:
-		var angle := TAU * i / 30.0 + rng.randf_range(-0.07, 0.07)
-		var gap := rng.randf_range(820, 1080)
-		var size := rng.randf_range(34, 78)
-		far.append(Transform3D(Basis(UP, rng.randf() * TAU) * Basis.from_scale(Vector3(size * 1.5, size * rng.randf_range(0.7, 1.5), size * 1.5)), Map.world(Vector2(20, 450) + Vector2.from_angle(angle) * gap, Map.SEA_Y)))
-	for wide in [false, true]:
-		for k in (7 if wide else 5):
-			var out := Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (0.0 if k == 0 else 0.62)
-			var high := 1.35 - 0.17 * k + 0.12 * sin(k * 4.0)
-			model._pole(out - UP * 0.5, out + UP * high * 0.55, 0.72 - 0.05 * k, 0.5 - 0.04 * k, Color("7f8a90"), 8)
-			model._pole(out + UP * high * 0.55, out + UP * high, 0.54 - 0.04 * k, 0.36 - 0.03 * k, Color("a39a90"), 8)
-			model._puff(out + UP * high, Vector3(0.42 - 0.03 * k, 0.12, 0.42 - 0.03 * k), Color("7dbb4c"), 8)
-		if wide or not swap("Farallon", stacks):
-			stamp(far if wide else stacks, true, 0.0, 0.0, not wide, land.paint(land.ROCK))
+	for k in 5:
+		var out := Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (0.0 if k == 0 else 0.62)
+		var high := 1.35 - 0.17 * k + 0.12 * sin(k * 4.0)
+		model._pole(out - UP * 0.5, out + UP * high * 0.55, 0.72 - 0.05 * k, 0.5 - 0.04 * k, Color("7f8a90"), 8)
+		model._pole(out + UP * high * 0.55, out + UP * high, 0.54 - 0.04 * k, 0.36 - 0.03 * k, Color("a39a90"), 8)
+		model._puff(out + UP * high, Vector3(0.42 - 0.03 * k, 0.12, 0.42 - 0.03 * k), Color("7dbb4c"), 8)
+	if not swap("Farallon", stacks):
+		stamp(stacks, true, 0.0, 0.0, true, land.paint(land.ROCK))
+	_archipelago()
 	# Espuma alrededor de cada farallón y de los escollos.
 	for k in 16:
 		var a := Vector3(cos(TAU * k / 16.0), 0, sin(TAU * k / 16.0))
@@ -537,6 +542,67 @@ func _sea_stacks() -> void:
 	model._puff(Vector3.ZERO, Vector3(1.6, 0.8, 1.2), Color("53727b"), 6)
 	model._puff(Vector3(1.2, 0, 0.9), Vector3(0.9, 0.5, 0.8), Color("6a878c"), 5)
 	stamp(reefs, false, 0.0, 280.0, false)
+
+
+# Islas vecinas con playa, acantilado y praderas. Radio 1 y altura cercana a 1.
+static func islet(seed: int, peaks: int) -> ArrayMesh:
+	var noise := FastNoiseLite.new()
+	noise.seed = seed
+	noise.frequency = 1.5
+	noise.fractal_octaves = 3
+	var summits := []
+	for k in peaks:
+		summits.append(Vector3(cos(k * 2.4 + seed) * 0.42, sin(k * 2.4 + seed) * 0.42, 1.0 - 0.2 * k) if k else Vector3(0.05, 0.0, 1.0))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sides := 44
+	var rings := 15
+	for j in rings + 1:
+		for i in sides:
+			var r := float(j) / rings
+			var out := Vector2.from_angle(TAU * i / sides) * r
+			var q := out * (1.0 + 0.32 * noise.get_noise_2d(out.x * 0.8 + 9.0, out.y * 0.8))
+			var high := 0.0
+			for summit: Vector3 in summits:
+				high = maxf(high, summit.z * exp(-Vector2(summit.x, summit.y).distance_squared_to(q) * (3.6 + summit.z * 1.6)))
+			var ridge := absf(noise.get_noise_2d(q.x * 1.7, q.y * 1.7))
+			# Meseta cortada a pico y una playa estrecha al pie.
+			var land_part := 1.0 - smoothstep(0.76, 0.86, r + 0.16 * noise.get_noise_2d(q.x * 2.0 + 30.0, q.y * 2.0))
+			var y := land_part * (0.13 + 0.87 * high * (1.0 - 0.38 * ridge) + 0.05 * ridge) + 0.05 * (1.0 - r) - 0.012
+			tool.set_smooth_group(0)
+			tool.set_color(Color("e9d6a4", 0.0) if land_part < 0.05 else Color("a59d94", 1.0))
+			tool.add_vertex(Vector3(q.x, y - (0.08 if j == rings else 0.0), q.y))
+	for j in rings:
+		for i in sides:
+			var a := j * sides + i
+			var b := j * sides + (i + 1) % sides
+			for k in [a, a + sides, b, b, a + sides, b + sides]:
+				tool.add_index(k)
+	tool.generate_normals()
+	return tool.commit()
+
+
+# Islas a media distancia y, detrás, sierras altas que la bruma aclara.
+func _archipelago() -> void:
+	var paint: ShaderMaterial = land.paint(land.ROCK.replace("vec3(0.12,0.36,0.12)", "vec3(0.10,0.42,0.22)").replace("vec3(0.48,0.66,0.16)", "vec3(0.56,0.78,0.22)").replace("smoothstep(0.42,0.75,", "smoothstep(0.16,0.44,"))
+	var center := Map.BOUNDS.get_center()
+	var places := [[], [], []]
+	for i in 34:
+		var tall := i >= 14
+		var turn := TAU * (i / 14.0 if not tall else (i - 14) / 20.0) + rng.randf_range(-0.12, 0.12)
+		var ray := Vector2.from_angle(turn)
+		var edge := minf(465.0 / maxf(absf(ray.x), 0.01), 565.0 / maxf(absf(ray.y), 0.01))
+		var size := rng.randf_range(150, 240) if tall else rng.randf_range(48, 95)
+		var p := center + ray * (edge + size * 1.4 + (rng.randf_range(300, 430) if tall else rng.randf_range(30, 130)))
+		var high := size * (rng.randf_range(0.42, 0.68) if tall else rng.randf_range(0.34, 0.55))
+		places[i % 3].append(Transform3D(Basis(UP, rng.randf() * TAU) * Basis.from_scale(Vector3(size, high, size)), Map.world(p, Map.SEA_Y)))
+	for k in 3:
+		var source := MeshInstance3D.new()
+		source.mesh = islet(11 + 6 * k, 2 + k)
+		source.material_override = paint
+		source.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		land.batch(source, places[k])
+		source.free()
 
 
 # --- Puentes, vallas y cables --------------------------------------------------

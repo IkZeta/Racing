@@ -105,6 +105,8 @@ func run() -> void:
 					worst = q
 	check(gap > 0.0, "terreno %.3f m bajo el asfalto en %s" % [gap, worst.round()])
 	print("asfalto: %.3f m sobre el terreno en el punto más justo" % gap)
+	await view(0, "horizonte", Vector2(-300, 420), -1.2, {"mode": "air", "y": 34.0})
+	await view(0, "ensenada", Vector2(60, 60), 1.35, {"mode": "air", "y": 24.0})
 	await view(2, "rio", Vector2(-230, 350), -0.45, {})
 	await view(1, "lava", Vector2(152, 230), 0.7, {})
 	var spark: Color = game.wakes[0].multimesh.get_instance_color(0)
