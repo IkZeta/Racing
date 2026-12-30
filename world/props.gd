@@ -36,7 +36,7 @@ func _init(landscape) -> void:
 
 func build() -> void:
 	rng.seed = 7346
-	for leg in Map.SOUTH + Map.NORTH:
+	for leg in Map.LEGS:
 		lanes.append(PackedVector2Array(leg[1]))
 	_woods()
 	_verges()
@@ -120,7 +120,7 @@ func _woods() -> void:
 		var shore := Map.shore(p)
 		if shore < 9.0 or not clear(p, 12.5, 9.5):
 			continue
-		var ash: float = land.ash(p, Map.line_distance(Map.lava(), p) - Map.LAVA_HALF)
+		var ash: float = land.ash(p, Map.heat(p))
 		var size := rng.randf_range(0.62, 1.5)
 		var luck := rng.randf()
 		if ash > 0.35:
@@ -327,6 +327,9 @@ func _volcano() -> void:
 	plume.custom_aabb = AABB(Map.world(core, 60.0) - Vector3(60, 0, 80), Vector3(190, 190, 160))
 	# Vapor donde la lava cae al mar y fumarolas en la ceniza.
 	var vents := [Transform3D(Basis.from_scale(Vector3.ONE * 0.42), Map.world(Vector2(176, -36), 0.0))]
+	# Encuentros de la lava con el río.
+	for p in [Vector2(98, 440), Vector2(-76, 630)]:
+		vents.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.3), Map.world(p, Map.probe(p).y)))
 	for p in [Vector2(238, 402), Vector2(262, 366), Vector2(246, 96), Vector2(186, 120), Vector2(152, 372), Vector2(292, 392)]:
 		vents.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.09), Map.world(p, Map.probe(p).y)))
 	for i in 9:
@@ -337,13 +340,11 @@ func _volcano() -> void:
 	stamp(vents, false, 0.0, 480.0, false, land.paint(land.SMOKE.replace("vec3(1.0,0.42,0.12)", "vec3(0.92,0.97,1.0)").replace("vec3(0.35,0.28,0.36)", "vec3(0.8,0.88,0.94)").replace("vec3(0.42,0.38,0.47)", "vec3(0.74,0.82,0.9)")))
 	# Costras incandescentes y agujas en las orillas de la colada.
 	var shards := []
-	for s in range(20, int(Map.length_of(Map.lava())), 9):
-		var p := Map.along(Map.lava(), s)
-		var ahead := (Map.along(Map.lava(), s + 1.0) - p).normalized()
-		for side in [-1.0, 1.0]:
-			var q: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * (Map.LAVA_HALF + rng.randf_range(1.0, 4.0))
-			if Map.zone(q) == Map.LAND and Map.shore(q) > 4.0 and Map.bridge_at(q) < 0 and clear(q, 10.0, 7.0):
-				shards.append(place(q, rng.randf_range(-PI, PI), rng.randf_range(0.6, 1.5), 0.3))
+	for i in 700:
+		var q := Vector2(rng.randf_range(-110, 300), rng.randf_range(-30, 770))
+		var gap := Map.heat(q)
+		if gap > 0.8 and gap < 5.0 and Map.zone(q) == Map.LAND and Map.shore(q) > 4.0 and Map.bridge_at(q) < 0 and clear(q, 10.0, 7.0):
+			shards.append(place(q, rng.randf_range(-PI, PI), rng.randf_range(0.6, 1.5), 0.3))
 	for k in 6:
 		var at := Vector3(cos(k * 1.6), 0, sin(k * 2.1)) * (0.4 + 0.24 * k)
 		model._pole(at, at + Vector3(0.3 * sin(k * 3.0), 2.7 - 0.32 * k, 0.24 * cos(k * 2.0)), 0.66 - 0.06 * k, 0.05, Color("2d2129").lerp(Color("5b3134"), 0.16 * k), 5)
@@ -354,7 +355,7 @@ func _waterfalls() -> void:
 	var falls: ShaderMaterial = land.paint(land.FALL)
 	var mist := []
 	# Pie, dirección ladera adentro, anchura y altura.
-	for item in [[Vector2(-93, 292), Vector2(1, 0.22), 9.0, 32.0], [Vector2(-224, 694), Vector2(-1, 0.05), 13.0, 74.0],
+	for item in [[Vector2(14, 318), Vector2(-1, -0.2), 8.0, 32.0], [Vector2(-140, 318), Vector2(1, 0.05), 8.0, 40.0], [Vector2(-224, 694), Vector2(-1, 0.05), 13.0, 74.0],
 			[Vector2(-206, 720), Vector2(-1, 0.3), 5.0, 34.0], [Vector2(-388, 640), Vector2(1, 0.1), 9.0, 60.0],
 			[Vector2(-218, 580), Vector2(-1, 0.1), 6.0, 38.0], [Vector2(372, 660), Vector2(-1, 0), 8.0, 44.0]]:
 		var inward: Vector2 = item[1].normalized()
@@ -397,7 +398,7 @@ func _arch_shape() -> void:
 func _arches() -> void:
 	var places := []
 	# Centro, rumbo de paso, media luz, altura y fondo.
-	for item in [[Vector2(-78, 195), -0.61, 22.0, 18.0, 26.0], [Vector2(-198, 552), 0.34, 25.0, 25.0, 40.0], [Vector2(203, 312), 0.18, 23.0, 23.0, 38.0],
+	for item in [[Vector2(-99, 473), -0.70, 22.0, 18.0, 26.0], [Vector2(-222, 555), 0.3, 20.0, 21.0, 32.0], [Vector2(207, 346), -0.4, 20.0, 21.0, 32.0], [Vector2(96, 378), 0.1, 21.0, 20.0, 30.0],
 			[Vector2(-372, 178), 0.5, 13.0, 17.0, 24.0], [Vector2(-168, -88), 0.0, 17.0, 20.0, 30.0], [Vector2(398, 470), 1.2, 15.0, 19.0, 26.0], [Vector2(-300, 930), 2.2, 18.0, 24.0, 32.0], [Vector2(170, 990), 1.8, 14.0, 18.0, 26.0]]:
 		var level := Map.probe(item[0]).y
 		places.append(Transform3D(Basis(UP, -item[1]) * Basis.from_scale(Vector3(item[2], item[3], item[4])), Map.world(item[0], level)))
@@ -489,14 +490,13 @@ func _bridges() -> void:
 			for k in 5:
 				_garland(masts[k], masts[k + 1], 0.8, 9)
 	# Viaducto de la carretera sobre el torrente, con la cascada a la vista.
-	var start := -1.0
-	var finish := 0.0
-	for s in range(200, 420):
-		var p := Map.along(land.road, s)
-		if Map.line_distance(Map.brook(), p) < Map.BROOK_HALF + 6.0:
-			finish = s
-			if start < 0.0:
-				start = s
+	for span in Map.spans():
+		# Map.spans() mide desde 28 m antes de la salida.
+		_viaduct(span[0] - 28.0, span[1] - 28.0)
+	stamp([Transform3D.IDENTITY])
+
+
+func _viaduct(start: float, finish: float) -> void:
 	var masts := [[], []]
 	for s in range(int(start) - 6, int(finish) + 7, 2):
 		var p := Map.along(land.road, s)
@@ -523,7 +523,6 @@ func _bridges() -> void:
 		if k > 0:
 			for j in 2:
 				_garland(masts[j][k - 1], masts[j][k], 0.7, 9)
-	stamp([Transform3D.IDENTITY])
 
 
 # Valla en los tramos donde el talud exterior cae más de dos metros.
@@ -535,7 +534,7 @@ func _rails() -> void:
 		var ahead := (Map.along(land.road, s + 1.0) - p).normalized()
 		for side in [-1.0, 1.0]:
 			var away: Vector2 = Vector2(ahead.y, -ahead.x) * side
-			if Map.line_distance(Map.brook(), p) > 20.0 and Map.probe(p).y - Map.probe(p + away * 19.0).y > 2.0:
+			if not Map.spans().any(func(span): return s + 28 > span[0] - 8 and s + 28 < span[1] + 10) and Map.probe(p).y - Map.probe(p + away * 19.0).y > 2.0:
 				var foot: Vector2 = p + away * 7.7
 				var next := Map.probe(Map.along(land.road, s + 4.0)).y - Map.probe(p).y
 				posts.append(Transform3D(Basis(Map.world(away, 0), UP, Map.world(ahead, next / 4.0)), Map.world(foot, Map.probe(p).y)))
@@ -621,7 +620,7 @@ func _towns() -> void:
 	for i in 160:
 		var p := Vector2(rng.randf_range(-95, 95), rng.randf_range(432, 506))
 		if stalls.size() < 12 and Map.zone(p) == Map.LAND and clear(p, 13.0, 9.0) and not stalls.any(func(t): return Vector2(t.origin.x, -t.origin.z).distance_to(p) < 12.0):
-			stalls.append(place(p, Map.bearing(p, Vector2(0, 468))))
+			stalls.append(place(p, Map.bearing(p, Vector2(-30, 470))))
 	for x in [-1.8, 1.8]:
 		for z in [-1.1, 1.1]:
 			model._pole(Vector3(x, -0.2, z), Vector3(x, 2.5, z), 0.08, 0.08, WOOD, 4)
@@ -658,7 +657,7 @@ func _cherry_road() -> void:
 	var last := -99.0
 	for s in range(20, int(total) - 20, 3):
 		var p := Map.along(land.road, s)
-		if p.x < 20.0 or p.y < 512.0 or p.y > 770.0:
+		if p.y < 590.0 or p.y > 850.0 or Map.spans().any(func(span): return s + 28 > span[0] - 4 and s + 28 < span[1] + 4):
 			continue
 		var ahead := (Map.along(land.road, s + 1.0) - p).normalized()
 		var heading := atan2(ahead.x, ahead.y)
@@ -738,7 +737,7 @@ func _fleet() -> void:
 # Dos líneas de cabinas: de la plaza a la sierra nevada y del puerto al volcán.
 func _skylift() -> void:
 	var towers := []
-	for line in [[Vector2(-100, 506), Vector2(-296, 668)], [Vector2(106, 60), Vector2(252, 196)]]:
+	for line in [[Vector2(-150, 520), Vector2(-296, 668)], [Vector2(106, 60), Vector2(252, 196)]]:
 		var a: Vector2 = line[0]
 		var b: Vector2 = line[1]
 		var points := PackedVector3Array()

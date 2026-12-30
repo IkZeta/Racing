@@ -5,26 +5,26 @@ const Sim = preload("res://world/sim.gd")
 const Map = preload("res://world/map.gd")
 
 
-# Fuerza una ruta en cada mitad y devuelve el corredor al terminar.
-static func forced(character: int, south: int, north: int, limit := 120.0) -> Dictionary:
+# Carrera en solitario con preferencia por un elemento. Cuenta los cambios de terreno.
+static func forced(character: int, kind := "", limit := 120.0) -> Dictionary:
 	var sim := Sim.new(character, 2)
 	var r: Dictionary = sim.racers[0]
 	sim.racers = [r]
-	r.brain.route = Map.SOUTH[south][0]
-	r.brain.line = Map.SOUTH[south][1]
-	r.brain.next = 1
-	var crossed := false
+	r.brain.bias = kind
+	r.brain.turns = 0
+	Sim.Pilot.choose(r, r.brain)
 	var rescues := 0
+	var switches := 0
+	var last := "land"
 	while r.finish == 0.0 and sim.elapsed < limit:
 		sim.step()
 		for event in sim.events:
 			rescues += int(event.kind == "rescue")
-		if r.brain.half == 1 and not crossed:
-			crossed = true
-			r.brain.route = Map.NORTH[north][0]
-			r.brain.line = Map.NORTH[north][1]
-			r.brain.next = 0
+		var now := Sim.route(r)
+		switches += int(now != last)
+		last = now
 	r.rescues = rescues
+	r.switches = switches
 	return r
 
 
@@ -41,10 +41,9 @@ func _initialize() -> void:
 func _routes(first: int, last: int) -> void:
 	for character in range(first, last):
 		var line := "%2d " % character
-		for k in Map.SOUTH.size():
-			if Map.SOUTH[k][0] in Map.routes_for(character, 1):
-				var r := forced(character, k, k)
-				line += " %s%d %.1f%s %s" % [Map.SOUTH[k][0], k, r.finish, "" if r.rescues == 0 else " RESCATES %d" % r.rescues, r.pos.round() if r.finish == 0.0 else ""]
+		for kind in Map.routes_for(character, 1):
+			var r := forced(character, kind)
+			line += "  %s %.1f (%d cambios)%s" % [kind, r.finish, r.switches, " RESCATES %d %s" % [r.rescues, r.pos.round()] if r.rescues or r.finish == 0.0 else ""]
 		print(line)
 
 
@@ -95,11 +94,9 @@ func _paint(path: String) -> void:
 			for m in 20:
 				var q: Vector3 = line[k].lerp(line[k + 1], m / 20.0)
 				mark.call(Vector2(q.x, q.z), 2, Color("fff04a"))
-	for leg in Map.SOUTH + Map.NORTH:
+	for leg in Map.LEGS:
 		for s in range(0, int(Map.length_of(leg[1])), 5):
 			mark.call(Map.along(leg[1], s), 3, Map.ROUTES[leg[0]].color)
-	for s in int(Map.NORTH[0][1][0].distance_to(Map.NORTH[1][1][0])) / 5:
-		mark.call(Map.NORTH[0][1][0].move_toward(Map.NORTH[1][1][0], s * 5.0), 3, Map.ROUTES.land.color)
 	var route := Map.highway()
 	for meter in ceili(Map.length_of(route)):
 		mark.call(Map.along(route, meter), 5, Color("2b3c58"))

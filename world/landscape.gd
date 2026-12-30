@@ -233,7 +233,7 @@ static func ash(p: Vector2, hot: float) -> float:
 
 # Bosque de cerezos en el tramo norte de la carretera.
 static func blossom(p: Vector2) -> float:
-	return smoothstep(10.0, 45.0, p.x) * smoothstep(496.0, 520.0, p.y) * (1.0 - smoothstep(752.0, 800.0, p.y)) * (1.0 - smoothstep(215.0, 255.0, p.x))
+	return smoothstep(-70.0, -25.0, p.x) * smoothstep(590.0, 625.0, p.y) * (1.0 - smoothstep(815.0, 860.0, p.y)) * (1.0 - smoothstep(190.0, 235.0, p.x))
 
 
 # Repite una malla en grupos de 120 m para descartar los que no se ven.

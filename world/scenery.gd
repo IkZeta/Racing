@@ -235,10 +235,7 @@ func _sea() -> void:
 
 func _roads() -> void:
 	var mat := landscape.paint(Landscape.TRAIL)
-	var south: Array = Map.SOUTH[1][1]
-	var north: Array = Map.NORTH[1][1]
-	# Los caminos exteriores desembocan en el asfalto junto a la plaza.
-	for line in [south, [Map.NORTH[0][1][0]] + north]:
+	for line in Map.TRAILS:
 		_ribbon(line, 4.5, func(p): return Map.probe(p).y + 0.07, mat)
 	var road := Map.highway()
 	road.insert(0,Vector2(0,-6))
@@ -302,25 +299,16 @@ func _wind() -> void:
 	_paths = Map.canyons()
 
 
-# Puerta con el color y el nombre de cada ruta en su entrada.
+# Puerta con el color y el nombre del elemento al empezar cada desvío.
 func _gates() -> void:
-	for half in [Map.SOUTH, Map.NORTH]:
-		for leg in half:
-			var line: Array = leg[1]
-			var at: Vector2 = line[1]
-			var next: Vector2 = line[2]
-			if half == Map.NORTH:
-				at = line[0].move_toward(line[1], 8.0)
-				next = line[1]
-			elif leg[0] in ["water", "lava"]:
-				at = line[1].move_toward(line[0], 24.0)
-				next = line[1]
-			elif leg[0] in ["wind", "air", "dig"]:
-				at = line[1].move_toward(line[0], 18.0)
-				next = line[1]
-			var main: bool = leg == half[0]
-			var title: String = "SENDERO" if not main and leg[0] == "land" else Map.ROUTES[leg[0]].name
-			_arch(at, Map.bearing(at, next), Map.ROUTES[leg[0]].color, title, 8.0 if main else 5.0, 6.5)
+	for leg in Map.LEGS:
+		var line: Array = leg[1]
+		var at: Vector2 = line[0].move_toward(line[1], 19.0)
+		if leg[0] == "land" and (leg[1] not in Map.TRAILS or line[0] == Map.START) or Map.line_distance(Map.highway(), at) < 12.0:
+			at = line[0].move_toward(line[1], 32.0)
+		if leg[0] == "land" and leg[1] not in Map.TRAILS or Map.line_distance(Map.highway(), at) < 12.0 or Map.zone(at) != Map.LAND:
+			continue
+		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" else Map.ROUTES[leg[0]].name, 4.6, 6.0)
 	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
 	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META", 13.0, 10.0)
 	# Columna de luz visible desde todo el mapa.

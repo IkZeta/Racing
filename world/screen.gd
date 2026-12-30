@@ -36,10 +36,8 @@ func world_map(area: Rect2, open: Array, bold := false):
 		road.append(spot(area,p))
 	draw_polyline(road, INK, 7.0 if bold else 3.5, true)
 	draw_polyline(road, Map.ROUTES.land.color, 4.0 if bold else 2.0, true)
-	draw_line(spot(area,Map.NORTH[0][1][0]),spot(area,Map.NORTH[1][1][0]),INK,6.0 if bold else 3.0,true)
-	draw_line(spot(area,Map.NORTH[0][1][0]),spot(area,Map.NORTH[1][1][0]),Map.ROUTES.land.color,3.5 if bold else 1.5,true)
-	for leg in Map.SOUTH + Map.NORTH:
-		if leg == Map.SOUTH[0] or leg == Map.NORTH[0]:
+	for leg in Map.LEGS:
+		if leg[0] == "land" and leg[1] not in Map.TRAILS:
 			continue
 		var mine: bool = leg[0] in open
 		if not mine and not bold:

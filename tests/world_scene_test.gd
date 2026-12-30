@@ -92,17 +92,33 @@ func run() -> void:
 	key(KEY_ESCAPE)
 	check(game.phase == "racing", "Esc continúa")
 
-	await view(2, "rio", Vector2(-216, 340), 0.0, {})
-	await view(1, "lava", Vector2(203, 350), 0.0, {})
+	# El terreno no asoma por el asfalto en ningún punto de la cinta.
+	var strip: Array = game.scenery.find_child("Highway", true, false).mesh.surface_get_arrays(0)
+	var corners: PackedVector3Array = strip[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = strip[Mesh.ARRAY_INDEX]
+	var gap := INF
+	var worst := Vector3.ZERO
+	for t in range(0, order.size(), 3):
+		for i in 5:
+			for j in 5 - i:
+				var q := corners[order[t]] * (4 - i - j) / 4.0 + corners[order[t + 1]] * i / 4.0 + corners[order[t + 2]] * j / 4.0
+				var clear: float = q.y - game.Map.probe(Vector2(q.x, -q.z), true).y
+				if clear < gap:
+					gap = clear
+					worst = q
+	check(gap > 0.0, "terreno %.3f m bajo el asfalto en %s" % [gap, worst.round()])
+	print("asfalto: %.3f m sobre el terreno en el punto más justo" % gap)
+	await view(2, "rio", Vector2(-230, 350), -0.45, {})
+	await view(1, "lava", Vector2(152, 230), 0.7, {})
 	var spark: Color = game.wakes[0].multimesh.get_instance_color(0)
 	if OS.get_cmdline_user_args().has("--captures"):
 		check(spark.r > spark.b, "estela de fuego en la lava")
-	await view(0, "vendaval", Vector2(-30, 262), -0.6, {})
-	await view(5, "cable", Vector2(117, 260), 0.0, {"mode": "wire", "wire": 0, "along": 190.0, "y": game.Map.wire_point(0, 190.0).y})
+	await view(0, "vendaval", Vector2(-38, 252), -0.7, {})
+	await view(5, "cable", Vector2(150, 130), 0.1, {"mode": "wire", "wire": 0, "along": 190.0, "y": game.Map.wire_point(0, 190.0).y})
 	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 62.0})
-	await view(8, "tunel", Vector2(60, 330), 0.0, {"mode": "dig", "y": game.Map.tunnel(Vector2(60, 330))})
+	await view(8, "tunel", Vector2(-95, 322), 0.0, {"mode": "dig", "y": game.Map.tunnel(Vector2(-95, 322))})
 	check(game.scenery._tunnel.visible, "galería al excavar")
-	await view(3, "plaza", Vector2(0, 450), 0.0, {})
+	await view(3, "plaza", Vector2(-62, 436), -1.0, {})
 	check(not game.scenery._tunnel.visible, "sin galería fuera del túnel")
 	await view(9, "meta", Vector2(20, 800), -0.25, {"stage": 2})
 

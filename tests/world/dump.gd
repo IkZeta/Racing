@@ -70,9 +70,9 @@ func run() -> void:
 	out.close()
 	# Cámaras del juego en puntos de cada ruta.
 	var views := {}
-	for item in [["salida", 1, Vector2(0, 24), 0.0, ""], ["puerta", 1, Vector2(-62, 158), -0.45, ""], ["viaducto", 1, Vector2(-126, 268), -0.3, ""],
-			["plaza", 1, Vector2(-60, 466), 1.4, ""], ["cerezos", 1, Vector2(133, 545), 0.0, ""], ["meta", 1, Vector2(20, 790), -0.2, ""],
-			["rio", 2, Vector2(-205, 560), 0.3, ""], ["lava", 1, Vector2(168, 236), 0.4, ""], ["cable", 5, Vector2(0, 0), 0.0, "wire"], ["cielo", 7, Vector2(-120, 380), 0.2, "air"], ["volcan", 7, Vector2(120, 60), 0.75, "air"], ["sendero", 0, Vector2(-262, 360), 0.0, ""], ["vendaval", 0, Vector2(-30, 262), -0.6, ""]]:
+	for item in [["salida", 1, Vector2(0, 24), 0.0, ""], ["puerta", 1, Vector2(-80, 452), -0.7, ""], ["viaducto", 1, Vector2(35, 135), -0.17, ""],
+			["plaza", 1, Vector2(-35, 425), -1.15, ""], ["cerezos", 1, Vector2(14, 656), 0.4, ""], ["meta", 1, Vector2(20, 790), -0.2, ""],
+			["rio", 2, Vector2(-238, 500), 0.25, ""], ["lava", 1, Vector2(152, 230), 0.7, ""], ["cable", 5, Vector2(0, 0), 0.0, "wire"], ["cielo", 7, Vector2(-120, 380), 0.2, "air"], ["volcan", 7, Vector2(120, 60), 0.75, "air"], ["sendero", 0, Vector2(-260, 310), -0.34, ""], ["vendaval", 0, Vector2(-38, 252), -0.7, ""], ["encuentro", 2, Vector2(94, 388), 0.0, ""]]:
 		game.selected = item[1]
 		game.restart("racing")
 		var hero: Dictionary = game.race.racers[0]

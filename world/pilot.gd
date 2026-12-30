@@ -1,6 +1,6 @@
 extends RefCounted
-# Rivales del mundo abierto. Eligen una ruta de su tipo para llegar a la plaza
-# central y otra desde allí a la meta. Usan las mismas órdenes que una persona.
+# Rivales del mundo abierto. En cada nudo eligen el siguiente tramo según lo que
+# falta hasta la meta. Usan las mismas órdenes que una persona.
 const Map = preload("res://world/map.gd")
 
 # Error al estimar el tiempo de cada ruta y acelerador, por dificultad.
@@ -10,30 +10,55 @@ const SPEED := {"land": 23.0, "water": 29.0, "lava": 28.0, "wind": 25.0, "wire":
 
 
 static func begin(r: Dictionary, level: int, race_seed: int) -> Dictionary:
-	var brain := {"level": level, "seed": race_seed, "half": 0, "route": "", "line": [], "next": 1, "still": 0.0, "away": 0.0}
+	var brain := {"level": level, "seed": race_seed, "turns": 0, "node": Map.START, "bias": "", "route": "", "line": [], "next": 1, "still": 0.0, "away": 0.0}
 	choose(r, brain)
 	return brain
 
 
-static func estimate(from: Vector2, leg: Array) -> float:
-	return (from.distance_to(leg[1][0]) + Map.length_of(leg[1])) / SPEED[leg[0]]
+static func price(leg: Array, bias := "") -> float:
+	return Map.length_of(leg[1]) / SPEED[leg[0]] * (0.35 if leg[0] == bias else 1.0)
+
+
+# Segundos hasta la meta desde cada nudo por los tramos abiertos. Se guarda por permisos.
+static var _outlook := {}
+
+
+static func outlook(open: Array, bias := "") -> Dictionary:
+	var key := ",".join(open) + bias
+	if not _outlook.has(key):
+		var left := {Map.GOAL: 0.0}
+		for n in Map.LEGS.size():
+			var changed := false
+			for leg in Map.LEGS:
+				var end: Vector2 = leg[1][-1]
+				if leg[0] in open and left.has(end) and left[end] + price(leg, bias) < left.get(leg[1][0], INF) - 0.001:
+					left[leg[1][0]] = left[end] + price(leg, bias)
+					changed = true
+			if not changed:
+				break
+		_outlook[key] = left
+	return _outlook[key]
 
 
 static func choose(r: Dictionary, brain: Dictionary) -> void:
 	var open := Map.routes_for(r.character, r.stage)
+	var left := outlook(open, brain.bias)
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([brain.seed, brain.half])
+	rng.seed = hash([brain.seed, brain.turns])
+	brain.turns += 1
 	var best := INF
-	for leg in [Map.SOUTH, Map.NORTH][brain.half]:
-		var luck: float = 1.0 + rng.randf_range(-1.0, 1.0) * DOUBT[brain.level]
-		if leg[0] not in open:
+	for leg in Map.LEGS:
+		if leg[1][0] != brain.node:
 			continue
-		var cost: float = estimate(r.pos, leg) * luck
+		var luck: float = 1.0 + rng.randf_range(-1.0, 1.0) * DOUBT[brain.level]
+		if leg[0] not in open or not left.has(leg[1][-1]):
+			continue
+		var cost: float = price(leg, brain.bias) * luck + left[leg[1][-1]]
 		if cost < best:
 			best = cost
 			brain.route = leg[0]
 			brain.line = leg[1]
-	brain.next = 1 if brain.half == 0 else 0
+	brain.next = 1
 
 
 static func decide(sim, r: Dictionary) -> Dictionary:
@@ -48,8 +73,8 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 	if r.pos.distance_to(aim) < 11.0 or passed:
 		if brain.next < line.size() - 1:
 			brain.next += 1
-		elif brain.half == 0:
-			brain.half = 1
+		elif aim != Map.GOAL:
+			brain.node = aim
 			choose(r, brain)
 		aim = brain.line[brain.next]
 	var turn := wrapf(Map.bearing(r.pos, aim) - r.heading, -PI, PI)
@@ -113,8 +138,12 @@ static func _unstick(r: Dictionary, brain: Dictionary, order: Dictionary) -> voi
 		brain.next = maxi(0, brain.next - 1)
 		if brain.away >= 3.0:
 			brain.away = 0.0
-			var leg: Array = [Map.SOUTH, Map.NORTH][brain.half][0]
-			brain.route = leg[0]
-			brain.line = leg[1]
+			# Vuelve a la carretera por el punto más próximo y la sigue hasta el final.
+			var near := 0
+			for i in Map.HIGHWAY.size() - 1:
+				if r.pos.distance_to(Map.HIGHWAY[i]) < r.pos.distance_to(Map.HIGHWAY[near]):
+					near = i
+			brain.route = "land"
+			brain.line = Map.HIGHWAY.slice(near)
 			brain.next = 0
 		order.steer = 1.0
