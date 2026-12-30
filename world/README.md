@@ -6,6 +6,22 @@ El juego abre aquí. Hay una isla de unos 830 × 1.000 m con una salida, una met
 
 Esquema generado con `tests/world/bench.gd`, no captura del juego. Azul, agua. Naranja, lava. Verde claro, vendaval. Líneas amarillas, cables. Marrón y blanco, túnel y vuelo. La franja azul oscura sigue la carretera y los puntos crema los senderos. Cuadros rojizos, casas. Blancos, molinos. Rojos, faros.
 
+## Elegir corredor
+
+El marco amarillo y la marca de verificación señalan al corredor elegido. Cada tarjeta muestra su elemento juvenil y sus rutas especiales. La ficha inferior incluye también las rutas comunes y compara las tres formas. La salida siempre es en **juvenil**. Un signo **+** en la forma adulta indica qué ruta se abre al evolucionar.
+
+| Acción | Ratón | Teclado | Mando |
+|---|---|---|---|
+| Elegir | Clic en una tarjeta | Flechas o WASD | Cruceta o stick izquierdo |
+| Cambiar dificultad | Clic en el nivel | Q / E | LB / RB |
+| Ver mapa o volver a la rejilla | Ver mapa / Corredores | Tab | Y |
+| Empezar | Correr | Intro | A |
+| Volver del mapa o salir del título | Volver / Salir | Esc | B |
+
+En el mapa se ve el modelo del corredor y se resaltan las rutas abiertas. Las flechas junto al nombre permiten recorrer los doce sin cerrar el mapa.
+
+`runner_menu.gd` usa los retratos de `hud.gd` con o sin modelos privados. Consulta `affinities.gd` para los elementos y `Map.routes_for` para las rutas. La caché del HUD separa la rejilla fija, la selección y los controles. `tests/world_menu_test.gd` comprueba las fichas, la navegación, la cuenta atrás, los repintados y los clics a 1280 × 720 y 1920 × 1080.
+
 ## La isla
 
 | Zona | Qué hay |
