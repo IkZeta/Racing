@@ -17,6 +17,18 @@ const FLAGS := [Color("ff5236"), Color("fff7dd"), Color("2fd0bd"), Color("ffc23d
 # Los árboles completos se cambian por copas de pocas caras a esta distancia.
 const DETAIL := 210.0
 
+# Troncos y volumen interior de las copas, con la misma apertura que las hojas.
+const BARK := """
+shader_type spatial;
+void fragment() {
+	float over = smoothstep(0.0, 2.0, (INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).y);
+	float veil = smoothstep(3.0, 7.0 * (1.0 + 0.9 * over), length(VERTEX));
+	if (veil < 0.98 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > veil) discard;
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.9;
+}
+"""
+
 var land
 var model := Track.new()
 var rng := RandomNumberGenerator.new()
@@ -131,7 +143,7 @@ func box(center: Vector3, size: Vector3, tint: Color) -> void:
 # --- Vegetación ---------------------------------------------------------------
 
 func _woods() -> void:
-	var sets := {"broad": [], "pink": [], "pine": [], "palm": [], "dead": [], "bush": [], "boulder": [], "basalt": [], "flowers": []}
+	var sets := {"broad": [], "pink": [], "arch_broad": [], "arch_pink": [], "pine": [], "palm": [], "dead": [], "bush": [], "boulder": [], "basalt": [], "flowers": []}
 	var groves := FastNoiseLite.new()
 	groves.seed = 77
 	groves.frequency = 0.012
@@ -183,17 +195,19 @@ func _woods() -> void:
 	_roadside(sets)
 	_canopies(sets)
 
-	for kind in ["broad", "pink"]:
-		var pink: bool = kind == "pink"
-		model._tree(Vector3.ZERO, 8.0, pink)
+	var bark := ShaderMaterial.new()
+	bark.shader = Shader.new()
+	bark.shader.code = BARK
+	for kind in ["broad", "pink", "arch_broad", "arch_pink"]:
+		var pink: bool = kind.ends_with("pink")
+		if kind.begins_with("arch"):
+			_arch_tree(pink)
+		else:
+			model._tree(Vector3.ZERO, 8.0, pink)
 		model._groves()
 		var trunk := model.get_child(-1) as MeshInstance3D
 		var leaves: MeshInstance3D = model._foliage.bake()
 		leaves.material_override.set_shader_parameter("clear_near", 7.0)
-		var bark: StandardMaterial3D = model._material.duplicate()
-		bark.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		bark.distance_fade_min_distance = 3.0
-		bark.distance_fade_max_distance = 7.0
 		trunk.material_override = bark
 		land.batch(trunk, sets[kind], true, 0.0, DETAIL)
 		land.batch(leaves, sets[kind], false, 0.0, DETAIL * 0.8)
@@ -223,11 +237,12 @@ func _woods() -> void:
 		model._pole(root, limb, 0.16, 0.06, Color("46333a"), 4)
 		model._pole(limb, limb + Vector3(cos(k * 1.3), 1.4, sin(k * 1.9)) * 0.7, 0.06, 0.0, Color("58434a"), 3)
 	stamp(sets.dead, true, 0.0, 260.0)
-	for k in 5:
-		var at := Vector3(cos(k * 1.9), 0, sin(k * 1.9)) * (1.15 if k else 0.0)
-		var tint := Color("2c7a45").lerp(Color("a8d548"), 0.24 * k)
-		model._puff(at + UP * 0.5, Vector3(1.15, 0.95 + 0.1 * k, 1.1), tint, 7)
-		model._puff(at * 1.2 + UP * 1.35, Vector3.ONE * 0.13, [CORAL, WHITE, SAND][k % 3], 4)
+	model._crown(UP * 0.55, Vector3(1.55, 1.1, 1.4), Color("6fbd4c"))
+	for k in 6:
+		model._puff(Vector3(cos(k * 1.05) * 1.25, 1.05 + 0.25 * sin(k * 2.0), sin(k * 1.05) * 1.15), Vector3.ONE * 0.14, [CORAL, WHITE, SAND][k % 3], 4)
+	var tufts: MeshInstance3D = model._foliage.bake()
+	land.batch(tufts, sets.bush, false, 0.0, 130.0)
+	tufts.free()
 	stamp(sets.bush, false, 0.0, 190.0)
 	model._puff(UP * 0.5, Vector3(1.7, 1.3, 1.4), Color("9a938e"), 7)
 	model._puff(Vector3(1.3, 0.25, 0.7), Vector3(0.9, 0.7, 0.8), Color("867f82"), 6)
@@ -274,6 +289,18 @@ func _roadside(sets: Dictionary) -> void:
 			sets["pink" if pink else "broad"].append(place(foot, rng.randf_range(-PI, PI), rng.randf_range(1.45, 1.8), 0.2))
 
 
+# Todo el follaje va arriba: el tronco puede nacer muy por debajo de la calzada.
+func _arch_tree(pink: bool) -> void:
+	var leaf := Color("fd8196") if pink else Color("4aaf50")
+	var high := Color("ffbfd4") if pink else Color("a4dd40")
+	model._pole(-UP, UP * 6.6, 0.5, 0.28, WOOD, 7)
+	for k in 3:
+		var out := Vector3(cos(TAU * k / 3.0 + 0.5), 0, sin(TAU * k / 3.0 + 0.5)) * 1.9 + UP * (6.5 + 0.2 * k)
+		model._pole(UP * 5.0, out, 0.26, 0.14, WOOD, 5)
+		model._crown(out, Vector3(2.3, 1.15, 2.3), leaf.lerp(high, 0.18 * k))
+	model._crown(UP * 7.35, Vector3(2.9, 1.9, 2.9), leaf.lerp(high, 0.74))
+
+
 # Árboles que se doblan sobre el camino y sirven de escalón, con su seta de impulso.
 func _canopies(sets: Dictionary) -> void:
 	var rings := []
@@ -299,7 +326,7 @@ func _canopies(sets: Dictionary) -> void:
 			var tip := Map.world(p, top.y)
 			# La malla del árbol mide 9,8 m. Se inclina sin torcer la copa.
 			var basis := Basis(Vector3.RIGHT * 1.35, (tip - base) / 9.3, Vector3.BACK * 1.35)
-			sets["pink" if top.z > 430.0 else "broad"].append(Transform3D(basis, base))
+			sets["arch_pink" if top.z > 430.0 else "arch_broad"].append(Transform3D(basis, base))
 			rings.append(Transform3D(Basis(), tip + UP * 0.25))
 	for k in 12:
 		var a := TAU * k / 12.0

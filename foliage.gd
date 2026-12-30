@@ -80,7 +80,10 @@ void vertex() {
 void fragment() {
 	// Las hojas pegadas a la cámara se abren para no tapar al corredor.
 	if (clear_near > 0.0) {
-		float veil = smoothstep(clear_near * 0.45, clear_near, length(VERTEX));
+		// Lo que cuelga por encima de la cámara se abre desde más lejos.
+		float over = smoothstep(0.0, 2.0, (INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).y);
+		float reach = clear_near * (1.0 + 0.9 * over);
+		float veil = smoothstep(reach * 0.45, reach, length(VERTEX));
 		if (veil < 0.98 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > veil) discard;
 	}
 	vec4 leaf = texture(sprig, UV);
