@@ -160,13 +160,13 @@ func timer(t):
 func disc(pos, radius, tint):
 	draw_circle(pos, radius, tint, true, -1, true)
 
-func portrait(p):
+func portrait(p, at := Vector2(68, 66), size := 1.0):
 	var palette = game.Runner.PALETTES[p.character]
 	var fur = Color(palette[0])
 	var dark = Color(palette[1])
 	var light = Color(palette[2])
 	var accent = Color(palette[3])
-	draw_set_transform(Vector2(68, 66))
+	draw_set_transform(at, 0.0, Vector2.ONE * size)
 	disc(Vector2.ZERO, 48, INK)
 	disc(Vector2.ZERO, 45, WHITE)
 	disc(Vector2.ZERO, 42, dark)
@@ -315,6 +315,15 @@ func wind_lines():
 		draw_line(a, b, ink, 0.8 + 1.7 * t, true)
 		if k % 4 == 0:
 			draw_line(a.lerp(b, 0.42), b, Color(tint, ink.a * 0.33), 5.0, true)
+	# Trazos largos solo en los bordes: el centro queda libre.
+	if power > 0.3:
+		for k in 54:
+			var ray := Vector2.from_angle(2.4 * k + 0.3) * Vector2(1.7, 1.0)
+			var t := fmod(float(game.clock) * (2.3 + 0.21 * (k % 5)) + k * 0.618, 1.0)
+			var a := origin + ray * (330.0 + 130.0 * t)
+			var b := a + ray * (70.0 + 170.0 * t)
+			var side := (b - a).orthogonal().normalized() * (1.5 + 5.0 * t)
+			draw_colored_polygon(PackedVector2Array([a, b + side, b - side]), Color(tint if k % 3 == 0 else WHITE, (power - 0.3) * 1.1 * sin(PI * t) + 0.002))
 
 func attack_hint():
 	var sim = game.race
@@ -429,9 +438,12 @@ func tutorial_results():
 
 
 # Espirales del elemento. El centro sigue al corredor durante el cambio de forma.
+func hero_node():
+	return game.actors[0]
+
 func evolution(p):
 	var elapsed: float = game.evolution_age
-	var pivot: Vector2 = game.camera.unproject_position(game.actors[0].position + Vector3.UP * 0.83)
+	var pivot: Vector2 = game.camera.unproject_position(hero_node().position + Vector3.UP * 0.83)
 	var tint: Color = COLORS[p.character].lerp(WHITE,0.25)
 	var gather := smoothstep(0.0,0.37,elapsed)
 	var burst := smoothstep(0.32,0.78,elapsed)

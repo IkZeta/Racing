@@ -139,13 +139,12 @@ func _leaf(a: Vector3, b: Vector3, width: float, depth: float, color: Color,
 
 func build(index: int) -> void :
 	_kind = index
-	if AdultSkin.MODELS.has(index):
-		var skin := AdultSkin.new()
-		if skin.mount(index):
-			_adult = skin
-			add_child(_adult)
-		else:
-			skin.free()
+	var skin := AdultSkin.new()
+	if skin.mount(index):
+		_adult = skin
+		add_child(_adult)
+	else:
+		skin.free()
 	_digger = index in [4,5,8,11]
 	_flier = index in [0,1,7,9]
 	_phase = index * 1.4

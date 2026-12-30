@@ -38,13 +38,10 @@ func view(id: int, label: String, at: Vector2, heading: float, state: Dictionary
 
 
 func run() -> void:
-	change_scene_to_file("res://main.tscn")
+	var first: String = ProjectSettings.get_setting("application/run/main_scene")
+	check(first == "res://world/world.tscn", "el juego abre en la isla")
+	change_scene_to_file(first)
 	await scene_changed
-	current_scene.set_physics_process(false)
-	await process_frame
-	key(KEY_K)
-	await scene_changed
-	check(current_scene.scene_file_path == "res://world/world.tscn", "K abre el mundo abierto")
 	var game = current_scene
 	game.set_physics_process(false)
 	game.effects.set_muted(true)
@@ -92,18 +89,67 @@ func run() -> void:
 	key(KEY_ESCAPE)
 	check(game.phase == "racing", "Esc continúa")
 
-	var up := 34.0
-	await view(2, "rio", Vector2(-216, 340), 0.0, {})
-	await view(1, "lava", Vector2(203, 350), 0.0, {})
+	# El terreno no asoma por el asfalto en ningún punto de la cinta.
+	var strip: Array = game.scenery.find_child("Highway", true, false).mesh.surface_get_arrays(0)
+	var corners: PackedVector3Array = strip[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = strip[Mesh.ARRAY_INDEX]
+	var gap := INF
+	var worst := Vector3.ZERO
+	for t in range(0, order.size(), 3):
+		for i in 5:
+			for j in 5 - i:
+				var q := corners[order[t]] * (4 - i - j) / 4.0 + corners[order[t + 1]] * i / 4.0 + corners[order[t + 2]] * j / 4.0
+				var clear: float = q.y - game.Map.probe(Vector2(q.x, -q.z), true).y
+				if clear < gap:
+					gap = clear
+					worst = q
+	check(gap > 0.0, "terreno %.3f m bajo el asfalto en %s" % [gap, worst.round()])
+	print("asfalto: %.3f m sobre el terreno en el punto más justo" % gap)
+	await view(0, "horizonte", Vector2(-300, 420), -1.2, {"mode": "air", "y": 34.0})
+	await view(0, "ensenada", Vector2(60, 60), 1.35, {"mode": "air", "y": 24.0})
+	await view(2, "rio", Vector2(-230, 350), -0.45, {})
+	await view(1, "lava", Vector2(152, 230), 0.7, {})
 	var spark: Color = game.wakes[0].multimesh.get_instance_color(0)
 	if OS.get_cmdline_user_args().has("--captures"):
 		check(spark.r > spark.b, "estela de fuego en la lava")
-	await view(0, "vendaval", Vector2(-30, 262), -0.6, {})
-	await view(5, "cable", Vector2(117, 260), 0.0, {"mode": "wire", "wire": 0, "along": 190.0, "y": up})
-	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 46.0})
-	await view(8, "tunel", Vector2(60, 330), 0.0, {"mode": "dig", "y": -2.4})
+	await view(0, "vendaval", Vector2(-38, 252), -0.7, {})
+	await view(5, "cable", Vector2(150, 130), 0.1, {"mode": "wire", "wire": 0, "along": 190.0, "y": game.Map.wire_point(0, 190.0).y})
+	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 62.0})
+	await view(8, "tunel", Vector2(-95, 322), 0.0, {"mode": "dig", "y": game.Map.tunnel(Vector2(-95, 322))})
 	check(game.scenery._tunnel.visible, "galería al excavar")
-	await view(3, "plaza", Vector2(0, 450), 0.0, {})
+	var top: Vector3 = game.Map.canopies()[2].spots[3]
+	await view(6, "copas", Vector2(top.x, top.z), 0.3, {"y": top.y + 1.0, "airborne": true, "hop": 3, "perch": 3})
+	await view(4, "seta", Vector2(20, 226), 0.45, {})
+	await view(10, "copas_norte", Vector2(-54, 477), 0.15, {"y": game.Map.canopies()[1].spots[0].y + 1.0, "airborne": true, "hop": 1, "perch": 0})
+	await view(11, "pueblo", Vector2(2, 408), -1.15, {})
+	await view(7, "faro", Vector2(-240, 100), -2.7, {"mode": "air", "y": 24.0})
+	await view(0, "puerto", Vector2(40, -8), 0.8, {})
+	# Aviso de ataque, impulso con desvío delante y evolución a mitad de giro.
+	var near: Vector2 = game.Map.along(game.Map.highway(), 60.0)
+	var way: float = game.Map.bearing(near, game.Map.along(game.Map.highway(), 70.0))
+	await view(1, "ataque", near, way, {"incoming": {"source": 3, "remaining": 0.5, "y": 0.0, "at": near}})
+	game.impulse_age = 0.12
+	game.rush_mix = 1.0
+	await view(1, "impulso_fuego", near, way, {"boost": 1.0})
+	await view(5, "impulso_rayo", near, way, {"boost": 1.0})
+	await view(2, "impulso", near, way, {"boost": 1.0})
+	for i in 24:
+		if i == 0:
+			game.evolution_age = 0.0
+			game.race.racers[0].stage = 2
+		game.clock += 1.0 / 60
+		game.update_view(1.0 / 60)
+	await capture("evolucion")
+	check(game.surge.shell.visible and not game.surge.sparks.visible, "esfera al evolucionar")
+	for i in 24:
+		game.clock += 1.0 / 60
+		game.update_view(1.0 / 60)
+	check(game.surge.sparks.visible, "la esfera estalla")
+	await capture("estallido")
+	for i in 50:
+		game.update_view(1.0 / 60)
+	check(not game.surge.shell.visible and not game.surge.sparks.visible, "la evolución termina sola")
+	await view(3, "plaza", Vector2(-62, 436), -1.0, {})
 	check(not game.scenery._tunnel.visible, "sin galería fuera del túnel")
 	await view(9, "meta", Vector2(20, 800), -0.25, {"stage": 2})
 
@@ -118,11 +164,9 @@ func run() -> void:
 	for i in 30:
 		game._physics_process(1.0 / 60)
 	check(game.phase == "results" and game.race.rank_of(0) == 1, "llegar a la meta termina la carrera")
+	check(game.sheet.sectors.size() == 3, "los tres sectores quedan cerrados en la meta")
 	await capture("resultados")
 	key(KEY_ESCAPE)
 	check(game.phase == "title", "Esc vuelve a elegir corredor")
-	key(KEY_ESCAPE)
-	await scene_changed
-	check(current_scene.scene_file_path == "res://main.tscn", "Esc vuelve al título del juego")
 	unload_current_scene()
 	await create_timer(0.35).timeout

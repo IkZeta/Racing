@@ -27,6 +27,11 @@ func run() -> void:
 		var actor := Runner.new()
 		root.add_child(actor)
 		actor.build(kind)
+		if actor._adult:
+			# Con los GLB locales, medir también aquí el modelo procedural.
+			actor._adult.free()
+			actor._adult = null
+			actor._rig.show()
 		actor.scale = Vector3.ONE * Main.RUNNER_SCALE
 		var parts := actor.find_children("*", "", true, false)
 		var initial := Vector2.ZERO

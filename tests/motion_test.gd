@@ -17,18 +17,46 @@ func creature(kind: int) -> Runner:
 	return actor
 
 
-func skin_for(kind: int) -> RunnerSkin:
+# Esqueleto mínimo por etapa, para probar también en CI sin distribuir los GLB.
+func skin_for() -> RunnerSkin:
 	var skin := RunnerSkin.new()
-	skin.kind_id = kind
-	skin.fox = kind == 1
-	skin.skeleton = Skeleton3D.new()
-	skin.add_child(skin.skeleton)
 	root.add_child(skin)
-	for bone in ["Trunk", "Skull", "Rudder", "ArmL", "ArmR", "HaunchL", "HaunchR", "ShinL",
-			"ShinR", "FanL", "FanR", "PawL", "PawR"]:
-		skin.bones[bone] = skin.skeleton.add_bone(bone)
+	for stage in 3:
+		var model := Node3D.new()
+		var rig := Skeleton3D.new()
+		model.add_child(rig)
+		for bone in RunnerSkin.BONES + ["FanL", "FanR"]:
+			rig.add_bone(bone)
+		for tag in ["L", "R"]:
+			rig.set_bone_parent(rig.find_bone("Shin" + tag), rig.find_bone("Haunch" + tag))
+			rig.set_bone_rest(rig.find_bone("Haunch" + tag), Transform3D(Basis(), Vector3(0, 0.44, 0)))
+			rig.set_bone_rest(rig.find_bone("Shin" + tag), Transform3D(Basis(), Vector3(0, -0.21, 0)))
+		check(skin.add_form(model), "forma %d montada" % stage)
 	skin.set_form(2, 0.0, false)
 	return skin
+
+
+# Una malla por etapa, con crecimiento continuo y reinicio inmediato.
+func growth() -> void:
+	var skin := skin_for()
+	skin.set_form(0, 0.0, false)
+	for stage in [1, 2]:
+		skin.set_form(stage, 0.0, true)
+		var size: float = skin.scale.x * RunnerSkin.SIZES[stage]
+		check(absf(size - RunnerSkin.SIZES[stage - 1]) < 0.01, "parte del tamaño anterior")
+		for i in 3:
+			check(skin._forms[i].visible == (i == stage), "solo una forma visible")
+		for i in 30:
+			skin.set_form(stage, FRAME, true)
+		check(skin.scale.is_equal_approx(Vector3.ONE), "se asienta en su tamaño")
+	skin.set_form(0, 0.0, false)
+	check(skin.scale == Vector3.ONE and skin.form == 0, "reinicio inmediato")
+	for speed in [0.0, 0.5, 1.0]:
+		for i in 40:
+			skin.gait(i * FRAME, i * 0.35, speed, speed, 0.0, false, false, false)
+			var sole := skin.position.y + skin._lowest_sole()
+			check(sole > -0.001 and sole < 0.101, "apoyo del esqueleto (%.3f)" % sole)
+	skin.free()
 
 
 func vertices(part: Node3D) -> PackedVector3Array:
@@ -117,8 +145,8 @@ func transitions(mode: String, kind: int) -> void:
 	actor.free()
 	control.free()
 
-	var skin := skin_for({"air": 1, "water": 2, "dig": 11}[mode])
-	var other := skin_for(skin.kind_id)
+	var skin := skin_for()
+	var other := skin_for()
 	var size := skin.scale
 	before = []
 	step = 0.0
@@ -157,7 +185,7 @@ func inertia() -> void:
 		peaks.append(peak)
 	check(absf(peaks[0] - peaks[1]) < 0.02, "misma inercia a 30 y 120 FPS")
 	var actor := creature(0)
-	var skin := skin_for(2)
+	var skin := skin_for()
 	for i in 4:
 		var steer := 1.0 if i > 0 else 0.0
 		actor.pose(i * FRAME, 0.0, false, steer, 2, false, false)
@@ -170,7 +198,7 @@ func inertia() -> void:
 
 func flight() -> void:
 	var actor := creature(0)
-	var skin := skin_for(1)
+	var skin := skin_for()
 	var moves := {"batido": 0.0, "planeo": 0.0}
 	var bones := {"batido": 0.0, "planeo": 0.0}
 	var last := Quaternion.IDENTITY
@@ -200,7 +228,7 @@ func flight() -> void:
 func surf() -> void:
 	for steer: float in [-1.0, 1.0]:
 		var actor := creature(2)
-		var skin := skin_for(2)
+		var skin := skin_for()
 		actor.pose(0.0, 20.0, false, steer, 2, false, false)
 		skin.gait(0.0, 0.0, 1.0, 0.6, steer, false, false, false)
 		var running := -actor._rig.rotation.z * steer
@@ -222,6 +250,7 @@ func run() -> void:
 	transitions("air", 9)
 	transitions("water", 2)
 	transitions("dig", 4)
+	growth()
 	inertia()
 	flight()
 	surf()

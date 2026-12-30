@@ -4,28 +4,23 @@ const Landscape = preload("res://world/landscape.gd")
 var landscape := Landscape.new()
 const Map = preload("res://world/map.gd")
 const BOLD = preload("res://fonts/OpenSans-ExtraBoldItalic.ttf")
-const CELL := 4.0
 const CHUNK := 40
-const COLS := 160
-const ROWS := 250
-const ORIGIN := Vector2(-320, -36)
 const WIND_LINES := 110
 
 var minimap: ImageTexture
 var _items := []
+var _rings := {}
 var _streaks: MultiMesh
 var _paths := []
 var _tunnel: Node3D
-var _heights := PackedFloat32Array()
-var _zones := PackedByteArray()
 
 
 func build(items: Array) -> void:
 	add_child(landscape)
 	_sample()
 	_terrain()
-	_stream(Map.river(), Map.RIVER_HALF, Map.WATER_Y, Landscape.WATER)
-	_stream(Map.lava(), Map.LAVA_HALF, Map.LAVA_Y, Landscape.LAVA)
+	_fluid("River", Map._wet, Map.RIVER_HALF, Landscape.WATER)
+	_fluid("Lava", Map._hot, Map.LAVA_HALF, Landscape.LAVA)
 	_sea()
 	_roads()
 	_wires()
@@ -37,60 +32,67 @@ func build(items: Array) -> void:
 
 
 func _corner(x: int, y: int) -> Vector2:
-	return ORIGIN + Vector2(x, y) * CELL
+	return Map.ORIGIN + Vector2(x, y) * Map.CELL
 
 
 func _sample() -> void:
-	_heights.resize((COLS + 1) * (ROWS + 1))
-	_zones.resize(_heights.size())
-	var image := Image.create(COLS, ROWS, false, Image.FORMAT_RGB8)
-	for y in ROWS + 1:
-		for x in COLS + 1:
+	Map.solids()
+	var image := Image.create(Map.COLS, Map.ROWS, false, Image.FORMAT_RGB8)
+	for y in Map.ROWS:
+		for x in Map.COLS:
 			var p := _corner(x, y)
-			var spot := Map.probe(p, true)
-			var i := y * (COLS + 1) + x
-			# Más allá del límite el terreno baja al mar.
-			var out := maxf(absf(p.x) - 298.0, maxf(-18.0 - p.y, p.y - 928.0))
-			_heights[i] = lerpf(spot.y, -6.0, smoothstep(0.0, 16.0, out))
-			_zones[i] = int(spot.x)
-			if x < COLS and y < ROWS:
-				image.set_pixel(x, ROWS - 1 - y, [Color("5f9b49"), Color("38a5ee"), Color("ff6430"), Color("b4f5df"), Color("7c7088")][int(spot.x)])
+			var spot := Map.probe(p)
+			var tint := Color("38a5ee")
+			match int(spot.x):
+				Map.WATER: tint = tint.lerp(Color("7fe3e4"), smoothstep(-22.0, 0.0, Map.shore(p)))
+				Map.LAVA: tint = Color("ff6430")
+				Map.WIND: tint = Color("b4f5df")
+				_:
+					var slope := spot.y - Map.probe(p + Vector2(4, -4)).y
+					tint = Color("5f9b49") if int(spot.x) == Map.LAND else Color("7c7088").lerp(Color("eef3ff"), smoothstep(50.0, 80.0, spot.y))
+					if int(spot.x) == Map.LAND:
+						tint = tint.lerp(Color("ecd08a"), 1.0 - smoothstep(8.0, 20.0, Map.shore(p) + spot.y))
+					tint = (tint * clampf(1.0 - slope * 0.07, 0.6, 1.3)).clamp()
+			image.set_pixel(x, Map.ROWS - 1 - y, tint)
 	minimap = ImageTexture.create_from_image(image)
 
 
 func _height(x: int, y: int) -> float:
-	return _heights[clampi(y, 0, ROWS) * (COLS + 1) + clampi(x, 0, COLS)]
+	return Map._floor[clampi(y, 0, Map.ROWS) * (Map.COLS + 1) + clampi(x, 0, Map.COLS)]
 
 
+# Color del suelo. El alfa marca la roca de montaña para el material.
 func _tint(x: int, y: int, slope: float) -> Color:
-	var i := y * (COLS + 1) + x
+	var i := y * (Map.COLS + 1) + x
 	var p := _corner(x, y)
-	var h := _heights[i]
-	var grain := 0.5 + 0.5 * sin(p.x * 0.37 + sin(p.y * 0.21) * 2.0)
-	match int(_zones[i]):
-		Map.WATER: return Color("d9c281")
-		Map.LAVA: return Color("4a2a2c")
-		Map.WIND: return Color("a8d8cd").lerp(Color("8fbfc4"), grain)
-		Map.WALL:
-			var rock := Color("8a7a92").lerp(Color("66597a"), clampf(slope, 0.0, 1.0)).lerp(Color("9d8b98"), grain * 0.3)
-			return rock.lerp(Color("eef3ff"), smoothstep(29.0, 36.0, h))
-	if h < -1.5:
-		return Color("e2cc8f")
-	var grass := Color("6fb84d").lerp(Color("8fcb55"), grain)
-	# Ceniza junto a la lava.
-	if p.x > 40.0:
-		grass = grass.lerp(Color("6b5a55"), 1.0 - smoothstep(20.0, 46.0, Map.line_distance(Map.lava(), p)))
-	else:
-		grass = grass.lerp(Color("e8d290"), 1.0 - smoothstep(20.0, 30.0, Map.line_distance(Map.river(), p)))
-	return grass
+	var h := Map._floor[i]
+	var shore := Map._shore[i]
+	var ash := Landscape.ash(p, Map._hot[i])
+	if Map._hot[i] < 0.0:
+		return Color("4a2a2c")
+	if Map._wet[i] < 0.0:
+		return Color("e6d6a0") if shore < 6.0 else Color("a8a27c")
+	if Map._rock[i] < 0.0:
+		if Map._gust[i] < 0.0:
+			return Color("a8d8cd").lerp(Color("8fbfc4"), 0.5 + 0.5 * sin(p.x * 0.4))
+		var rock := Color("8d8a86").lerp(Color("6d6a78"), clampf(slope, 0.0, 1.0)).lerp(Color("4b3438"), ash)
+		var frost := smoothstep(58.0, 74.0, h + 9.0 * Map._crags.get_noise_2d(p.x * 2.0, p.y * 2.0) - slope * 9.0) * (1.0 - ash)
+		return Color(rock.lerp(Color("f2f7ff"), frost), 1.0 - frost)
+	var grass := Color("6fb84d").lerp(Color("8fcb55"), 0.5 + 0.5 * Map._hills.get_noise_2d(p.x * 4.0, p.y * 4.0))
+	grass = grass.lerp(Color("eba6bd"), 0.8 * Landscape.blossom(p) * smoothstep(-0.25, 0.2, Map._hills.get_noise_2d(p.x * 5.0, p.y * 5.0)))
+	grass = grass.lerp(Color("64504f"), ash)
+	# Arena en las playas y riberas bajas.
+	var sand := 1.0 - smoothstep(9.0, 21.0, shore + maxf(0.0, h - 2.0) * 5.0)
+	sand = maxf(sand, 1.0 - smoothstep(1.0, 6.0, Map._wet[i]))
+	return Color(grass.lerp(Color("ecd596"), sand), 0.0)
 
 
 func _terrain() -> void:
 	var mat := landscape.paint(Landscape.GROUND)
-	for cy in range(0, ROWS, CHUNK):
-		for cx in range(0, COLS, CHUNK):
-			var w := mini(CHUNK, COLS - cx)
-			var d := mini(CHUNK, ROWS - cy)
+	for cy in range(0, Map.ROWS, CHUNK):
+		for cx in range(0, Map.COLS, CHUNK):
+			var w := mini(CHUNK, Map.COLS - cx)
+			var d := mini(CHUNK, Map.ROWS - cy)
 			var points := PackedVector3Array()
 			var normals := PackedVector3Array()
 			var colors := PackedColorArray()
@@ -98,7 +100,7 @@ func _terrain() -> void:
 			for y in range(cy, cy + d + 1):
 				for x in range(cx, cx + w + 1):
 					points.append(Map.world(_corner(x, y), _height(x, y)))
-					var n := Vector3(_height(x - 1, y) - _height(x + 1, y), 2.0 * CELL, _height(x, y + 1) - _height(x, y - 1)).normalized()
+					var n := Vector3(_height(x - 1, y) - _height(x + 1, y), 2.0 * Map.CELL, _height(x, y + 1) - _height(x, y - 1)).normalized()
 					normals.append(n)
 					colors.append(_tint(x, y, (1.0 - n.y) * 1.6))
 			for y in d:
@@ -115,7 +117,7 @@ func _terrain() -> void:
 			arrays[Mesh.ARRAY_INDEX] = indices
 			var mesh := ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			_mesh(mesh, mat)
+			_mesh(mesh, mat).layers |= Landscape.Mirror.SCENERY
 
 
 func _mesh(mesh: Mesh, mat: Material, at := Vector3.ZERO, parent: Node3D = self) -> MeshInstance3D:
@@ -138,31 +140,44 @@ func _flat(color: Color, glow := 0.0, clear := false) -> StandardMaterial3D:
 	return mat
 
 
-# Cinta con la anchura del cauce y un disco en cada extremo. UV.y cuenta metros.
-func _stream(line: PackedVector2Array, half: float, y: float, code: String) -> void:
-	var mat := landscape.paint(code)
-	var channel := _ribbon(line, half + 3.0, func(_p): return y, mat)
-	channel.name = "River" if y == Map.WATER_Y else "Lava"
-	for end in [line[0], line[-1]]:
-		var disc := CylinderMesh.new()
-		disc.top_radius = half + 3.0
-		disc.bottom_radius = half + 3.0
-		disc.height = 0.02
-		disc.cap_bottom = false
-		_mesh(disc, mat, Map.world(end, y - 0.03))
+# Superficie sobre las mismas esquinas que usa la simulación. UV.x va de 0 en el
+# centro a 0,5 en la orilla. La tierra tapa el borde escalonado.
+func _fluid(label: String, field: PackedFloat32Array, half: float, code: String) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wide := Map.COLS + 1
+	var used := {}
+	for y in Map.ROWS:
+		for x in Map.COLS:
+			var i := y * wide + x
+			var cell := [i, i + wide, i + 1, i + wide + 1]
+			if cell.all(func(k): return field[k] > 3.0 or Map._shore[k] < -18.0):
+				continue
+			for k in cell:
+				if not used.has(k):
+					used[k] = used.size()
+					tool.set_normal(Vector3.UP)
+					tool.set_uv(Vector2(0.5 * (1.0 + maxf(field[k], -Map._shore[k] - 14.0) / half), 0))
+					tool.add_vertex(Map.world(_corner(k % wide, k / wide), Map._top[k] - (0.06 if Map._shore[k] < 0.0 else 0.0)))
+			for k in [0, 1, 2, 2, 1, 3]:
+				tool.add_index(used[cell[k]])
+	_mesh(tool.commit(), landscape.paint(code)).name = label
 
 
 func _ribbon(line, half: float, level: Callable, mat: Material, asphalt := false) -> MeshInstance3D:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var total := Map.length_of(line)
-	var count := ceili(total / (1.5 if asphalt else 4.0))
+	var count := ceili(total / (1.5 if asphalt else 2.0))
+	# El sendero se amolda al relieve con varias columnas. La calzada es plana de lado a lado.
+	var strips := 1 if asphalt else 6
 	for i in count + 1:
 		var s := total * i / count
 		var p := Map.along(line, s)
 		var ahead := (Map.along(line, minf(total, s + 5.0)) - Map.along(line, maxf(0.0, s - 5.0))).normalized()
 		var side := Vector2(ahead.y, -ahead.x) * half
-		for k in [-1, 1]:
+		for j in strips + 1:
+			var k := 2.0 * j / strips - 1.0
 			var q: Vector2 = p + side * k
 			if asphalt:
 				tool.set_color(Color("344255",0.85))
@@ -170,26 +185,58 @@ func _ribbon(line, half: float, level: Callable, mat: Material, asphalt := false
 			tool.set_uv(Vector2(k * 0.5, s))
 			tool.add_vertex(Map.world(q, level.call(q)))
 		if i > 0:
-			var a := i * 2
-			for n in [a - 2, a, a - 1, a - 1, a, a + 1]:
-				tool.add_index(n)
+			for j in strips:
+				var a := i * (strips + 1) + j
+				var b := a - strips - 1
+				for n in [b, a, b + 1, b + 1, a, a + 1]:
+					tool.add_index(n)
 	return _mesh(tool.commit(), mat)
 
 
+# Mar en la rejilla de la isla, con la distancia a la orilla en el rojo, y
+# cuatro paños de mar abierto alrededor. Sin láminas superpuestas.
 func _sea() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(2600, 2600)
-	_mesh(plane, _flat(Color("1c86c9"), 1.0), Vector3(0, -3.2, -450))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var wide := Map.COLS + 1
+	var used := {}
+	for y in Map.ROWS:
+		for x in Map.COLS:
+			var i := y * wide + x
+			var cell := [i, i + wide, i + 1, i + wide + 1]
+			if cell.all(func(k): return Map._shore[k] > 3.0):
+				continue
+			for k in cell:
+				if not used.has(k):
+					used[k] = used.size()
+					tool.set_normal(Vector3.UP)
+					tool.set_color(Color(clampf(-Map._shore[k] / 40.0, 0.0, 1.0), 0, 0))
+					tool.add_vertex(Map.world(_corner(k % wide, k / wide), Map.SEA_Y))
+			for k in [0, 1, 2, 2, 1, 3]:
+				tool.add_index(used[cell[k]])
+	var inner := Rect2(Map.ORIGIN, Vector2(Map.COLS, Map.ROWS) * Map.CELL)
+	var outer := Rect2(-1900, -1500, 3900, 3900)
+	var next := used.size()
+	for area in [Rect2(outer.position, Vector2(outer.size.x, inner.position.y - outer.position.y)),
+			Rect2(Vector2(outer.position.x, inner.end.y), Vector2(outer.size.x, outer.end.y - inner.end.y)),
+			Rect2(Vector2(outer.position.x, inner.position.y), Vector2(inner.position.x - outer.position.x, inner.size.y)),
+			Rect2(Vector2(inner.end.x, inner.position.y), Vector2(outer.end.x - inner.end.x, inner.size.y))]:
+		for q in [area.position, Vector2(area.position.x, area.end.y), Vector2(area.end.x, area.position.y), area.end]:
+			tool.set_normal(Vector3.UP)
+			tool.set_color(Color(1, 0, 0))
+			tool.add_vertex(Map.world(q, Map.SEA_Y))
+		for k in [0, 1, 2, 2, 1, 3]:
+			tool.add_index(next + k)
+		next += 4
+	var sea := _mesh(tool.commit(), landscape.paint(Landscape.SEA))
+	sea.name = "Sea"
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _roads() -> void:
-	var mat := _flat(Color("ba9056"))
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var south: Array = Map.SOUTH[1][1]
-	var north: Array = Map.NORTH[1][1]
-	# Los caminos exteriores desembocan en el asfalto junto a la plaza.
-	for line in [south, [Map.NORTH[0][1][0]] + north]:
-		_ribbon(line, 4.5, func(p): return Map.probe(p).y + 0.045, mat)
+	var mat := landscape.paint(Landscape.TRAIL)
+	for line in Map.TRAILS:
+		_ribbon(line, 4.5, func(p): return Map.probe(p).y + 0.07, mat)
 	var road := Map.highway()
 	road.insert(0,Vector2(0,-6))
 	road.append(Vector2(0,908))
@@ -197,10 +244,6 @@ func _roads() -> void:
 	asphalt.set_shader_parameter("highway", true)
 	var surface := _ribbon(road,6.4,func(p): return Map.probe(p).y + 0.085,asphalt,true)
 	surface.name = "Highway"
-	for item in Map.CAUSEWAYS:
-		var box := BoxMesh.new()
-		box.size = Vector3(item[1].x - item[0].x, 1.2, Map.CAUSEWAY_HALF * 2.0)
-		_mesh(box, _flat(Color("b9b0a6")), Map.world((item[0] + item[1]) / 2.0, -0.36))
 
 
 func _batch(mesh: Mesh, transforms: Array, colors := []) -> MultiMesh:
@@ -232,16 +275,20 @@ func _wires() -> void:
 	for line in Map.wires():
 		for i in line.size():
 			var top := Map.world(Vector2(line[i].x, line[i].z), line[i].y)
-			if i % 2 == 0 or i == line.size() - 1:
-				var ground := Map.probe(Vector2(line[i].x, line[i].z)).y
-				var tall: float = line[i].y - ground + 2.4
-				poles.append(Transform3D(Basis.from_scale(Vector3(1, tall, 1)), top + Vector3(1.5, 2.4 - tall / 2.0, 0)))
+			var stand := Vector2(line[i].x, line[i].z)
+			var open: bool = Map.zone(stand) in [Map.LAND, Map.WALL] and not Map.on_track(stand)
+			if open and (i % 2 == 0 or i == line.size() - 1):
+				var near: Vector3 = line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]
+				var ground := Map.probe(Vector2(line[i].x, line[i].z), true).y
+				# La torre mide 10 m hasta la mordaza. Se estira hasta el suelo.
+				var turn := Basis(Vector3.UP, -atan2(near.x, near.z))
+				poles.append(Transform3D(turn * Basis.from_scale(Vector3(1, (line[i].y + 2.1 - ground) / 10.0, 1)), Vector3(top.x, ground, top.z)))
 			if i > 0:
 				var from := Map.world(Vector2(line[i - 1].x, line[i - 1].z), line[i - 1].y)
 				var basis := Basis.looking_at(top - from) * Basis.from_scale(Vector3(1, 1, from.distance_to(top)))
 				spans.append(Transform3D(basis, (from + top) / 2.0 + Vector3.UP * 2.1))
 	_batch(_box(Vector3(0.2, 0.2, 1), _flat(Color("fff04a"), 1.0)), spans)
-	_batch(_box(Vector3(0.45, 1, 0.45), _flat(Color("4a4f78"))), poles)
+	landscape.pylons(poles)
 
 
 func _wind() -> void:
@@ -252,25 +299,21 @@ func _wind() -> void:
 	_paths = Map.canyons()
 
 
-# Puerta con el color y el nombre de cada ruta en su entrada.
+# Puerta con el color y el nombre del elemento al empezar cada desvío.
 func _gates() -> void:
-	for half in [Map.SOUTH, Map.NORTH]:
-		for leg in half:
-			var line: Array = leg[1]
-			var at: Vector2 = line[1]
-			var next: Vector2 = line[2]
-			if half == Map.NORTH:
-				at = line[0].move_toward(line[1], 8.0)
-				next = line[1]
-			elif leg[0] in ["water", "lava"]:
-				at = line[1].move_toward(line[0], 24.0)
-				next = line[1]
-			elif leg[0] in ["wind", "air", "dig"]:
-				at = line[1].move_toward(line[0], 18.0)
-				next = line[1]
-			var main: bool = leg == half[0]
-			var title: String = "SENDERO" if not main and leg[0] == "land" else Map.ROUTES[leg[0]].name
-			_arch(at, Map.bearing(at, next), Map.ROUTES[leg[0]].color, title, 8.0 if main else 5.0, 6.5)
+	var doors := []
+	for leg in Map.LEGS:
+		var line: Array = leg[1]
+		var at: Vector2 = line[0].move_toward(line[1], 19.0)
+		if leg[0] == "land" and (leg[1] not in Map.TRAILS or line[0] == Map.START) or Map.line_distance(Map.highway(), at) < 12.0:
+			at = line[0].move_toward(line[1], 32.0)
+		if leg[0] == "land" and leg[1] not in Map.TRAILS or Map.line_distance(Map.highway(), at) < 12.0 or Map.zone(at) != Map.LAND:
+			continue
+		# Los desvíos de un mismo nudo no tapan la vista con arcos encimados: ya los avisa el HUD.
+		if at.distance_to(Map.START) < 60.0 or doors.any(func(other): return other.distance_to(at) < 24.0):
+			continue
+		doors.append(at)
+		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" else Map.ROUTES[leg[0]].name, 4.6, 6.0)
 	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
 	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META", 13.0, 10.0)
 	# Columna de luz visible desde todo el mapa.
@@ -280,12 +323,12 @@ func _gates() -> void:
 	beam.height = 220.0
 	beam.cap_top = false
 	beam.cap_bottom = false
-	_mesh(beam, _flat(Color(1.0, 0.88, 0.3, 0.28), 1.0, true), Map.world(Map.GOAL, 110.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(beam, _flat(Color(1.0, 0.88, 0.3, 0.28), 1.0, true), Map.world(Map.GOAL, 110.0 + Map.probe(Map.GOAL).y)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var disc := CylinderMesh.new()
 	disc.top_radius = Map.GOAL_RADIUS
 	disc.bottom_radius = Map.GOAL_RADIUS
 	disc.height = 0.1
-	_mesh(disc, _flat(Color("ffe98a")), Map.world(Map.GOAL, 0.12))
+	_mesh(disc, _flat(Color("ffe98a")), Map.world(Map.GOAL, Map.probe(Map.GOAL).y + 0.12))
 
 
 func _arch(at: Vector2, heading: float, color: Color, label: String, half: float, height: float) -> void:
@@ -310,6 +353,8 @@ func _arch(at: Vector2, heading: float, color: Color, label: String, half: float
 
 func _place(items: Array) -> void:
 	for item in items:
+		if item.kind == "ring":
+			_rings[_items.size()] = true
 		var root := Node3D.new()
 		add_child(root)
 		root.position = Map.world(item.at, item.y)
@@ -384,7 +429,7 @@ func refresh(hero: Dictionary, clock: float, dt: float) -> void:
 		root.visible = not hero.taken.has(i) and absf(root.position.x - hero.pos.x) < 220.0 and absf(-root.position.z - hero.pos.y) < 220.0
 		if root.visible and root.get_child_count() == 2:
 			root.get_child(1).rotation.y = clock*2.7
-		if root.visible and root.get_child_count() == 1 and root.position.y < 20.0:
+		if root.visible and root.get_child_count() == 1 and _rings.has(i) == false:
 			root.get_child(0).rotation.y = clock * 2.0
 	for i in WIND_LINES:
 		var path: PackedVector2Array = _paths[i % 2]
@@ -394,7 +439,8 @@ func refresh(hero: Dictionary, clock: float, dt: float) -> void:
 		var ahead := (Map.along(path, s + 1.0) - p).normalized()
 		p += Vector2(ahead.y, -ahead.x) * sin(i * 2.4) * 8.0
 		var facing := Basis(Vector3.UP, -atan2(ahead.x, ahead.y))
-		_streaks.set_instance_transform(i, Transform3D(facing, Map.world(p, 0.8 + fmod(i * 1.7, 9.0))))
+		_streaks.set_instance_transform(i, Transform3D(facing, Map.world(p, Map.ramp(p.y) + 0.8 + fmod(i * 1.7, 9.0))))
+	landscape.animate(clock)
 	_tunnel.visible = hero.mode == "dig"
 	if _tunnel.visible:
 		_tunnel.position = Map.world(hero.pos, hero.y)
