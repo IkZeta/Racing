@@ -147,8 +147,8 @@ func _woods() -> void:
 	var groves := FastNoiseLite.new()
 	groves.seed = 77
 	groves.frequency = 0.012
-	for i in 9500:
-		var p := Vector2(rng.randf_range(-392, 440), rng.randf_range(-60, 975))
+	for i in 14500:
+		var p := Vector2(rng.randf_range(-392, 440), rng.randf_range(-60, 975) if i < 9500 else rng.randf_range(975, 1566))
 		var spot := Map.probe(p)
 		var turn := rng.randf_range(-PI, PI)
 		if int(spot.x) == Map.WALL:
@@ -157,7 +157,7 @@ func _woods() -> void:
 			if spot.y < 62.0 and slope < 2.6 and p.distance_to(Map.VOLCANO) > 125.0:
 				sets.pine.append(place(p, turn, rng.randf_range(0.6, 1.15), 0.5))
 			continue
-		if int(spot.x) != Map.LAND or p.distance_to(Map.START) < 34.0 or p.distance_to(Map.GOAL) < 40.0:
+		if int(spot.x) != Map.LAND or p.distance_to(Map.START) < 34.0 or p.distance_to(Map.GOAL) < 40.0 or p.distance_to(Map.MIRADOR) < 34.0:
 			continue
 		var shore := Map.shore(p)
 		if shore < 9.0 or not clear(p, 12.5, 9.5):
@@ -188,7 +188,7 @@ func _woods() -> void:
 			sets.bush.append(place(p, turn, size))
 		elif land.blossom(p) > 0.5:
 			sets.pink.append(place(p, turn, size))
-		elif p.y > 760.0 + 40.0 * groves.get_noise_2d(p.y, p.x) or p.distance_to(Vector2(-300, 655)) < 180.0 or luck > 0.86:
+		elif p.y > 760.0 + 40.0 * groves.get_noise_2d(p.y, p.x) and p.y < 960.0 or p.distance_to(Vector2(-300, 655)) < 180.0 or luck > 0.86:
 			sets.pine.append(place(p, turn, size, 0.3))
 		else:
 			sets.broad.append(place(p, turn, size))
@@ -274,13 +274,13 @@ func _roadside(sets: Dictionary) -> void:
 			var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * rng.randf_range(11.5, 15.5)
 			if Map.zone(foot) != Map.LAND or lanes.any(func(line): return Map.line_distance(line, foot) < 7.5) or tops.any(func(line): return Map.line_distance(line, foot) < 12.0) or not clear(foot, 11.0, 0.0):
 				continue
-			var kind := "pink" if land.blossom(foot) > 0.3 or p.y > 500.0 and p.y < 760.0 else ("palm" if p.y < 96.0 else "broad")
+			var kind := "pink" if land.blossom(foot) > 0.3 or p.y > 500.0 and p.y < 760.0 else ("palm" if p.y < 96.0 or p.y > 960.0 and p.y < 1240.0 else "broad")
 			sets[kind].append(place(foot, rng.randf_range(-PI, PI), rng.randf_range(0.85, 1.35)))
 	# Copas grandes sobre la calzada: robles en el sur y cerezos en el norte.
 	for s in range(110, int(total) - 90, 9):
 		var p := Map.along(land.road, s)
 		var pink := p.y > 640.0
-		if p.y > 815.0 or p.y > 405.0 and not pink or not pink and s % 72 > 27:
+		if p.y > 815.0 and p.y < 1268.0 or p.y > Map.GOAL.y - 50.0 or p.y > 405.0 and not pink or not pink and s % 72 > 27:
 			continue
 		var ahead := (Map.along(land.road, s + 1) - p).normalized()
 		var side := 1.0 if s % 2 else -1.0
@@ -445,7 +445,7 @@ func _volcano() -> void:
 	# Encuentros de la lava con el río.
 	for p in [Vector2(98, 440), Vector2(-76, 630)]:
 		vents.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.3), Map.world(p, Map.probe(p).y)))
-	for p in [Vector2(238, 402), Vector2(262, 366), Vector2(246, 96), Vector2(186, 120), Vector2(152, 372), Vector2(292, 392)]:
+	for p in [Vector2(238, 402), Vector2(262, 366), Vector2(246, 96), Vector2(186, 120), Vector2(152, 372), Vector2(292, 392), Vector2(74, 1060), Vector2(28, 1128), Vector2(66, 1196)]:
 		vents.append(Transform3D(Basis.from_scale(Vector3.ONE * 0.09), Map.world(p, Map.probe(p).y)))
 	for i in 9:
 		_billow(Vector3(cos(i * 2.4) * 8.0, 0, sin(i * 2.4) * 8.0), Vector3(9, 7, 9), i / 9.0)
@@ -457,6 +457,11 @@ func _volcano() -> void:
 		var gap := Map.heat(q)
 		if gap > 0.8 and gap < 5.0 and Map.zone(q) == Map.LAND and Map.shore(q) > 4.0 and Map.bridge_at(q) < 0 and clear(q, 10.0, 7.0):
 			shards.append(place(q, rng.randf_range(-PI, PI), rng.randf_range(0.6, 1.5), 0.3))
+	for i in 260:
+		var q := Vector2(rng.randf_range(10, 100), rng.randf_range(1000, 1240))
+		var gap := Map.heat(q)
+		if gap > 0.8 and gap < 6.0 and Map.zone(q) == Map.LAND and clear(q, 12.0, 8.0):
+			shards.append(place(q, rng.randf_range(-PI, PI), rng.randf_range(0.6, 1.7), 0.3))
 	for k in 6:
 		var at := Vector3(cos(k * 1.6), 0, sin(k * 2.1)) * (0.4 + 0.24 * k)
 		model._pole(at, at + Vector3(0.3 * sin(k * 3.0), 2.7 - 0.32 * k, 0.24 * cos(k * 2.0)), 0.66 - 0.06 * k, 0.05, Color("2d2129").lerp(Color("5b3134"), 0.16 * k), 5)
@@ -528,7 +533,10 @@ func _arches() -> void:
 	var places := []
 	# Centro, rumbo de paso, media luz, altura y fondo.
 	for item in [[Vector2(-99, 473), -0.70, 22.0, 18.0, 26.0], [Vector2(-222, 555), 0.3, 20.0, 21.0, 32.0], [Vector2(207, 346), -0.4, 20.0, 21.0, 32.0], [Vector2(96, 378), 0.1, 21.0, 20.0, 30.0],
-			[Vector2(-372, 178), 0.5, 13.0, 17.0, 24.0], [Vector2(-168, -88), 0.0, 17.0, 20.0, 30.0], [Vector2(398, 470), 1.2, 15.0, 19.0, 26.0], [Vector2(-300, 930), 2.2, 18.0, 24.0, 32.0], [Vector2(170, 990), 1.8, 14.0, 18.0, 26.0],
+			[Vector2(-372, 178), 0.5, 13.0, 17.0, 24.0], [Vector2(-168, -88), 0.0, 17.0, 20.0, 30.0], [Vector2(398, 470), 1.2, 15.0, 19.0, 26.0], [Vector2(-300, 930), 2.2, 18.0, 24.0, 32.0], [Vector2(262, 984), 1.8, 14.0, 18.0, 26.0],
+			# Bahía de los Veleros: arcos en la ruta del agua, sobre el viaducto y mar adentro.
+			[Vector2(-41, 1096), -0.35, 13.0, 17.0, 24.0], [Vector2(-36, 1168), 0.18, 12.0, 15.0, 20.0], [Vector2(-73.5, 1142), 0.21, 15.5, 19.0, 34.0],
+			[Vector2(-156, 1098), 0.9, 17.0, 24.0, 28.0], [Vector2(-214, 1176), 1.7, 14.0, 20.0, 24.0], [Vector2(-226, 1010), 0.3, 19.0, 27.0, 32.0],
 			# Túnel de la cornisa, en tres bóvedas seguidas.
 			[Vector2(6.0, 833), -0.13, 12.5, 12.0, 30.0], [Vector2(4.7, 843), -0.10, 13.4, 13.5, 32.0], [Vector2(3.4, 853), -0.13, 12.6, 12.4, 30.0]]:
 		var level := Map.probe(item[0]).y
@@ -541,15 +549,15 @@ func _arches() -> void:
 func _sea_stacks() -> void:
 	var stacks := []
 	var reefs := []
-	for i in 900:
-		var p := Vector2(rng.randf_range(-440, 490), rng.randf_range(-130, 1010))
+	for i in 1500:
+		var p := Vector2(rng.randf_range(-440, 490), rng.randf_range(-130, Map.BOUNDS.end.y))
 		var shore := Map.shore(p)
-		if shore > -18.0 or p.y < 0.0 and absf(p.x) < 60.0 or p.distance_to(Vector2(-160, -50)) < 60.0:
+		if shore > -18.0 or p.y < 0.0 and absf(p.x) < 60.0 or p.distance_to(Vector2(-160, -50)) < 60.0 or not clear(p, 24.0, 17.0):
 			continue
-		if shore > -70.0 and stacks.size() < 34 and not stacks.any(func(t): return Vector2(t.origin.x, -t.origin.z).distance_to(p) < 42.0):
+		if shore > -70.0 and stacks.size() < 54 and not stacks.any(func(t): return Vector2(t.origin.x, -t.origin.z).distance_to(p) < 42.0):
 			var size := rng.randf_range(3.6, 9.5)
 			stacks.append(Transform3D(Basis(UP, rng.randf() * TAU) * Basis.from_scale(Vector3(size, size * rng.randf_range(0.8, 2.1), size)), Map.world(p, Map.SEA_Y)))
-		elif reefs.size() < 130:
+		elif reefs.size() < 210:
 			reefs.append(Transform3D(Basis(UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 2.6)), Map.world(p, Map.SEA_Y)))
 	for k in 5:
 		var out := Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (0.0 if k == 0 else 0.62)
@@ -614,11 +622,11 @@ func _archipelago() -> void:
 	var paint: ShaderMaterial = land.paint(land.ROCK.replace("vec3(0.12,0.36,0.12)", "vec3(0.10,0.42,0.22)").replace("vec3(0.48,0.66,0.16)", "vec3(0.56,0.78,0.22)").replace("smoothstep(0.42,0.75,", "smoothstep(0.16,0.44,"))
 	var center := Map.BOUNDS.get_center()
 	var places := [[], [], []]
-	for i in 34:
-		var tall := i >= 14
-		var turn := TAU * (i / 14.0 if not tall else (i - 14) / 20.0) + rng.randf_range(-0.12, 0.12)
+	for i in 48:
+		var tall := i >= 20
+		var turn := TAU * (i / 20.0 if not tall else (i - 20) / 28.0) + rng.randf_range(-0.12, 0.12)
 		var ray := Vector2.from_angle(turn)
-		var edge := minf(465.0 / maxf(absf(ray.x), 0.01), 565.0 / maxf(absf(ray.y), 0.01))
+		var edge := minf(465.0 / maxf(absf(ray.x), 0.01), Map.BOUNDS.size.y / 2.0 / maxf(absf(ray.y), 0.01))
 		var size := rng.randf_range(150, 240) if tall else rng.randf_range(48, 95)
 		var p := center + ray * (edge + size * 1.4 + (rng.randf_range(300, 430) if tall else rng.randf_range(30, 130)))
 		var high := size * (rng.randf_range(0.42, 0.68) if tall else rng.randf_range(0.34, 0.55))
@@ -704,7 +712,7 @@ func _viaduct(start: float, finish: float) -> void:
 				model._pole(a, a + UP * 9.0, 0.17, 0.11, CORAL, 6)
 				model._puff(a + UP * 9.1, Vector3.ONE * 0.26, SAND, 6)
 				masts[int(sign_x > 0.0)].append(a + UP * 8.8)
-				model._pole(a - UP * 9.0, a - UP * 1.2, 0.85, 0.7, STONE, 8)
+				model._pole(a - UP * 15.0, a - UP * 1.2, 0.95, 0.7, STONE, 8)
 	for k in masts[0].size():
 		_garland(masts[0][k], masts[1][k], 0.9, 17)
 		if k > 0:
@@ -825,7 +833,7 @@ func _towns() -> void:
 	if not swap("Puesto", stalls, 200.0):
 		stamp(stalls, false, 0.0, 200.0)
 	# Embarcadero del puerto, al este de la salida.
-	for item in [[Vector2(58, -34), Vector2(74, -98)], [Vector2(-34, -26), Vector2(-44, -80)], [Vector2(-318, 420), Vector2(-366, 404)]]:
+	for item in [[Vector2(58, -34), Vector2(74, -98)], [Vector2(-34, -26), Vector2(-44, -80)], [Vector2(-318, 420), Vector2(-366, 404)], [Vector2(-128, 1246), Vector2(-142, 1180)], [Vector2(232, 1140), Vector2(290, 1132)]]:
 		var a := Map.world(item[0], 0.75)
 		var b := Map.world(item[1], 0.75)
 		var axis := (b - a).normalized()
@@ -848,7 +856,7 @@ func _cherry_road() -> void:
 	var last := -99.0
 	for s in range(20, int(total) - 20, 3):
 		var p := Map.along(land.road, s)
-		if p.y < 590.0 or p.y > 812.0 or Map.spans().any(func(span): return s + 28 > span[0] - 4 and s + 28 < span[1] + 4):
+		if p.y < 590.0 or p.y > 812.0 and p.y < 1272.0 or p.y > 1455.0 or Map.spans().any(func(span): return s + 28 > span[0] - 4 and s + 28 < span[1] + 4):
 			continue
 		var ahead := (Map.along(land.road, s + 1.0) - p).normalized()
 		var heading := atan2(ahead.x, ahead.y)
@@ -907,9 +915,9 @@ func _crystals() -> void:
 func _fleet() -> void:
 	var groups := [[], [], [], []]
 	var count := 0
-	for i in 500:
-		var p := Vector2(rng.randf_range(-600, 660), rng.randf_range(-320, 1200))
-		if count >= 40 or Map.shore(p) > -46.0:
+	for i in 900:
+		var p := Vector2(rng.randf_range(-600, 660), rng.randf_range(-320, 1820)) if i % 4 else Vector2(rng.randf_range(-330, -90), rng.randf_range(960, 1240))
+		if count >= 62 or Map.shore(p) > -46.0:
 			continue
 		if groups.any(func(group): return group.any(func(t): return Vector2(t.origin.x, -t.origin.z).distance_to(p) < 70.0)):
 			continue
@@ -976,7 +984,7 @@ func _balloons() -> void:
 	balloons = Node3D.new()
 	land.add_child(balloons)
 	var tints := [CORAL, Color("18c8c0"), Color("ffad21"), Color("8a63d8")]
-	var spots := [Vector2(-62, 210), Vector2(58, 150), Vector2(-250, 380), Vector2(-20, 520), Vector2(210, 560), Vector2(96, 700), Vector2(-150, 790), Vector2(60, 905), Vector2(-90, 940), Vector2(260, 60)]
+	var spots := [Vector2(-62, 210), Vector2(58, 150), Vector2(-250, 380), Vector2(-20, 520), Vector2(210, 560), Vector2(96, 700), Vector2(-150, 790), Vector2(60, 905), Vector2(-90, 940), Vector2(260, 60), Vector2(-130, 1070), Vector2(62, 1140), Vector2(-60, 1300), Vector2(140, 1420), Vector2(-30, 1540)]
 	var shape := local_mesh("Globo")
 	for i in spots.size():
 		var p: Vector2 = spots[i]

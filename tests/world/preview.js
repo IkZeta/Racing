@@ -12,6 +12,7 @@ const look = (o, t, fov) => {
   const z = n(o.map((v, i) => v - t[i])), x = n(cross([0, 1, 0], z));
   return { o, x, y: cross(z, x), z, fov };
 };
+views.cabo = look([-420, 300, -820], [0, 0, -1240], 55);
 views.isla_sur = look([-120, 330, 420], [10, 0, -380], 58);
 views.isla_oeste = look([-820, 300, -300], [0, 0, -480], 50);
 views.isla_este = look([800, 260, -40], [80, 10, -420], 50);

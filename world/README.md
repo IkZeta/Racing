@@ -1,6 +1,6 @@
 # Mundo abierto
 
-El juego abre aquí. Hay una isla de unos 830 × 1.000 m con una salida, una meta y ningún paso obligatorio. Se puede ir en cualquier dirección. La columna de luz marca la meta.
+El juego abre aquí. Hay una isla de unos 830 × 1.600 m con una salida, una meta y ningún paso obligatorio. Se puede ir en cualquier dirección. La columna de luz marca la meta.
 
 ![Mapa con las rutas](../roadmap/capturas/mundo/mapa.png)
 
@@ -31,14 +31,19 @@ En el mapa se ve el modelo del corredor y se resaltan las rutas abiertas. Las fl
 | Centro | Pico Alba con cascadas a los dos lados, meseta con el pueblo y el mercado, puerta de roca y el macizo norte |
 | Oeste | Sierra nevada de unos 100 m, lago, cascadas y acantilados |
 | Norte | Cerezos sobre la calzada, pórticos rojos y una segunda colada que cruza la isla |
-| Final | Cornisa sobre una ensenada, túnel de roca y mirador de la meta, unos 25 m sobre la playa |
+| Mirador | Cornisa sobre una ensenada y túnel de roca, unos 25 m sobre la playa. Era la meta y ahora es la mitad del viaje |
+| Bahía | Bajada al mar, viaducto rojo con banderines y paso a nado bajo los arcos marinos |
+| Cabo norte | Subida entre cerezos y pórticos, grieta de lava, desfiladero de viento, dos macizos y la meta |
 | Mar | Bajíos, rompientes, farallones, arcos, veleros e islotes en el horizonte |
 
-Hay cuatro cables que se pueden usar y dos teleféricos decorativos. La carretera sube y baja con taludes, vallas y farolas.
+Hay cinco cables que se pueden usar y dos teleféricos decorativos. La carretera sube y baja con taludes, vallas y farolas.
 
 ![Volcán y colada](../roadmap/capturas/mundo/volcan.png)
-![Cornisa y túnel antes de la meta](../roadmap/capturas/mundo/cornisa.png)
+![Cornisa y túnel antes del mirador](../roadmap/capturas/mundo/cornisa.png)
 ![Sobrevolando la meseta](../roadmap/capturas/mundo/meseta.png)
+![Bahía y viaducto](../roadmap/capturas/mundo/bahia.png)
+![Cabo norte](../roadmap/capturas/mundo/cabo.png)
+![Grieta de lava del cabo](../roadmap/capturas/mundo/grieta.png)
 
 Estas vistas se dibujan en la CPU con `tests/world/preview.js` a partir de la geometría del juego. Muestran forma, escala y composición. La bola naranja marca al corredor. No incluyen las hojas, los corredores, los reflejos ni los shaders.
 
@@ -50,7 +55,7 @@ No hay una ruta por especie de la salida a la meta. La isla es una red de tramos
 - **Lava.** Una colada va del volcán al mar y otra rama llega hasta el río. La grieta del nordeste cruza hacia el oeste y termina en el otro brazo. Donde se encuentran con el agua hay vapor y una costra de basalto que cualquiera puede pisar.
 - **Carretera.** Pasa por viaductos sobre el agua y la lava. La acompañan seis senderos con calzadas de piedra.
 
-La prueba cuenta 42 cruces entre elementos fuera de los nudos y 9 nudos con tres elementos o más.
+La prueba cuenta 55 cruces entre elementos fuera de los nudos y 13 nudos con tres elementos o más.
 
 | Ruta | Quién entra | Corredores desde la salida |
 |---|---|---|
@@ -65,14 +70,17 @@ La prueba cuenta 42 cruces entre elementos fuera de los nudos y 9 nudos con tres
 
 Se sale en forma juvenil. Al ser adulto, el segundo tipo abre otra ruta: vendaval para Brasa y Cala, río para Chispa y lava para Sombra y Cobre. Los tipos son los de `affinities.gd`.
 
-La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras. Se puede cruzar el río o la lava por las calzadas de piedra sin usar el elemento. La especialidad de surf de la Costa del Faro por sí sola no abre el río.
+La carretera mide 1.786 m, 767 más que en Pre10. Puedes salir al campo y reincorporarte cuando quieras. Se puede cruzar el río o la lava por las calzadas de piedra sin usar el elemento. La especialidad de surf de la Costa del Faro por sí sola no abre el río.
 
 ## Reglas
 
 - Quien no es del tipo no entra: resbala por el borde y ve el motivo. Si cae dentro desde el aire, vuelve al último suelo firme y pierde 1,2 s.
 - **Vuelo.** Impulso despega y aterriza, Salto sube y Freno baja. Dura 11 s en juvenil y 14 s en adulta, y se recarga en 5 s en el suelo. El aro dorado de cada montaña devuelve aire. Se puede cruzar cualquier cumbre, con un techo de 130 m.
 - **Túnel.** Impulso entra y sale. Atraviesa montañas, crestas y rocas, pero no el río ni la lava. Bajo la montaña no se puede salir. Sin aire se avanza más despacio.
-- **Copas.** Hay tres arboledas: robles del sur, atajo de la curva del pueblo y cerezos del norte. La seta rosa lanza a la primera copa. En cada una se rebota hacia la siguiente y solo hay que apuntar. La última da impulso. Quien se desvía cae al suelo sin castigo, salvo que debajo haya agua o lava que no pueda pisar.
+- **Copas.** Hay cuatro arboledas: robles del sur, atajo de la curva del pueblo, cerezos del norte y cerezos del cabo. La seta rosa lanza a la primera copa. En cada una se rebota hacia la siguiente y solo hay que apuntar. La última da impulso. Quien se desvía cae al suelo sin castigo, salvo que debajo haya agua o lava que no pueda pisar.
+- **Derrape.** Freno, giro y acelerador a la vez. Las chispas y el indicador del HUD muestran la carga. A los 0,55 s da un miniturbo de 0,55 s y a los 1,15 s uno de 1,15 s. Se cobra al soltar.
+- **Rebufo.** Correr pegado a la espalda de un rival, entre 3 y 15 m, da 2,6 m/s más a partir de 0,8 s.
+- **Pirueta.** Un segundo Salto en el aire hace una voltereta. Si se aterriza bien, premia con 0,7 s de impulso. Se puede repetir a los 5 s.
 - **Ráfaga y Bloqueo.** Ráfaga apunta al rival más cercano que tengas delante, hasta 30 m (Ocaso, 42). El aviso dura 0,7 s. Se evita bloqueando, girando o saltando fuera de la trayectoria, o bajo tierra. Usan `world/combat.gd`, con las mismas recargas y ventajas de tipo que tenía el circuito.
 - **Cable.** Impulso cerca del cable engancha en el sentido de la marcha. Impulso o Salto suelta.
 - Casas, molinos y faros cortan el paso. Se rodean o se sobrevuelan. El resto del decorado no choca.
@@ -86,6 +94,7 @@ La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras
 - `sim.gd`: reglas a 60 pasos por segundo, sin nodos. `pilot.gd`: rivales, con las mismas órdenes que una persona. Calculan lo que falta hasta la meta desde cada nudo y eligen el siguiente tramo. La dificultad cambia cuánto se equivocan.
 - `scenery.gd`: terreno, agua, lava, carretera y objetos. `landscape.gd`: materiales, cielo y grupos repetidos. `props.gd`: vegetación, volcán, cascadas, puentes, pueblos y barcos.
 - `screen.gd` y `world.gd`: HUD y escena.
+- `score.gd`: música y efectos de la isla. Tres pistas de 38,4 s suenan a la vez y sube o baja cada una según la carrera. Los sonidos son originales y se generan con `node audio/isla/compose.js`.
 - `sheet.gd`: ficha del jugador. Divide la distancia a la meta en tres sectores y guarda su tiempo y su ruta principal, la velocidad máxima, los orbes, las copas seguidas y los adelantamientos mantenidos medio segundo.
 
 No modifica `race.gd`, ni las carreras, récords o repeticiones de la Costa del Faro.
@@ -94,13 +103,15 @@ No modifica `race.gd`, ni las carreras, récords o repeticiones de la Costa del 
 
 `tests/world_test.gd` comprueba las reglas y `tests/world_scene_test.gd` la escena. `tests/world/bench.gd` mide tiempos. Un corredor en solitario, en difícil, que prefiere un elemento y lo alterna con los demás. Si lo abren varias especies, se indica el intervalo:
 
-| Túnel | Río | Cielo | Vendaval | Corriente | Lava | Solo carretera |
-|---|---|---|---|---|---|---|
-| 36,6–40,9 s | 38,0 s | 38,0 s | 38,0–40,6 s | 39,2 s | 40,1 s | 41,6 s |
+| Vendaval | Túnel | Río | Lava | Copas | Cielo | Corriente | Solo carretera |
+|---|---|---|---|---|---|---|---|
+| 61,3–65,8 s | 61,3–64,6 s | 62,4 s | 63,8–66,6 s | 63,6–68,5 s | 64,8 s | 67,1–67,4 s | 71,0 s |
 
-Cambian de terreno entre 2 y 7 veces por carrera. Con su mejor combinación, las doce especies mejoran el tiempo de la carretera.
+Cambian de terreno entre 6 y 12 veces por carrera. Con su mejor combinación, las doce especies mejoran el tiempo de la carretera.
 
-En las doce primeras semillas por dificultad llegaron los doce corredores en las 36 carreras. Los tiempos redondeados fueron de 40 a 54 s en fácil, de 39 a 43 s en normal y de 37 a 41 s en difícil.
+En las doce primeras semillas por dificultad llegaron los doce corredores en las 36 carreras. Los tiempos redondeados fueron de 67 a 85 s en fácil, de 63 a 75 s en normal y de 61 a 72 s en difícil. En Pre10 una carrera duraba unos 40 s.
+
+`tests/world_feel_test.gd` comprueba el derrape, el rebufo, la pirueta, la música y las reacciones del cuerpo y la cámara.
 
 Para revisar el paisaje sin ventana ni GPU: `godot --headless --audio-driver Dummy --script tests/world/dump.gd` y después `node tests/world/preview.js build/isla.bin build/ [vista ...]`. También cuenta los triángulos y grupos a la vista.
 
@@ -108,10 +119,11 @@ La prueba `tests/island_road_test.gd` recorre cada metro de calzada a cinco dist
 
 ## Límites
 
-- Sin ataques ni bloqueo, repeticiones, contrarreloj ni LAN en este modo.
+- Sin repeticiones, contrarreloj ni LAN en este modo.
 - Falta revisar la isla con GPU: materiales, espuma, humo, reflejos y fluidez. En las vistas de prueba hay de 49.000 a 360.000 triángulos y de 67 a 440 grupos, sin contar las hojas ni la pasada del reflejo.
-- La escena tarda unos 3 s en construirse sin ventana en el equipo de desarrollo.
+- La escena tarda unos 3 s en construirse sin ventana en el equipo de desarrollo, con 2,1 millones de triángulos en total. La rejilla descarta por bloques los segmentos lejanos y pasó de 5,4 a 1,2 s.
+- La música y los efectos solo se han medido (picos y nivel medio). Falta escucharlos.
 - El decorado se ha guiado por las notas de `roadmap/referencia.md`. El vídeo privado no estaba accesible en esta sesión.
 - Los árboles, los farallones, los arcos, el túnel de la cornisa y las torres no chocan.
-- Victorias en doce semillas: en normal, Cobre 4 y Brote, Chispa, Sombra y Loto 2 cada una. En difícil, Loto 5, Brote 4, Sombra 2 y Brasa 1. En fácil ganan casi siempre Cobre y Chispa (11 de 12).
+- Victorias en doce semillas: en normal, Brasa 4, Cala y Nube 3 y Sombra 2. En difícil, Brasa y Cala 4, Sombra 3 y Brote 1. En fácil, Cobre 6, Cala 3, Brasa 2 y Chispa 1. Brasa, Nube y Sombra suman 16 de las 24 carreras en normal y difícil.
 - El HUD avisa de los dos próximos desvíos: nombre, metros y si hace falta evolucionar.

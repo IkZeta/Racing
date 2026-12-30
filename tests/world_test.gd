@@ -52,7 +52,7 @@ func _relief() -> void:
 	# Es una isla: mar en todo el borde y tierra en las dos puntas de la carrera.
 	for i in 72:
 		var ray := Vector2.from_angle(TAU * i / 72.0)
-		check(Map.zone(Vector2(20, 445) + ray * 640.0) == Map.WATER, "mar alrededor, %d" % i)
+		check(Map.zone(Vector2(20, 740) + ray * Vector2(520.0, 900.0)) == Map.WATER, "mar alrededor, %d" % i)
 	check(Map.shore(Map.START) > 30.0 and Map.shore(Map.GOAL) > 30.0, "salida y meta en tierra")
 	# Montañas, volcán con cráter y desnivel entre la playa y la meta.
 	var tops := range(4).map(func(i): return Map.PEAKS[i][3].map(func(top): return Map.probe(top[0]).y).max())
@@ -62,7 +62,7 @@ func _relief() -> void:
 	var low := INF
 	var high := -INF
 	for x in range(-240, 260, 12):
-		for y in range(60, 860, 12):
+		for y in range(60, 1500, 12):
 			var spot := Map.probe(Vector2(x, y))
 			if int(spot.x) == Map.LAND:
 				low = minf(low, spot.y)
@@ -90,6 +90,12 @@ func _relief() -> void:
 		if Map.probe(p).y > 20.0:
 			ledge = minf(ledge, Map.shore(p))
 	check(ledge > 10.0 and ledge < 30.0, "cornisa a %.1f m del mar" % ledge)
+	# Circuito largo, con un viaducto de más de 100 m sobre la bahía abierta al mar.
+	check(Map.length_of(road) > 1600.0, "carretera de %.0f m" % Map.length_of(road))
+	var bay := 0
+	for s in ceili(Map.length_of(road)):
+		bay += int(Map.shore(Map.along(road, s)) < 0.0)
+	check(bay > 100, "viaducto de la bahía: %d m sobre el mar" % bay)
 	# Los edificios están en tierra, lejos de las rutas, y tienen cuerpo.
 	check(Map.solids().size() > 45, "construcciones: %d" % Map.solids().size())
 	for item in Map.solids():
@@ -105,7 +111,7 @@ func _relief() -> void:
 	drive(sim, 2.0)
 	check(not Map.built_at(sim.racers[0].pos, sim.racers[0].y), "quien cae dentro puede salir")
 	# Los cables libran el terreno en todo el recorrido.
-	check(Map.wires().size() == 4, "cuatro cables")
+	check(Map.wires().size() == 5, "cinco cables")
 	for index in Map.wires().size():
 		for s in range(0, int(Map.wire_length(index)), 3):
 			var q := Map.wire_point(index, s)
@@ -309,7 +315,7 @@ func _same_seed() -> void:
 		one.step()
 		two.step()
 	check(one.racers == two.racers, "misma semilla, misma carrera")
-	while one.elapsed < 100.0 and one.racers.any(func(r): return r.finish == 0.0):
+	while one.elapsed < 150.0 and one.racers.any(func(r): return r.finish == 0.0):
 		one.step()
 	check(one.racers.all(func(r): return r.finish > 0.0), "los doce llegan en fácil")
 	var ranks := range(12).map(func(i): return one.rank_of(i))

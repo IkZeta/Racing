@@ -151,7 +151,11 @@ func run() -> void:
 	check(not game.surge.shell.visible and not game.surge.sparks.visible, "la evolución termina sola")
 	await view(3, "plaza", Vector2(-62, 436), -1.0, {})
 	check(not game.scenery._tunnel.visible, "sin galería fuera del túnel")
-	await view(9, "meta", Vector2(20, 800), -0.25, {"stage": 2})
+	await view(9, "meta", Vector2(48, 1460), -0.85, {"stage": 2})
+	await view(1, "bahia", Vector2(-34, 1046), -0.62, {})
+	await view(2, "arcos", Vector2(-24, 1060), -0.35, {"y": game.Map.SEA_Y})
+	await view(4, "grieta", Vector2(50, 1050), 0.2, {})
+	await view(3, "cabo", Vector2(98, 1342), 0.4, {"drift": 1.0, "slide": 1.2})
 
 	hero = game.race.racers[0]
 	hero.pos = game.Map.GOAL - Vector2(0, 17)

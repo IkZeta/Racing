@@ -21,7 +21,7 @@ func run() -> void:
 	var calls := 0
 	var triangles := 0
 	# Un fotograma de cada tres pasos: recorre la isla entera en poco tiempo.
-	while hero.finish == 0.0 and game.race.elapsed < 80.0:
+	while hero.finish == 0.0 and game.race.elapsed < 130.0:
 		for k in 3:
 			game.race.step()
 		game.clock += 0.05

@@ -11,7 +11,7 @@ const EFFORT := [0.88, 0.95, 1.0]
 const ATTACK := [0.05, 0.1, 0.18]
 const DEFEND := [0.2, 0.4, 0.6]
 const REACT := [0.4, 0.3, 0.2]
-const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 23.0, "dig": 22.0, "leaf": 22.8}
+const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 22.0, "dig": 22.0, "leaf": 22.8}
 
 
 static func begin(r: Dictionary, level: int, race_seed: int) -> Dictionary:

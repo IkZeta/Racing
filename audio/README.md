@@ -37,3 +37,7 @@ Hay cuatro voces como máximo, sin importar cuántos corredores haya cerca. Con 
 - Un rival suena igual por la izquierda que por la derecha. Quedan fuera el panorama estéreo y el efecto Doppler.
 
 `tests/speed_audio_test.gd` comprueba las ondas, los niveles, la pausa, el silencio y una carrera de doce en la escena principal.
+
+## Isla
+
+`audio/isla/` contiene tres pistas de música sincronizadas y 21 efectos originales. Se generan con `node audio/isla/compose.js`, sin muestras de terceros. `world/score.gd` los reproduce y mezcla. El volumen se cambia en Ajustes > Sonido > Música. Falta escucharlos: solo se han medido picos y nivel medio.

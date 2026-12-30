@@ -11,6 +11,12 @@ const Wake = preload("res://travel_wake.gd")
 const Effects = preload("res://effects.gd")
 const Controls = preload("res://controls.gd")
 const Combat = preload("res://world/combat.gd")
+const SpeedMix = preload("res://audio/speed_mix.gd")
+const Score = preload("res://world/score.gd")
+# Escala que suben los orbes recogidos seguidos, en semitonos.
+const CHIME := [0, 2, 4, 7, 9, 12]
+const CHIME_GAP := 3.0
+const FLIP := 0.55
 const RUNNER_SCALE := 0.9
 # Cámara por medio: distancia, altura y punto de mira.
 const SHOTS := {"": [0.0, 0.0, 0.0], "water": [0.5, -0.45, 0.1], "air": [1.5, 0.35, -0.5], "wire": [1.0, 0.2, -0.3], "dig": [0.0, 0.1, 0.55]}
@@ -30,7 +36,8 @@ var camera := Camera3D.new()
 # settings.gd espera estos nodos en la escena que configura.
 var track = self
 var _clouds := Node3D.new()
-var speed_mix := Node.new()
+var speed_mix := SpeedMix.new()
+var score := Score.new()
 var actors := []
 var wakes := []
 var foams := []
@@ -54,6 +61,13 @@ var evolution_age := 9.0
 var camera_bank := 0.0
 var shot := Vector3.ZERO
 var shake := 0.0
+# Tacto: inclinación y muelle de cada corredor, bajada de cámara, parón del golpe y cadenas.
+var feel := []
+var dip := 0.0
+var hold := 0.0
+var pass_age := 9.0
+var chime := 0
+var chime_age := 9.0
 var show_pad := false
 var show_map := false
 var stick_latched := false
@@ -69,6 +83,7 @@ func _ready() -> void:
 	_light()
 	add_child(_clouds)
 	add_child(speed_mix)
+	add_child(score)
 	add_child(scenery)
 	scenery.build(race.items)
 	scenery.landscape.light(scenery,_clouds)
@@ -88,6 +103,7 @@ func _ready() -> void:
 	add_child(effects)
 	# Solo los sonidos y destellos: los objetos los dibuja scenery.gd.
 	effects.build(null, {"items": []}, RUNNER_SCALE)
+	score.dress(effects)
 	add_child(camera)
 	camera.far = 1500.0
 	camera.current = true
@@ -96,6 +112,7 @@ func _ready() -> void:
 	ui.game = self
 	overlay.add_child(ui)
 	settings.setup(self)
+	score.plug()
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	restart("title")
 
@@ -163,6 +180,12 @@ func restart(state: String) -> void:
 	evolution_age = 9.0
 	camera_bank = 0.0
 	shake = 0.0
+	dip = 0.0
+	hold = 0.0
+	pass_age = 9.0
+	chime_age = 9.0
+	feel = range(12).map(func(_i): return {"pitch": 0.0, "squash": 0.0, "pull": 0.0, "flip": 0.0, "yaw": 0.0})
+	speed_mix.stop()
 	effects.stop_audio()
 	effects.clear_fx()
 	if state == "count":
@@ -218,6 +241,7 @@ func _pause() -> void:
 	resume_phase = phase
 	phase = "paused"
 	_clear_controls()
+	speed_mix.stop()
 	effects.stop_audio()
 
 
@@ -362,7 +386,12 @@ func command() -> Dictionary:
 		order.rise = controls.pressed("jump", held, pad_buttons)
 		order.dive = brake
 	elif brake:
-		order.throttle = 0.0
+		# Freno con giro y acelerador: derrape. Freno solo: frenar.
+		var hero: Dictionary = race.racers[0]
+		if order.throttle > 0.2 and hero.mode == "" and (hero.drift != 0.0 or absf(order.steer) > 0.3 and hero.speed > Sim.DRIFT_SPEED):
+			order.dive = true
+		else:
+			order.throttle = 0.0
 	return order
 
 
@@ -371,7 +400,15 @@ func _physics_process(dt: float) -> void:
 		settings.tick()
 		return
 	ui.queue_redraw()
+	var hero: Dictionary = race.racers[0]
+	var racing := phase == "racing"
+	score.update(phase, Score.tension(hero, race.rank_of(0), race.remaining(hero)) if racing else 0.0, racing and hero.mode == "dig",
+		clampf(hero.speed / 30.0, 0.1, 1.0) if racing and hero.drift != 0.0 else 0.0, effects.muted, dt)
 	if phase == "paused":
+		return
+	# Parón de tres fotogramas al recibir o dar un golpe.
+	if hold > 0.0 and racing:
+		hold -= dt
 		return
 	clock += dt
 	message_left -= dt
@@ -399,8 +436,13 @@ func advance(orders: Dictionary) -> void:
 	if orders.has(0) and orders[0].get("attack", false) and hero.attack_cd == 0.0 and Combat.target(race.racers, 0) < 0:
 		notify("Sin rival a tiro")
 	race.step(orders)
+	var passes: int = sheet.passes
 	var split: Dictionary = sheet.follow(race)
+	if sheet.passes > passes and hero.finish == 0.0:
+		pass_age = 0.0
+		effects.sound("pass")
 	if split and hero.finish == 0.0:
+		effects.sound("sector")
 		notify("Sector %d    %.2f s    %s" % [sheet.sectors.size(), split.time, Map.ROUTES[split.route].name])
 	if energy < 100.0 and hero.energy >= 100.0:
 		notify("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
@@ -408,6 +450,7 @@ func advance(orders: Dictionary) -> void:
 		impulse_age = 0.0
 	for event in race.events:
 		var mine: bool = event.source == 0
+		_react(event)
 		if mine or event.target == 0 or (event.kind in ["dash", "evolve", "attack", "strike", "block", "dodge"] \
 				and actors[race.racers[event.source].character].visible and actors[race.racers[event.target].character].visible):
 			var shown: Dictionary = event.duplicate()
@@ -434,6 +477,18 @@ func advance(orders: Dictionary) -> void:
 				effects.sound("evolve")
 				evolution_age = 0.0
 			"spring": effects.sound("jump")
+			"pickup":
+				chime = mini(chime + 1, CHIME.size() - 1) if chime_age < CHIME_GAP else 0
+				chime_age = 0.0
+				effects.sfx.pickup.pitch_scale = pow(2.0, CHIME[chime] / 12.0)
+				effects.sound("pickup")
+			"turbo":
+				effects.sound("turbo" + event.note)
+				if event.note == "2":
+					notify("¡Miniturbo!")
+			"stick":
+				notify("¡Pirueta!")
+				effects.sound("stick")
 			"canopy":
 				notify("Copas  " + event.note)
 				var ends: bool = event.note.get_slice(" / ", 0) == event.note.get_slice(" / ", 1)
@@ -446,6 +501,22 @@ func advance(orders: Dictionary) -> void:
 			_: effects.sound(event.kind)
 
 
+# Respuesta del cuerpo a saltos y caídas. Vale para los doce.
+func _react(event: Dictionary) -> void:
+	var r: Dictionary = race.racers[event.source]
+	var body: Dictionary = feel[event.source]
+	match event.kind:
+		"jump", "spring", "canopy": body.pull = 2.8
+		"trick": body.flip = FLIP
+		"land":
+			var power := clampf(r.impact / 18.0, 0.4, 1.4)
+			body.pull = -5.5 * power
+			if event.source == 0:
+				dip = 0.32 * power
+				var wet: bool = Map.zone(r.pos, r.y) == Map.WATER
+				surge.thud(Map.world(r.pos, r.y + 0.05), Color("dffbff") if wet else Color("e2d3b0"), power)
+
+
 func _fight(event: Dictionary) -> void:
 	if event.source != 0 and event.target != 0:
 		return
@@ -456,6 +527,7 @@ func _fight(event: Dictionary) -> void:
 		"strike":
 			notify("¡%s te alcanza!" % rival if event.target == 0 else "¡Alcanzas a %s!" % rival)
 			effects.sound("hit")
+			hold = 0.05
 			if event.target == 0:
 				shake = 1.0
 		"block":
@@ -471,6 +543,9 @@ func update_view(dt: float) -> void:
 	impulse_age += dt
 	evolution_age += dt
 	shake = maxf(0.0, shake - dt * 3.0)
+	pass_age += dt
+	chime_age += dt
+	dip = lerpf(dip, 0.0, 1.0 - exp(-7.0 * dt))
 	var rush: float = clampf(hero.boost * 2.0, 0.0, 1.0) if phase == "racing" else 0.0
 	rush_mix = lerpf(rush_mix, rush, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else rush
 	_follow(hero, dt)
@@ -488,7 +563,7 @@ func update_view(dt: float) -> void:
 			if (body-focus).dot(camera.position-focus) > 0.0:
 				shown = gap > 1.7 and body.distance_to(camera.position) > 4.0
 		actor.set_opacity(1.0 if shown else 0.0)
-		var spot := Map.probe(r.pos)
+		var spot := Map.probe(r.pos, false, r.y)
 		shadows[i].visible = shown and r.mode != "dig" and r.y - spot.y < 30.0
 		shadows[i].position = Map.world(r.pos, spot.y + 0.115)
 		if not shown:
@@ -496,7 +571,10 @@ func update_view(dt: float) -> void:
 			foams[i].hide()
 			continue
 		actor.position = Map.world(r.pos, r.y + 0.03)
-		actor.rotation = Vector3(0, -r.heading - r.steer * 0.26, 0)
+		var body: Dictionary = feel[i]
+		_flex(body, r, dt)
+		actor.scale = Vector3.ONE * RUNNER_SCALE
+		actor.rotation = Vector3(body.pitch, -r.heading - r.steer * 0.26 - body.yaw, 0)
 		if phase == "title":
 			actor.rotation.y = -0.24 + 0.12*sin(clock*0.9)
 		actor.pose(clock + i * 0.21, r.speed, r.airborne, r.steer, r.stage, r.boost > 0.0, r.stun > 0.0)
@@ -512,11 +590,15 @@ func update_view(dt: float) -> void:
 			foams[i].rotation.y = -r.heading
 			foams[i].mesh.material.set_shader_parameter("flow", clock * 9.0)
 		wakes[i].draw_travel("" if foams[i].visible else wake if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
+		if phase != "title":
+			_stretch(actor, body)
 		if i == 0:
 			_sounds(r, style, route, dt)
 	effects.sync({"items": []}, clock, dt, phase)
 	scenery.refresh(hero, clock, dt)
 	surge.evolve(evolution_age, actors[hero.character].position, colors[0])
+	surge.skid(int(hero.slide >= Sim.DRIFT_LEVELS[0]) + int(hero.slide >= Sim.DRIFT_LEVELS[1]), hero.drift if phase == "racing" else 0.0, Map.world(hero.pos, hero.y), hero.heading, clock)
+	surge.settle(dt)
 	# Hojas sueltas a gran velocidad, y más entre las copas o los cerezos.
 	var pink := Scenery.Landscape.blossom(hero.pos)
 	var leafy := 0.0
@@ -524,6 +606,37 @@ func update_view(dt: float) -> void:
 		leafy = maxf(1.0 if hero.hop > 0 else 0.0, maxf(pink * 0.8, rush_mix * 0.5))
 	drifting = move_toward(drifting, leafy, dt * 2.0) if dt > 0.0 else leafy
 	surge.drift(drifting, actors[hero.character].position, hero.heading, hero.speed, clock, pink > 0.3 or hero.pos.y > 430.0)
+
+
+# Inclina el cuerpo con la cuesta, lo cruza al derrapar y mueve el muelle de las caídas.
+func _flex(body: Dictionary, r: Dictionary, dt: float) -> void:
+	var slope := 0.0
+	if r.mode == "" and not r.airborne and phase != "title":
+		var ahead := Map.direction(r.heading) * 1.3
+		slope = atan2(Map.probe(r.pos + ahead, false, r.y).y - Map.probe(r.pos - ahead, false, r.y).y, 2.6)
+	elif r.airborne:
+		slope = clampf(r.vertical * 0.016, -0.32, 0.26)
+	var blend := 1.0 - exp(-11.0 * dt) if dt > 0.0 else 1.0
+	body.pitch = lerpf(body.pitch, clampf(slope, -0.45, 0.45), blend)
+	body.yaw = lerpf(body.yaw, r.drift * 0.5, blend)
+	body.flip = maxf(0.0, body.flip - dt)
+	# Pasos cortos para que el muelle no dependa de los fotogramas.
+	var steps := ceili(dt * 120.0)
+	for k in steps:
+		body.pull += (-430.0 * body.squash - 24.0 * body.pull) * dt / steps
+		body.squash = clampf(body.squash + body.pull * dt / steps, -0.24, 0.2)
+
+
+# Aplasta o estira sin cambiar el volumen y da la vuelta completa alrededor del pecho.
+func _stretch(actor: Node3D, body: Dictionary) -> void:
+	if body.flip > 0.0:
+		var turn := smoothstep(0.0, 1.0, 1.0 - body.flip / FLIP) * TAU
+		var chest := Vector3.UP * 0.8
+		var upright := actor.basis.orthonormalized()
+		actor.rotate_object_local(Vector3.RIGHT, -turn)
+		actor.position += upright * chest - actor.basis.orthonormalized() * chest
+	var thin: float = 1.0 - 0.5 * body.squash
+	actor.scale = Vector3(thin, 1.0 + body.squash, thin) * RUNNER_SCALE
 
 
 # Animación y estela para cada forma de moverse.
@@ -543,7 +656,20 @@ func _sounds(r: Dictionary, style: String, route: String, dt: float) -> void:
 		"lane": 10.0 if style == "water" else 0.0, "travel_left": 1.0 if style in ["air", "dig", "wire"] else 0.0,
 		"wire": {"lane": 0.0} if style == "wire" else {},
 	}
-	effects.ambience({"lava": "volcano", "wind": "cherry", "dig": "cave"}.get(route, "coast"), twin, dt, phase)
+	var zone: String = {"lava": "volcano", "wind": "cherry", "dig": "cave"}.get(route, "coast")
+	if speed_mix.muted != effects.muted:
+		speed_mix.muted = effects.muted
+	# Los rivales, con su distancia por delante y de lado respecto al rumbo propio.
+	twin.distance = 0.0
+	twin.boost = r.boost
+	var way := Map.direction(r.heading)
+	var pack := [twin]
+	for other in race.racers.slice(1):
+		var to: Vector2 = other.pos - r.pos
+		if to.length() < 14.0:
+			pack.append({"finish": other.finish, "speed": other.speed, "distance": to.dot(way), "lane": twin.lane + to.cross(way)})
+	speed_mix.update(pack, zone, dt, phase)
+	effects.ambience(zone, twin, dt, phase)
 
 
 func _follow(hero: Dictionary, dt: float) -> void:
@@ -561,13 +687,13 @@ func _follow(hero: Dictionary, dt: float) -> void:
 	shot = shot.lerp(wanted, 1.0 - exp(-3.5 * dt)) if dt > 0.0 else wanted
 	# Al evolucionar, la cámara rodea a la criatura y vuelve detrás.
 	var orbit: float = sin(PI * clampf(evolution_age / 1.3, 0.0, 1.0)) * settings.values.zoom
-	var ahead := Map.direction(follow + 0.75 * orbit)
+	var ahead := Map.direction(follow + 0.75 * orbit - 0.12 * feel[0].yaw)
 	var back: float = 5.6 + (settings.values.distance - 1) * 0.8 + shot.x - 1.3 * orbit
 	var from: Vector2 = hero.pos - ahead * back
-	var y: float = hero.y + 2.2 + shot.y - 0.5 * orbit
+	var y: float = hero.y + 2.2 + shot.y - 0.5 * orbit - dip * settings.values.zoom
 	if not near:
 		y += (1.0-smoothstep(0.0,12.0,hero.speed))*0.72
-		y = maxf(y, Map.probe(from).y + 1.2)
+		y = maxf(y, Map.probe(from, false, hero.y).y + 1.2)
 	camera.position = Map.world(from, y)
 	camera.look_at(Map.world(hero.pos + ahead * 7.0, hero.y + 0.65 + shot.z + 0.5 * orbit))
 	var bank: float = -hero.steer * (0.075 if style in ["air", "water"] else 0.03) * smoothstep(4.0, 20.0, hero.speed) * settings.values.roll

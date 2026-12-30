@@ -8,7 +8,8 @@ const VIEWS := {
 	"ribera": [Vector2(-135,303),Vector2(-150,350)],
 	"cruce": [Vector2(-50,468),Vector2(60,470)],
 	"cerezos": [Vector2(134,552),Vector2(132,600)],
-	"meta": [Vector2(10,836),Vector2(0,880)],
+	"meta": [Vector2(40,1467),Vector2(0,1500)],
+	"bahia": [Vector2(-34,1046),Vector2(-80,1110)],
 }
 
 func verify_road() -> void:
@@ -29,7 +30,7 @@ func verify_road() -> void:
 		var hero: Dictionary = sim.racers[0]
 		sim.racers = [hero]
 		var index := 1
-		while hero.finish == 0.0 and sim.elapsed < 75:
+		while hero.finish == 0.0 and sim.elapsed < 120:
 			while index < road.size()-1 and hero.pos.distance_to(road[index]) < 9.0:
 				index += 1
 			var turn := wrapf(Map.bearing(hero.pos,road[index])-hero.heading,-PI,PI)

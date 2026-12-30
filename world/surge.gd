@@ -6,6 +6,9 @@ const SECONDS := 1.3
 const BREAK := 0.62
 const SPARKS := 44
 const LEAVES := 46
+const GRIT := 26
+const DUST := 16
+const DUST_TIME := 0.5
 
 const SHELL := """
 shader_type spatial;
@@ -84,6 +87,11 @@ void fragment() {
 var shell := MeshInstance3D.new()
 var sparks := MultiMeshInstance3D.new()
 var leaves := MultiMeshInstance3D.new()
+var grit := MultiMeshInstance3D.new()
+var dust := MultiMeshInstance3D.new()
+var _dust_age := 9.0
+var _dust_power := 1.0
+var _dust_tint := Color.WHITE
 var _skin := ShaderMaterial.new()
 var _ways := PackedVector3Array()
 var _spots := PackedVector3Array()
@@ -109,6 +117,15 @@ func _init() -> void:
 	var leaf := QuadMesh.new()
 	leaf.size = Vector2(0.17, 0.11)
 	_cloud(leaves, leaf, LEAVES)
+	var chip := BoxMesh.new()
+	chip.size = Vector3(0.07, 0.07, 0.34)
+	_cloud(grit, chip, GRIT)
+	var puff := SphereMesh.new()
+	puff.radial_segments = 7
+	puff.rings = 4
+	puff.radius = 0.3
+	puff.height = 0.6
+	_cloud(dust, puff, DUST)
 	for i in SPARKS:
 		_ways.append(Vector3(_rng.randfn(), _rng.randfn() + 0.35, _rng.randfn()).normalized() * _rng.randf_range(3.0, 8.5))
 	for i in LEAVES:
@@ -176,6 +193,45 @@ func evolve(age: float, at: Vector3, tint: Color) -> void:
 			var basis := Basis(_ways[i].normalized(), i + t * 9.0).scaled(Vector3.ONE * (1.25 - gone))
 			sparks.multimesh.set_instance_transform(i, Transform3D(basis, where))
 			sparks.multimesh.set_instance_color(i, [tint, Color("fff1b0"), Color("c79bff")][i % 3])
+
+
+# Chispas a los pies durante el derrape. El color sube con la carga: blanco, azul y naranja.
+func skid(level: int, side: float, at: Vector3, heading: float, clock: float) -> void:
+	grit.visible = side != 0.0
+	if not grit.visible:
+		return
+	grit.position = at
+	grit.rotation = Vector3(0, -heading, 0)
+	var tint: Color = [Color("fff6d8"), Color("4fd8ff"), Color("ff8a2a")][level]
+	for i in GRIT:
+		var t := fposmod(i * 0.381 + clock * (3.2 + 0.05 * i), 1.0)
+		var foot := -0.36 if i % 2 else 0.36
+		var where := Vector3(foot - side * t * (0.6 + 0.09 * (i % 7)), 0.08 + sin(PI * t) * (0.2 + 0.07 * (i % 5) + 0.12 * level), 0.35 + t * (1.5 + 0.12 * (i % 6)))
+		var aim := Basis.looking_at(Vector3(side * 0.7, 0.35 - t, -1.6).normalized())
+		grit.multimesh.set_instance_transform(i, Transform3D(aim.scaled(Vector3.ONE * ((1.0 + 0.35 * level) * (1.0 - t) + 0.01)), where))
+		grit.multimesh.set_instance_color(i, tint.lerp(Color.WHITE, 0.5 * float(i % 3 == 0)))
+
+
+# Corona de polvo o de agua al caer. Se expande y se deshace sola.
+func thud(at: Vector3, tint: Color, power: float) -> void:
+	dust.position = at
+	_dust_age = 0.0
+	_dust_tint = tint
+	_dust_power = power
+
+
+func settle(dt: float) -> void:
+	_dust_age += dt
+	dust.visible = _dust_age < DUST_TIME
+	if not dust.visible:
+		return
+	var u := _dust_age / DUST_TIME
+	for i in DUST:
+		var way := Vector2.from_angle(TAU * i / DUST + 0.4 * sin(i * 5.0))
+		var out := (0.35 + 1.9 * sqrt(u)) * _dust_power * (0.8 + 0.2 * sin(i * 3.0))
+		var size := (0.35 + 0.9 * sqrt(u)) * (1.0 - u) * _dust_power + 0.01
+		dust.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(way.x * out, 0.12 + 0.5 * u * (0.6 + 0.4 * sin(i * 7.0)), way.y * out)))
+		dust.multimesh.set_instance_color(i, _dust_tint)
 
 
 # amount: fracción de hojas a la vista. Vienen de delante y pasan junto al corredor.

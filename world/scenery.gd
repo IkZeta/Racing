@@ -5,7 +5,7 @@ var landscape := Landscape.new()
 const Map = preload("res://world/map.gd")
 const BOLD = preload("res://fonts/OpenSans-ExtraBoldItalic.ttf")
 const CHUNK := 40
-const WIND_LINES := 110
+const WIND_LINES := 150
 
 var minimap: ImageTexture
 var _items := []
@@ -215,7 +215,7 @@ func _sea() -> void:
 			for k in [0, 1, 2, 2, 1, 3]:
 				tool.add_index(used[cell[k]])
 	var inner := Rect2(Map.ORIGIN, Vector2(Map.COLS, Map.ROWS) * Map.CELL)
-	var outer := Rect2(-1900, -1500, 3900, 3900)
+	var outer := Rect2(-1900, -1500, 3900, 4700)
 	var next := used.size()
 	for area in [Rect2(outer.position, Vector2(outer.size.x, inner.position.y - outer.position.y)),
 			Rect2(Vector2(outer.position.x, inner.end.y), Vector2(outer.size.x, outer.end.y - inner.end.y)),
@@ -239,7 +239,7 @@ func _roads() -> void:
 		_ribbon(line, 4.5, func(p): return Map.probe(p).y + 0.07, mat)
 	var road := Map.highway()
 	road.insert(0,Vector2(0,-6))
-	road.append(Vector2(0,908))
+	road.append(Map.GOAL + Vector2(0,28))
 	var asphalt := landscape.paint(Landscape.Daylight.ASPHALT)
 	asphalt.set_shader_parameter("highway", true)
 	var surface := _ribbon(road,6.4,func(p): return Map.probe(p).y + 0.085,asphalt,true)
@@ -315,6 +315,7 @@ func _gates() -> void:
 		doors.append(at)
 		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" else Map.ROUTES[leg[0]].name, 4.6, 6.0)
 	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
+	_arch(Map.MIRADOR + Vector2(3, 14), 0.2, Color("38b6ff"), "BAHÍA", 11.0, 9.0)
 	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META", 13.0, 10.0)
 	# Columna de luz visible desde todo el mapa.
 	var beam := CylinderMesh.new()
@@ -432,7 +433,7 @@ func refresh(hero: Dictionary, clock: float, dt: float) -> void:
 		if root.visible and root.get_child_count() == 1 and _rings.has(i) == false:
 			root.get_child(0).rotation.y = clock * 2.0
 	for i in WIND_LINES:
-		var path: PackedVector2Array = _paths[i % 2]
+		var path: PackedVector2Array = _paths[i % _paths.size()]
 		var total := Map.length_of(path)
 		var s := fmod(i * 37.7 + clock * (26.0 + i % 7), total - 1.0)
 		var p := Map.along(path, s)

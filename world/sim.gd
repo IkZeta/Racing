@@ -28,7 +28,7 @@ const DRAFT_TIME := 0.8
 const DRAFT_SPEED := 2.6
 const TRICK_COOLDOWN := 5.0
 # Velocidad en el terreno propio. En tierra no hay ventaja.
-const PACE := {"land": 1.0, "water": 1.20, "lava": 1.23, "wind": 1.20, "air": 0.94, "dig": 0.86, "leaf": 1.1}
+const PACE := {"land": 1.0, "water": 1.20, "lava": 1.23, "wind": 1.20, "air": 0.90, "dig": 0.86, "leaf": 1.1}
 
 var racers := []
 var items := Map.items()

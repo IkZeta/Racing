@@ -63,7 +63,7 @@ const LAVAS := [
 const CANYONS := [
 	[Vector2(-10, 222), Vector2(-62, 282), Vector2(-38, 335), Vector2(-68, 398)],
 	[Vector2(98, 512), Vector2(130, 560), Vector2(92, 618), Vector2(120, 672)],
-	[Vector2(2, 1284), Vector2(-14, 1322), Vector2(24, 1362), Vector2(2, 1402), Vector2(16, 1436)],
+	[Vector2(2, 1284), Vector2(-22, 1318), Vector2(32, 1354), Vector2(-14, 1394), Vector2(20, 1436)],
 ]
 const CABLES := [
 	[Vector2(45, 70), Vector2(150, 130), Vector2(165, 270), Vector2(70, 380), Vector2(-20, 420)],
@@ -188,12 +188,12 @@ const LEGS := [
 	["water", [Vector2(20, 975), Vector2(-14, 1040), Vector2(-46, 1110), Vector2(-32, 1180), Vector2(0, 1250)]],
 	["water", [Vector2(0, 1250), Vector2(-66, 1272), Vector2(-91, 1345), Vector2(-66, 1412), Vector2(-28, 1449), GOAL]],
 	["lava", [Vector2(20, 975), Vector2(45, 1030), Vector2(59, 1092), Vector2(50, 1160), Vector2(36, 1212), Vector2(0, 1250)]],
-	["wind", [Vector2(0, 1250), Vector2(2, 1284), Vector2(-13, 1322), Vector2(22, 1362), Vector2(3, 1402), Vector2(16, 1436), GOAL]],
+	["wind", [Vector2(0, 1250), Vector2(2, 1284), Vector2(-20, 1319), Vector2(27, 1354), Vector2(-9, 1394), Vector2(18, 1434), GOAL]],
 	["wire", [Vector2(20, 975), Vector2(28, 996), Vector2(14, 1258), Vector2(0, 1250)]],
 	["air", [Vector2(0, 1250), Vector2(4, 1300), Vector2(10, 1366), GOAL]],
 	["air", [MIRADOR, Vector2(30, 960), Vector2(26, 1110), Vector2(0, 1250)]],
 	["dig", [Vector2(0, 1250), Vector2(-12, 1310), Vector2(26, 1425), GOAL]],
-	["leaf", [Vector2(105, 1355), Vector2(99, 1374), Vector2(92, 1393), Vector2(84, 1412), Vector2(74, 1429), Vector2(60, 1443), Vector2(46, 1456), Vector2(32, 1469), Vector2(18, 1482), GOAL]],
+	["leaf", [Vector2(105, 1355), Vector2(102.5, 1375), Vector2(92, 1393), Vector2(84, 1412), Vector2(74, 1429), Vector2(60, 1443), Vector2(46, 1456), Vector2(32, 1469), Vector2(18, 1482), GOAL]],
 ]
 
 static var _rivers := RIVERS.map(func(item): return smooth(item[1]))
@@ -347,14 +347,44 @@ static func grade(s: float, north: float) -> float:
 
 
 # Distancia a la orilla más próxima de una red y cota de su superficie.
-static func _flow(network: Array, lines: Array, p: Vector2, molten := false) -> Vector2:
+static func _flow(network: Array, lines: Array, near: Array, p: Vector2, molten := false) -> Vector2:
 	var best := Vector2(999.0, 0.0)
 	for i in lines.size():
-		var near := nearest(lines[i], p)
-		if near.x - network[i][0] < best.x:
-			best = Vector2(near.x - network[i][0], near.z)
+		var spot := _closest(lines[i], near[i], p)
+		if spot.x - network[i][0] < best.x:
+			best = Vector2(spot.x - network[i][0], spot.y)
 	# La grieta de la bahía queda en alto. El agua del norte baja hasta el mar.
 	return Vector2(best.x, ramp(best.y) - 0.6 if molten and best.y > MIRADOR.y else level(best.y))
+
+
+# Segmentos que pueden ser el más cercano a algún punto a menos de reach de c.
+static func _cull(line: PackedVector2Array, c: Vector2, reach: float) -> PackedInt32Array:
+	var gaps := PackedFloat32Array()
+	var best := INF
+	for i in line.size() - 1:
+		var gap := c.distance_to(Geometry2D.get_closest_point_to_segment(c, line[i], line[i + 1]))
+		gaps.append(gap)
+		best = minf(best, gap)
+	var near := PackedInt32Array()
+	for i in gaps.size():
+		if gaps[i] <= best + 2.0 * reach + 0.1:
+			near.append(i)
+	return near
+
+
+# Distancia, coordenada norte y segmento más cercano entre los elegidos por _cull.
+static func _closest(line: PackedVector2Array, near: PackedInt32Array, p: Vector2) -> Vector3:
+	var best := INF
+	var north := 0.0
+	var index := 0
+	for i in near:
+		var q := Geometry2D.get_closest_point_to_segment(p, line[i], line[i + 1])
+		var gap := p.distance_squared_to(q)
+		if gap < best:
+			best = gap
+			north = q.y
+			index = i
+	return Vector3(sqrt(best), north, index)
 
 
 # Cumbres del macizo i en p, con aristas y cárcavas. edge vale 0 en el pie.
@@ -378,29 +408,35 @@ static func _massif(i: int, p: Vector2, edge: float) -> float:
 
 
 # Una esquina de la rejilla, con los nueve campos en el orden de _survey_all.
-static func _survey(p: Vector2) -> PackedFloat32Array:
-	var coast := line_distance(_coast, p)
+# near trae los segmentos cercanos de cada línea para el bloque que contiene p.
+static func _survey(p: Vector2, near: Dictionary) -> PackedFloat32Array:
+	var coast := _closest(_coast, near.coast, p).x
 	if not Geometry2D.is_point_in_polygon(p, _coast):
 		coast = -coast
 	# Calas y salientes menores, salvo en la playa de la salida.
 	coast += 11.0 * _hills.get_noise_2d(p.x * 2.4 - 300.0, p.y * 2.4) * smoothstep(60.0, 120.0, p.distance_to(START))
-	var water := _flow(RIVERS, _rivers, p)
+	var water := _flow(RIVERS, _rivers, near.rivers, p)
 	water.x = minf(water.x, p.distance_to(Vector2(LAKE.x, LAKE.y)) - LAKE.z)
 	# Las cascadas caen en una poza.
 	for i in [3, 4]:
 		water.x = minf(water.x, p.distance_to(RIVERS[i][1][0]) - 11.0)
-	var fire := _flow(LAVAS, _lavas, p, true)
+	var fire := _flow(LAVAS, _lavas, near.lavas, p, true)
 	# La colada se apaga antes del agua y deja un paso de basalto.
 	fire.x = maxf(fire.x, 7.0 - water.x)
 	var channel := minf(water.x, fire.x)
 	var fluid := water.y if water.x < fire.x else fire.y
-	var way := nearest(_road, p)
-	var gorge: float = _canyons.map(func(line): return line_distance(line, p)).min() - WIND_HALF
+	var way := _closest(_road, near.road, p)
+	var bend := int(way.z)
+	var metre: float = near.metres[bend] + _road[bend].distance_to(Geometry2D.get_closest_point_to_segment(p, _road[bend], _road[bend + 1]))
+	var gorge := INF
+	for i in _canyons.size():
+		gorge = minf(gorge, _closest(_canyons[i], near.canyons[i], p).x)
+	gorge -= WIND_HALF
 
 	# Colinas, más suaves junto a las rutas de tierra y en las explanadas.
 	var trail := 999.0
-	for line in _trails:
-		trail = minf(trail, line_distance(line, p))
+	for i in _trails.size():
+		trail = minf(trail, _closest(_trails[i], near.trails[i], p).x)
 	var calm := smoothstep(22.0, 75.0, p.distance_to(START)) * smoothstep(20.0, 70.0, minf(p.distance_to(GOAL), p.distance_to(MIRADOR)))
 	calm *= smoothstep(30.0, 90.0, p.distance_to(Vector2(-30, 470))) * smoothstep(0.0, 34.0, gorge)
 	calm *= lerpf(0.34, 1.0, smoothstep(6.0, 30.0, trail))
@@ -423,7 +459,7 @@ static func _survey(p: Vector2) -> PackedFloat32Array:
 	ground += relief * smoothstep(0.0, 14.0, gorge) * smoothstep(-1.0, 9.0, channel)
 
 	# Explanación y taludes de la carretera.
-	var road := grade(way.y, way.z)
+	var road := grade(metre, way.y)
 	if rock > 0.0:
 		ground = lerpf(road, ground, smoothstep(9.5, 33.0, way.x))
 	if channel < 0.0:
@@ -458,15 +494,28 @@ static func _survey_all() -> void:
 	_crags.frequency = 0.026
 	_crags.fractal_type = FastNoiseLite.FRACTAL_RIDGED
 	_crags.fractal_octaves = 3
-	# Una fila por tarea. Cada tarea escribe solo su resultado.
+	var metres := [0.0]
+	for i in _road.size() - 1:
+		metres.append(metres[-1] + _road[i].distance_to(_road[i + 1]))
+	# Una franja de ocho filas por tarea, en bloques de 8 × 8 esquinas.
+	# Cada tarea escribe solo sus filas.
 	var rows := []
 	rows.resize(ROWS + 1)
-	var measure := func(y: int) -> void:
-		var row := PackedFloat32Array()
-		for x in COLS + 1:
-			row.append_array(_survey(ORIGIN + Vector2(x, y) * CELL))
-		rows[y] = row
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(measure, ROWS + 1, -1, true))
+	var measure := func(band: int) -> void:
+		var strip := []
+		for y in range(band * 8, mini(band * 8 + 8, ROWS + 1)):
+			strip.append(PackedFloat32Array())
+		for left in range(0, COLS + 1, 8):
+			var c := ORIGIN + Vector2(left + 3.5, band * 8 + 3.5) * CELL
+			var cull := func(line): return _cull(line, c, 3.5 * CELL * sqrt(2.0))
+			var near := {coast = cull.call(_coast), road = cull.call(_road), metres = metres, rivers = _rivers.map(cull),
+				lavas = _lavas.map(cull), canyons = _canyons.map(cull), trails = _trails.map(cull)}
+			for k in strip.size():
+				for x in range(left, mini(left + 8, COLS + 1)):
+					strip[k].append_array(_survey(ORIGIN + Vector2(x, band * 8 + k) * CELL, near))
+		for k in strip.size():
+			rows[band * 8 + k] = strip[k]
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(measure, ceili((ROWS + 1) / 8.0), -1, true))
 	var fields := []
 	for k in 9:
 		var field := PackedFloat32Array()
@@ -684,13 +733,17 @@ static func solids() -> Array:
 		_raise_solid(spot[0], spot[1], rng.randf_range(-PI, PI), lanes)
 	# Pueblo de la plaza, puerto, aldea del lago, caserío de los cerezos y mirador.
 	for town in [[Vector2(-25, 478), Vector2(105, 66), 26], [Vector2(62, 12), Vector2(58, 40), 9],
-			[Vector2(-112, 672), Vector2(40, 70), 8], [Vector2(176, 742), Vector2(66, 60), 9], [Vector2(62, 885), Vector2(62, 48), 7]]:
+			[Vector2(-112, 672), Vector2(40, 70), 8], [Vector2(176, 742), Vector2(66, 60), 9], [Vector2(62, 885), Vector2(62, 48), 7],
+			# Puerto de la bahía, aldea del río y miradores del cabo.
+			[Vector2(108, 1220), Vector2(40, 34), 6], [Vector2(-105, 1470), Vector2(44, 46), 7], [Vector2(120, 1470), Vector2(48, 44), 7]]:
 		var built := 0
 		for n in 260:
 			if built == town[2]:
 				break
 			var at: Vector2 = town[0] + Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * town[1]
 			built += int(_raise_solid("house", at, bearing(at, along(_road, nearest(_road, at).y)), lanes))
+	for spot in [["lighthouse", Vector2(222, 1176)], ["lighthouse", Vector2(-146, 1290)], ["lighthouse", Vector2(34, 1546)], ["mill", Vector2(-134, 1390)], ["mill", Vector2(150, 1540)], ["mill", Vector2(206, 1240)], ["mill", Vector2(96, 1140)]]:
+		_raise_solid(spot[0], spot[1], rng.randf_range(-PI, PI), lanes)
 	return _solids
 
 

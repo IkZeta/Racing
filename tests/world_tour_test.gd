@@ -19,7 +19,7 @@ func run() -> void:
 		var ticks := 0
 		var lost := 0
 		var buried := 0
-		while hero.finish == 0.0 and ticks < 60 * 70:
+		while hero.finish == 0.0 and ticks < 60 * 120:
 			game.clock += 1.0 / 60
 			game.advance({})
 			game.update_view(1.0 / 60)
@@ -27,7 +27,7 @@ func run() -> void:
 			var body: Vector3 = game.actors[id].position + Vector3.UP
 			lost += int(not game.camera.is_position_in_frustum(body))
 			var eye: Vector3 = game.camera.position
-			buried += int(hero.mode != "dig" and eye.y < game.Map.probe(Vector2(eye.x, -eye.z)).y + 0.2)
+			buried += int(hero.mode != "dig" and eye.y < game.Map.probe(Vector2(eye.x, -eye.z), false, hero.y).y + 0.2)
 			if ticks % 96 == 0:
 				game.ui.queue_redraw()
 				await process_frame

@@ -75,7 +75,7 @@ func world_title():
 	var id: int = game.selected
 	var open := Map.routes_for(id, 1)
 	var later := Map.routes_for(id, 2)
-	var area := Rect2(124, 89, 424, 536)
+	var area := Rect2(202, 70, 290, 580)
 	world_map(area, open, true)
 	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "META", 19, SUN, SPEED, 6)
 	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA", 17, AQUA, SPEED, 6)
@@ -109,7 +109,8 @@ func world_dashboard():
 	_flare(p)
 	speedometer(p)
 	plate(922, 26, 144, 82)
-	center(980, 82, "%d.º" % sim.rank_of(0), 42, SUN)
+	# El puesto crece un instante al adelantar.
+	center(980, 82, "%d.º" % sim.rank_of(0), 42 + roundi(16.0 * (1.0 - smoothstep(0.0, 0.5, game.pass_age))), WHITE if game.pass_age < 0.16 else SUN)
 	text_at(1017, 84, "/12", 17)
 	plate(1065, 26, 186, 82)
 	center(1158, 58, timer(sim.elapsed), 21, AQUA)
@@ -127,9 +128,11 @@ func world_dashboard():
 	ability(1014, "jump", "SUBIR" if p.mode == "air" else "SALTO", 0, 1, WHITE)
 	if game.phase == "racing":
 		_aim(p)
+		_charge(p)
 	if game.phase == "count":
 		center(640, 258, str(ceili(game.pending)), 114, SUN, SPEED, 18)
 		center(640, 526, "Elige tu ruta. Mantén %s para correr" % key_of("run"), 25, WHITE, BOLD, 7)
+		center(640, 560, "%s girando: derrape y miniturbo      %s en el aire: pirueta" % [key_of("brake"), key_of("jump")], 18, AQUA, BOLD, 6)
 	elif not p.incoming.is_empty():
 		_warning(p)
 	elif game.message_left > 0.0:
@@ -169,10 +172,14 @@ func _flare(p):
 					var high := (54.0 - 15.0 * layer) * power * beat * (1.0 if k % 2 else 0.68)
 					var lean := 0.24 if kind == Map.Affinity.FIRE else 0.42
 					var base := 82.0
-					draw_colored_polygon(PackedVector2Array([
-						at + Vector2.from_angle(a - 0.17) * base, at + Vector2.from_angle(a + lean * 0.35) * (base + high * 0.62),
-						at + Vector2.from_angle(a + lean) * (base + high + 2.0), at + Vector2.from_angle(a + 0.17) * base]),
-						Color(tones[layer], power * 0.9))
+					# Dos triángulos: con la llama casi apagada el cuadrilátero se cruza y no se puede triangular.
+					var shoulder := at + Vector2.from_angle(a + lean * 0.35) * (base + high * 0.62)
+					var foot := at + Vector2.from_angle(a + 0.17) * base
+					var tint := PackedColorArray([Color(tones[layer], power * 0.9)])
+					tint.resize(3)
+					tint.fill(tint[0])
+					for third in [at + Vector2.from_angle(a - 0.17) * base, at + Vector2.from_angle(a + lean) * (base + high + 2.0)]:
+						draw_primitive(PackedVector2Array([third, shoulder, foot]), tint, PackedVector2Array())
 
 
 func _gloom(power: float):
@@ -202,6 +209,21 @@ func _burst(u: float, p):
 	for k in 26:
 		var ray := Vector2.from_angle(k * 2.4)
 		draw_line(at + ray * radius * 0.45, at + ray * radius * (0.75 + 0.12 * sin(k * 5.0)), Color(tint, 0.6 * (1.0 - u)), 3.0, true)
+
+
+# Carga del derrape junto al corredor y rebufo de quien va delante.
+func _charge(p):
+	if p.drift != 0.0:
+		var level := int(p.slide >= Sim.DRIFT_LEVELS[0]) + int(p.slide >= Sim.DRIFT_LEVELS[1])
+		var tint: Color = [WHITE, Color("4fd8ff"), Color("ff8a2a")][level]
+		var at: Vector2 = game.camera.unproject_position(hero_node().position + Vector3.UP * 0.9) + Vector2(-96.0 * p.drift, 0)
+		draw_arc(at, 23, 0, TAU, 40, INK, 9, true)
+		draw_arc(at, 23, -PI / 2, -PI / 2 + TAU * clampf(p.slide / Sim.DRIFT_LEVELS[1], 0.02, 1.0), 40, tint, 5, true)
+	if p.draft > 0.2:
+		var full: bool = p.draft >= Sim.DRAFT_TIME
+		center(640, 600, "¡REBUFO!" if full else "REBUFO", 18, SUN if full else WHITE, SPEED, 6)
+		draw_rect(Rect2(580, 608, 120, 5), INK)
+		draw_rect(Rect2(580, 608, 120.0 * clampf(p.draft / Sim.DRAFT_TIME, 0.0, 1.0), 5), SUN if full else AQUA)
 
 
 # Rival al que apunta Ráfaga.
@@ -295,7 +317,7 @@ func _compass(p):
 
 
 func _minimap(sim, p):
-	var area := Rect2(1073, 126, 174, 220)
+	var area := Rect2(1105, 122, 110, 220)
 	world_map(area, Sim.routes(p))
 	for i in range(11, -1, -1):
 		var r: Dictionary = sim.racers[i]

@@ -298,7 +298,7 @@ func follow(camera: Camera3D, hero: Dictionary, clock: float) -> void:
 	dome.position = camera.position
 	dome.rotation.y = clock*0.0025
 	if mirror:
-		var ground := Map.probe(hero.pos).y
+		var ground := Map.probe(hero.pos, false, hero.y).y
 		var strength := 1.0-smoothstep(4.0,20.0,absf(hero.y-ground))
 		mirror.follow(camera,Plane(UP,ground),0.0 if hero.mode == "dig" else strength)
 
@@ -308,9 +308,10 @@ static func ash(p: Vector2, hot: float) -> float:
 	return maxf(1.0 - smoothstep(6.0, 34.0, hot), 1.0 - smoothstep(112.0, 158.0, p.distance_to(Map.VOLCANO)))
 
 
-# Bosque de cerezos en el tramo norte de la carretera.
+# Bosques de cerezos: el tramo norte de la isla y la última curva del cabo.
 static func blossom(p: Vector2) -> float:
-	return smoothstep(-70.0, -25.0, p.x) * smoothstep(590.0, 625.0, p.y) * (1.0 - smoothstep(815.0, 860.0, p.y)) * (1.0 - smoothstep(190.0, 235.0, p.x))
+	var cape := smoothstep(18.0, 50.0, p.x) * (1.0 - smoothstep(125.0, 160.0, p.x)) * smoothstep(1262.0, 1290.0, p.y) * (1.0 - smoothstep(1462.0, 1492.0, p.y))
+	return cape if p.y > 1000.0 else smoothstep(-70.0, -25.0, p.x) * smoothstep(590.0, 625.0, p.y) * (1.0 - smoothstep(815.0, 860.0, p.y)) * (1.0 - smoothstep(190.0, 235.0, p.x))
 
 
 # Repite una malla en grupos de 120 m para descartar los que no se ven.

@@ -26,7 +26,8 @@ func hop(id: int, grove: Dictionary, line: Array, lost := -1) -> Dictionary:
 			log.hops += int(event.kind == "canopy")
 			log.rescues += int(event.kind == "rescue")
 			log.note = event.note if event.kind == "canopy" else log.note
-		if log.hops > 0 and not r.airborne:
+		# La última arboleda termina en la propia meta.
+		if log.hops > 0 and (not r.airborne or r.finish > 0.0):
 			log.landed = true
 			break
 	log.end = r.pos
@@ -35,7 +36,7 @@ func hop(id: int, grove: Dictionary, line: Array, lost := -1) -> Dictionary:
 
 func run() -> void:
 	var legs := Map.LEGS.filter(func(leg): return leg[0] == "leaf")
-	check(legs.size() == 3 and Map.canopies().size() == 3, "tres arboledas")
+	check(legs.size() == 4 and Map.canopies().size() == 4, "cuatro arboledas")
 	for n in legs.size():
 		var grove: Dictionary = Map.canopies()[n]
 		var line: Array = legs[n][1]
@@ -54,7 +55,7 @@ func run() -> void:
 	var used := 0
 	for n in 3:
 		var sim := Sim.new(n, 2, n + 3)
-		while sim.elapsed < 90.0 and sim.racers.any(func(r): return r.finish == 0.0):
+		while sim.elapsed < 150.0 and sim.racers.any(func(r): return r.finish == 0.0):
 			sim.step()
 		check(sim.racers.all(func(r): return r.finish > 0.0), "todos terminan")
 		used += sim.racers.filter(func(r): return r.used.has("leaf")).size()
