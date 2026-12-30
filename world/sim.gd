@@ -1,10 +1,11 @@
 extends RefCounted
 # Carrera en el mundo abierto: de la salida a la meta por donde permita el tipo.
-# Paso fijo y sin nodos, igual que race.gd. No usa vueltas ni carriles.
+# Paso fijo y sin nodos. Un estado y las mismas órdenes dan siempre la misma carrera.
 const Map = preload("res://world/map.gd")
 const Species = preload("res://species.gd")
 const Pilot = preload("res://world/pilot.gd")
 const Combat = preload("res://world/combat.gd")
+const State = preload("res://world/state.gd")
 
 const TICK := 1.0 / 60.0
 const TURN := 1.9
@@ -34,11 +35,14 @@ var racers := []
 var items := Map.items()
 var events := []
 var elapsed := 0.0
+var tick := 0
+var rng_seed := 0
 var difficulty := 1
 
 
 func _init(selected := 0, level := 1, race_seed := 0) -> void:
 	difficulty = clampi(level, 0, 2)
+	rng_seed = race_seed
 	for i in 12:
 		var at := Map.START + Vector2((i % 4 - 1.5) * 4.0, -4.0 * floorf(i / 4.0))
 		var r := {
@@ -69,6 +73,42 @@ func step(orders: Dictionary = {}) -> void:
 		_advance(i, r, order)
 		Combat.resolve(self, i, order.get("block", false))
 	elapsed += TICK
+	tick += 1
+
+
+# Avance aproximado y barato para predecir en red: solo se simulan los puestos de keep
+# y los demás siguen su rumbo hasta que llegue el siguiente estado.
+func coast(orders: Dictionary, keep: Array) -> void:
+	events.clear()
+	for i in racers.size():
+		var r: Dictionary = racers[i]
+		if r.finish > 0.0:
+			continue
+		if i in keep:
+			_advance(i, r, Species.clean_order(orders.get(i, {})))
+			Combat.resolve(self, i, orders.get(i, {}).get("block", false))
+		elif r.mode == "wire":
+			_ride(i, r)
+		else:
+			r.pos += Map.direction(r.heading) * r.speed * TICK
+	elapsed += TICK
+	tick += 1
+
+
+func snapshot() -> Dictionary:
+	return State.pack(self)
+
+
+func restore(data: Variant) -> bool:
+	return State.unpack(self, data)
+
+
+# Deja solo al puesto 0. Quien ha terminado no se mueve ni puede ser objetivo.
+static func solo(character: int) -> RefCounted:
+	var sim = new(character)
+	for i in range(1, sim.racers.size()):
+		sim.racers[i].finish = TICK
+	return sim
 
 
 func _event(kind: String, i: int, note := "", target := -1) -> void:

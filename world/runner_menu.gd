@@ -13,6 +13,15 @@ const PREVIOUS := Rect2(772, 104, 48, 48)
 const NEXT := Rect2(832, 104, 48, 48)
 const LEVELS := Rect2(120, 650, 330, 48)
 const START := Rect2(884, 647, 276, 52)
+const MODE := Rect2(566, 647, 304, 52)
+# Nombre, explicación y texto del botón de cada modo.
+const MODES := {
+	"race": ["Carrera", "Doce corredores hasta la meta", "Correr"],
+	"trial": ["Contrarreloj", "Solo, contra tu mejor marca", "Correr"],
+	"practice": ["Práctica", "Aprende cada habilidad", "Entrar"],
+	"lan": ["Sala LAN", "Dos jugadores en la misma red", "Entrar"],
+	"replay": ["Repeticiones", "Vuelve a ver tus carreras", "Ver"],
+}
 const DEEP := Color("061d38")
 const RIM := Color("7dc5e6")
 const PAPER := Color("effaff")
@@ -34,7 +43,9 @@ static func neighbor(id: int, step: Vector2i) -> int:
 
 static func click(game, point: Vector2) -> void:
 	if START.has_point(point):
-		game.restart("count")
+		game.begin()
+	elif MODE.has_point(point):
+		game.set_mode(-1 if point.x < MODE.get_center().x else 1)
 	elif EXIT.has_point(point):
 		game.back_from_title()
 	elif MAP_BUTTON.has_point(point):
@@ -61,7 +72,7 @@ static func paint(ui) -> void:
 	if not game.show_map:
 		ui.cached("roster", true, func(): _roster(ui._pieces.roster.node), true)
 		ui.cached("selection", game.selected, func(): _selection(ui._pieces.selection.node, game.selected))
-	ui.cached("menu_bar", [game.show_pad, game.difficulty, game.show_map],
+	ui.cached("menu_bar", [game.show_pad, game.difficulty, game.show_map, game.mode, game.selected if game.mode == "trial" else -1],
 		func(): _bar(ui._pieces.menu_bar.node))
 
 
@@ -110,16 +121,21 @@ static func _bar(ui) -> void:
 		ui.center(level(i).get_center().x, 680, Hud.LEVELS[i], 16, DEEP if active else Hud.WHITE)
 	ui.text_at(466, 669, "LB / RB" if pad else "Q / E", 15, Hud.AQUA, Hud.BOLD, 3)
 	ui.text_at(466, 690, "Dificultad", 15, Hud.WHITE, Hud.BOLD, 3)
-	var help := "%s  Acelerar    %s  Impulso    %s  Evolucionar" % [ui.key_of("run"), ui.key_of("dash"), ui.key_of("evolve")]
-	if game.show_map:
-		help = "%s  Impulso    %s  Subir    %s  Bajar" % [ui.key_of("dash"), ui.key_of("jump"), ui.key_of("brake")]
-	ui.center(712, 669, "En carrera", 15, Hud.AQUA, Hud.BOLD, 3)
-	ui.center(712, 690, help, ui.fit(help, 15, 304), PAPER, Hud.BOLD, 4)
+	_box(ui, MODE, DEEP, 24, Hud.AQUA, 2)
+	var about: String = MODES[game.mode][1]
+	if game.mode == "trial" and game.trial.peek(game.selected) > 0.0:
+		about = "Récord de %s   %s" % [Hud.NAMES[game.selected], ui.timer(game.trial.peek(game.selected))]
+	ui.center(MODE.get_center().x, 670, MODES[game.mode][0], 21, Hud.SUN)
+	ui.center(MODE.get_center().x, 690, about, ui.fit(about, 14, 232), PAPER, Hud.BOLD)
+	ui.center(MODE.position.x + 21, 684, "‹", 32, Hud.SUN)
+	ui.center(MODE.end.x - 21, 684, "›", 32, Hud.SUN)
+	var help := "X  Modo        BACK  Controles        L3  Ajustes" if pad else "T  Modo        O  Controles        F2  Ajustes        M  Sonido"
+	ui.center(640, 714, help, 13, PAPER, Hud.BOLD, 3)
 	_box(ui, Rect2(START.position + Vector2.DOWN * 4, START.size), Color("e48226"), 26)
 	_box(ui, START, Hud.SUN, 26, Color("fff7a4"), 2)
 	_box(ui, Rect2(899, 657, 72, 32), DEEP, 16)
 	ui.center(935, 679, "A" if pad else "ENTER", 16)
-	ui.center(1044, 682, "Correr", 27, DEEP)
+	ui.center(1044, 682, MODES[game.mode][2], 27, DEEP)
 	for x in [1107, 1119]:
 		ui.draw_polyline([Vector2(x, 665), Vector2(x + 8, 673), Vector2(x, 681)], DEEP, 5, true)
 

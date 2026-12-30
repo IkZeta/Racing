@@ -6,6 +6,7 @@ const Combat = preload("res://world/combat.gd")
 const Surge = preload("res://world/surge.gd")
 const Menu = preload("res://world/runner_menu.gd")
 const DETOUR := 130.0
+const REPLAY := Rect2(460, 604, 360, 62)
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "leaf", "land"]
 
 
@@ -111,9 +112,12 @@ func world_dashboard():
 	_flare(p)
 	speedometer(p)
 	plate(922, 26, 144, 82)
-	# El puesto crece un instante al adelantar.
-	center(980, 82, "%d.º" % sim.rank_of(0), 42 + roundi(16.0 * (1.0 - smoothstep(0.0, 0.5, game.pass_age))), WHITE if game.pass_age < 0.16 else SUN)
-	text_at(1017, 84, "/12", 17)
+	if game.mode == "trial":
+		_gap()
+	else:
+		# El puesto crece un instante al adelantar.
+		center(980, 82, "%d.º" % sim.rank_of(0), 42 + roundi(16.0 * (1.0 - smoothstep(0.0, 0.5, game.pass_age))), WHITE if game.pass_age < 0.16 else SUN)
+		text_at(1017, 84, "/12", 17)
 	plate(1065, 26, 186, 82)
 	center(1158, 58, timer(sim.elapsed), 21, AQUA)
 	center(1158, 92, "%d/3   META %d m" % [game.sheet.current(), ceili(sim.remaining(p))], 18, SUN)
@@ -323,6 +327,8 @@ func _minimap(sim, p):
 	world_map(area, Sim.routes(p))
 	for i in range(11, -1, -1):
 		var r: Dictionary = sim.racers[i]
+		if i > 0 and r.finish > 0.0:
+			continue
 		var at := spot(area, r.pos)
 		if i == 0:
 			draw_set_transform(at, p.heading)
@@ -332,6 +338,17 @@ func _minimap(sim, p):
 		else:
 			disc(at, 3.6, INK)
 			disc(at, 2.6, game.colors[i])
+
+
+# Diferencia con el fantasma. Sin récord previo se indica que esta carrera marcará el primero.
+func _gap():
+	if game.trial.record.is_empty():
+		center(994, 60, "SIN", 17, AQUA)
+		center(994, 88, "RÉCORD", 20, SUN)
+		return
+	var gap: float = game.trial.gap(game.race)
+	center(994, 52, "RÉCORD", 14, AQUA)
+	center(994, 88, "%+.2f" % gap, 29, SUN if gap <= 0.0 else Color("ff8f7a"))
 
 
 # Rutas que admite este corredor. La que está usando queda resaltada.
@@ -360,6 +377,9 @@ func _meter(p):
 
 
 func world_results():
+	if game.mode == "trial":
+		trial_results()
+		return
 	for y in range(0, 720, 6):
 		draw_rect(Rect2(0, y, 1280, 6), Color(0.02, 0.09, 0.22, 0.62 + 0.26 * y / 720.0))
 	var sim = game.race
@@ -411,6 +431,40 @@ func world_results():
 				plate(x, y + 10, 20, 13, Map.ROUTES[key].color, 4)
 				x += 23
 		text_at(1080, y + 23, timer(r.finish) if r.finish > 0 else "%d m" % ceili(sim.remaining(r)), 18, ink)
+	plate(76, 604, 360, 62, INK, 14)
+	center(256, 643, ("B" if game.show_pad else "ESC") + "    ELEGIR CORREDOR", 20)
+	plate(844, 604, 360, 62, SUN, 14)
+	center(1024, 644, ("A" if game.show_pad else "ENTER") + "    REPETIR  ›", 23, INK)
+	if game.tape:
+		plate(REPLAY.position.x, REPLAY.position.y, REPLAY.size.x, REPLAY.size.y, INK, 14)
+		center(640, 643, ("Y" if game.show_pad else "V") + "    VER REPETICIÓN", 20)
+
+
+func trial_results():
+	draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.09, 0.22, 0.72))
+	var hero: Dictionary = game.race.racers[0]
+	var trial = game.trial
+	plate(330, 90, 620, 484, GLASS, 26)
+	center(640, 146, "¡NUEVO RÉCORD!" if trial.new_record else "CONTRARRELOJ", 40, SUN, SPEED, 6)
+	center(640, 182, NAMES[hero.character], 20, COLORS[hero.character])
+	center(640, 262, timer(hero.finish), 64, WHITE, SPEED, 7)
+	if trial.previous > 0.0:
+		var gap: float = hero.finish - trial.previous
+		center(640, 302, "%+.2f s sobre tu marca de %s" % [gap, timer(trial.previous)], 19, AQUA if gap < 0.0 else Color("ff8f7a"), BOLD)
+	else:
+		center(640, 302, "Primera marca guardada. La próxima vez correrá tu fantasma.", 17, AQUA, BOLD)
+	var old: Array = trial.record.get("sectors", [])
+	for i in game.sheet.sectors.size():
+		var split: Dictionary = game.sheet.sectors[i]
+		var info: Dictionary = Map.ROUTES[split.route]
+		var y: int = 334 + i * 58
+		plate(372, y, 536, 48, Color("14294d"), 8)
+		plate(372, y, 12, 48, info.color, 4)
+		text_at(404, y + 32, "%d   %s" % [i + 1, info.name], 20, WHITE, SPEED)
+		text_at(664, y + 32, "%.2f s" % split.time, 21, SUN)
+		if i < old.size():
+			var gap: float = split.time - old[i]
+			text_at(790, y + 32, "%+.2f" % gap, 20, AQUA if gap <= 0.0 else Color("ff8f7a"))
 	plate(76, 604, 360, 62, INK, 14)
 	center(256, 643, ("B" if game.show_pad else "ESC") + "    ELEGIR CORREDOR", 20)
 	plate(844, 604, 360, 62, SUN, 14)

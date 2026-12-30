@@ -13,6 +13,12 @@ const Controls = preload("res://controls.gd")
 const Combat = preload("res://world/combat.gd")
 const SpeedMix = preload("res://audio/speed_mix.gd")
 const Score = preload("res://world/score.gd")
+const Trial = preload("res://world/trial.gd")
+const Tape = preload("res://replay/tape.gd")
+# Modos que son otra escena. Los demás se corren aquí.
+const SCENES := {"practice": "res://world/practice.tscn", "lan": "res://net/lobby.tscn", "replay": "res://replay/replay.tscn"}
+# Elección que se conserva al cambiar de escena.
+static var kept := {"selected": 0, "difficulty": 1, "mode": "race"}
 # Escala que suben los orbes recogidos seguidos, en semitonos.
 const CHIME := [0, 2, 4, 7, 9, 12]
 const CHIME_GAP := 3.0
@@ -42,8 +48,15 @@ var wakes := []
 var foams := []
 var shadows := []
 var colors := []
-var selected := 0
-var difficulty := 1
+var selected: int = kept.selected
+var difficulty: int = kept.difficulty
+var mode: String = kept.mode
+var trial := Trial.new()
+# Grabación de la carrera en curso. Se guarda al llegar a la meta.
+var tape = null
+var ghost_actor: Node3D
+var _ghost_kind := -1
+var _ghost_skin := StandardMaterial3D.new()
 var phase := "title"
 var resume_phase := "racing"
 var pending := 3.0
@@ -168,7 +181,8 @@ func restart(state: String) -> void:
 	if state != "title" or phase != "title":
 		show_map = false
 		_clear_controls()
-	race = Sim.new(selected, difficulty, randi() if state == "count" else 1)
+	race = _new_race(state)
+	_place_ghost()
 	colors = race.racers.map(func(r): return Screen.COLORS[r.character])
 	phase = state
 	pending = 3.0
@@ -192,6 +206,83 @@ func restart(state: String) -> void:
 	if state == "count":
 		effects.sound("tick")
 	update_view(0.0)
+
+
+func _new_race(state: String):
+	trial.stop()
+	tape = null
+	if state != "count":
+		return Sim.new(selected, difficulty, 1)
+	if mode == "trial":
+		return trial.start(selected)
+	var made := Sim.new(selected, difficulty, randi())
+	if mode == "race":
+		tape = Tape.begin(made)
+	return made
+
+
+# Empezar desde el título: la carrera, la contrarreloj o la escena del modo elegido.
+func begin() -> void:
+	if SCENES.has(mode):
+		open_scene(SCENES[mode])
+	else:
+		restart("count")
+
+
+func open_scene(path: String) -> void:
+	kept = {"selected": selected, "difficulty": difficulty, "mode": mode}
+	get_tree().change_scene_to_file(path)
+
+
+func set_mode(step: int) -> void:
+	var keys: Array = Screen.Menu.MODES.keys()
+	mode = keys[posmod(keys.find(mode) + step, keys.size())]
+	effects.sound("tick")
+
+
+func watch_replay() -> void:
+	if tape and tape.ticks > 0:
+		mode = "race"
+		open_scene(SCENES.replay)
+
+
+# Copia translúcida del corredor para el fantasma. Se construye solo al cambiar de especie.
+func _place_ghost() -> void:
+	if trial.ghost == null:
+		if ghost_actor:
+			ghost_actor.hide()
+		return
+	if _ghost_kind != selected:
+		if ghost_actor:
+			ghost_actor.queue_free()
+		_ghost_kind = selected
+		_ghost_skin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_ghost_skin.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		ghost_actor = Runner.new()
+		add_child(ghost_actor)
+		ghost_actor.build(selected)
+		ghost_actor.scale = Vector3.ONE * RUNNER_SCALE
+		for part in ghost_actor.find_children("*", "MeshInstance3D", true, false):
+			part.material_override = _ghost_skin
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _show_ghost(hero: Dictionary) -> void:
+	if ghost_actor == null or trial.ghost == null:
+		return
+	var r: Dictionary = trial.ghost.racers[0]
+	var gap := Map.world(r.pos, r.y).distance_to(Map.world(hero.pos, hero.y))
+	# Encima del jugador molesta: se apaga al acercarse.
+	var strength := 0.42 * smoothstep(1.2, 5.0, gap)
+	ghost_actor.visible = phase != "title" and r.finish == 0.0 and strength > 0.01 and gap < VIEW and (r.mode == "dig") == (hero.mode == "dig")
+	if not ghost_actor.visible:
+		return
+	_ghost_skin.albedo_color = Color(Screen.AQUA, strength)
+	ghost_actor.position = Map.world(r.pos, r.y + 0.03)
+	ghost_actor.rotation.y = -r.heading - r.steer * 0.26
+	ghost_actor.pose(clock, r.speed, r.airborne, r.steer, r.stage, r.boost > 0.0, r.stun > 0.0)
+	var style := travel_style(r, Sim.route(r))
+	ghost_actor.pose_travel("air" if style == "wire" else style, clock)
 
 
 func leave() -> void:
@@ -298,6 +389,8 @@ func _input(ev: InputEvent) -> void:
 			restart("count")
 		elif Rect2(76, 604, 360, 62).has_point(ev.position):
 			restart("title")
+		elif Screen.REPLAY.has_point(ev.position):
+			watch_replay()
 
 
 func _pad(ev: InputEventJoypadButton) -> void:
@@ -309,7 +402,10 @@ func _pad(ev: InputEventJoypadButton) -> void:
 	show_pad = true
 	pad_buttons[ev.button_index] = true
 	match [phase, ev.button_index]:
-		["title", JOY_BUTTON_A], ["results", JOY_BUTTON_A], ["paused", JOY_BUTTON_BACK], ["racing", JOY_BUTTON_BACK]:
+		["title", JOY_BUTTON_A]: begin()
+		["title", JOY_BUTTON_X]: set_mode(1)
+		["results", JOY_BUTTON_Y]: watch_replay()
+		["results", JOY_BUTTON_A], ["paused", JOY_BUTTON_BACK], ["racing", JOY_BUTTON_BACK]:
 			restart("count")
 		["title", JOY_BUTTON_B]: back_from_title()
 		["title", JOY_BUTTON_Y]: show_map = not show_map
@@ -365,8 +461,12 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	if key == KEY_M:
 		effects.set_muted(not effects.muted)
 		speed_mix.muted = effects.muted
-	elif key in [KEY_ENTER, KEY_KP_ENTER] and phase in ["title", "results"]:
+	elif key in [KEY_ENTER, KEY_KP_ENTER] and phase == "title":
+		begin()
+	elif key in [KEY_ENTER, KEY_KP_ENTER] and phase == "results":
 		restart("count")
+	elif key == KEY_V and phase == "results":
+		watch_replay()
 	elif key == KEY_R and phase in ["racing", "paused", "results"]:
 		restart("count")
 	elif phase == "title":
@@ -379,6 +479,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 			KEY_S, KEY_DOWN: choose(Vector2i.DOWN)
 			KEY_O: controls_menu.open(false)
 			KEY_F2: settings.open()
+			KEY_T: set_mode(1)
 			KEY_Q: set_level(difficulty - 1)
 			KEY_E: set_level(difficulty + 1)
 	elif phase == "paused":
@@ -455,9 +556,15 @@ func advance(orders: Dictionary) -> void:
 	var hero: Dictionary = race.racers[0]
 	var energy: float = hero.energy
 	var pushed: float = hero.boost
-	if orders.has(0) and orders[0].get("attack", false) and hero.attack_cd == 0.0 and Combat.target(race.racers, 0) < 0:
+	if orders.has(0) and orders[0].get("attack", false) and mode != "trial" and hero.attack_cd == 0.0 and Combat.target(race.racers, 0) < 0:
 		notify("Sin rival a tiro")
+	if mode == "trial":
+		orders = {0: trial.take(orders.get(0, {}))}
 	race.step(orders)
+	if tape:
+		tape.add(race, orders)
+	if mode == "trial":
+		trial.follow(race)
 	var passes: int = sheet.passes
 	var split: Dictionary = sheet.follow(race)
 	if sheet.passes > passes and hero.finish == 0.0:
@@ -520,6 +627,8 @@ func advance(orders: Dictionary) -> void:
 			"finish":
 				phase = "results"
 				effects.sound("finish")
+				if tape:
+					tape.save(Tape.folder)
 			_: effects.sound(event.kind)
 
 
@@ -616,6 +725,7 @@ func update_view(dt: float) -> void:
 			_stretch(actor, body)
 		if i == 0:
 			_sounds(r, style, route, dt)
+	_show_ghost(hero)
 	effects.sync(dt)
 	scenery.refresh(hero, clock, dt)
 	surge.evolve(evolution_age, actors[hero.character].position, colors[0])
