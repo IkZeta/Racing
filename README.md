@@ -10,7 +10,21 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La isla y las criaturas se genera
 
 Doce corredores salen de la playa y corren hasta la meta por el camino que quieran. La carretera, el río, la lava, el vendaval, los cables, las copas de los árboles, los túneles y el cielo se cruzan por toda la isla. Cada criatura tiene acceso a unas rutas u otras según su tipo y su forma de desplazarse. Al evolucionar se abren más. [Mapa, reglas y límites](world/README.md).
 
-El circuito cerrado y sus modos (LAN, contrarreloj, repeticiones, tutorial y retos) se retiraron en T091. Su último código está en `157ea3f`.
+El circuito cerrado se retiró en T091 y su último código está en `157ea3f`. Sus modos útiles funcionan ahora en la isla.
+
+## Modos
+
+En el título, T o X en el mando cambia de modo. También sirven las flechas junto a su nombre. Intro o A empieza.
+
+| Modo | Qué hace |
+|---|---|
+| Carrera | Doce corredores. Al llegar a meta se guarda la repetición |
+| Contrarreloj | Solo, contra el fantasma de tu mejor marca con ese corredor |
+| Práctica | Once lecciones cortas en la isla, una por cada acción y ruta. Sustituye al tutorial y a los retos |
+| Sala LAN | Dos jugadores en la misma red y diez rivales. Cada uno elige un corredor distinto |
+| Repeticiones | Las carreras guardadas, desde cualquiera de los doce, con pausa, saltos y tres velocidades. En los resultados, V o Y abre la última |
+
+La sala usa el puerto UDP 24542 y solo acepta direcciones privadas. Las dos copias deben ser de la misma versión. Las marcas y las repeticiones del circuito no sirven en la isla y no se borran.
 
 ## Modelos locales
 

@@ -37,6 +37,12 @@ La prueba `tests/island_road_test.gd` comprueba el ancho y la continuidad del as
 
 `world_canopy_test.gd` completa las tres arboledas con cinco especies. `world_combat_test.gd` cubre aviso, bloqueo, esquiva y ventajas. `world_tour_test.gd` sigue dos carreras completas y comprueba que la cámara no pierde al corredor ni entra en el suelo. `world_perf_test.gd` mide el coste por fotograma: solo es válido con GPU, mediante `capture.py`.
 
+## Modos de la isla
+
+`world_state_test.gd` restaura carreras a medias y rechaza estados imposibles. `trial_test.gd` cubre marcas, fantasma y archivos dañados. `tape_test.gd` y `replay_scene_test.gd` cubren las repeticiones. `world_practice_test.gd` supera las once lecciones con órdenes y comprueba que acelerar sin más no basta. `lan_test.gd` y `lan_leave_test.gd` abren dos copias del juego en un proceso, solo por 127.0.0.1, con retraso y pérdidas simuladas. `modes_test.gd` y `mode_scenes_test.gd` recorren los modos desde el título.
+
+Lanza las capturas de una en una. Dos procesos con la misma caché de sombreadores pueden dejar el suelo en gris.
+
 ## Windows sin interrupciones
 
 Usa `--headless --audio-driver Dummy` para la simulación, la importación y la exportación. La prueba `settings_test.gd` utiliza un archivo temporal y el arnés desactiva la lectura de los ajustes del jugador.

@@ -1,5 +1,5 @@
 extends "res://tests/harness.gd"
-# Modos desde el título: selector, contrarreloj con fantasma, grabación y escenas.
+# Modos desde el título: selector y contrarreloj con fantasma.
 const Sim = preload("res://world/sim.gd")
 const Trial = preload("res://world/trial.gd")
 const Tape = preload("res://replay/tape.gd")
@@ -90,41 +90,5 @@ func run() -> void:
 	check(not game.ghost_actor.visible, "sin fantasma en el título")
 	key(KEY_T)
 	check(game.mode == "practice", "práctica después de la contrarreloj")
-	game.mode = "race"
-	key(KEY_ENTER)
-	check(game.tape != null, "la carrera se graba")
-	game.phase = "racing"
-	for i in 5:
-		game.advance({0: {"steer": 0.0, "throttle": 1.0}})
-	check(game.tape.ticks == 5, "un paso grabado por paso")
-	skip_ahead(game.race.racers[0])
-	for i in 900:
-		if game.phase != "racing":
-			break
-		game.advance({0: Pilot.drive(game.race, 0)})
-	check(game.phase == "results" and Tape.saved(Tape.folder).size() == 1, "se guarda al llegar")
-	game.selected = 7
-	key(KEY_V)
-	await scene_changed
-	check(current_scene.scene_file_path == game_path("replay"), "V abre la repetición")
-	ready_scene()
-	key(KEY_ESCAPE)
-	await scene_changed
-	ready_scene()
-	check(current_scene.scene_file_path == "res://world/world.tscn" and game.selected == 7, "vuelve al título y conserva el corredor")
-	for scene in ["lan", "practice"]:
-		game.mode = scene
-		key(KEY_ENTER)
-		await scene_changed
-		check(current_scene.scene_file_path == game_path(scene), "abre " + scene)
-		ready_scene()
-		key(KEY_ESCAPE)
-		await scene_changed
-		ready_scene()
-		check(current_scene.scene_file_path == "res://world/world.tscn" and game.mode == scene, "vuelve de " + scene)
 	unload_current_scene()
 	await create_timer(0.35).timeout
-
-
-func game_path(id: String) -> String:
-	return load("res://world/world.gd").SCENES[id]

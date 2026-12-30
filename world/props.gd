@@ -1,6 +1,6 @@
 extends RefCounted
 # Vegetación, construcciones y referencias de la isla. Cada modelo se construye una
-# vez con las primitivas de track.gd y se repite en grupos que se pueden descartar.
+# vez con primitivas y se repite en grupos que se pueden descartar.
 # Salvo casas, molinos y faros, que están en Map.solids(), nada tiene colisión.
 const Map = preload("res://world/map.gd")
 const Kit = preload("res://world/kit.gd")

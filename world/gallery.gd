@@ -54,12 +54,17 @@ func shoot(ui) -> void:
 		actor.rotation.y = -0.5
 		cast.append(actor)
 		await get_tree().process_frame
+		# Se ha abierto otro modo antes de acabar: la escena siguiente hará las fotos.
+		if not is_inside_tree():
+			return
 	var sheet := Image.create(CELL * 12, CELL * 3, false, Image.FORMAT_RGBA8)
 	for stage in 3:
 		for actor in cast:
 			actor.pose(1.0 + stage, 0.0, false, 0.0, stage, false, false)
 		room.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
+		if not is_inside_tree():
+			return
 		var shot := room.get_texture().get_image()
 		shot.convert(Image.FORMAT_RGBA8)
 		sheet.blit_rect(shot, Rect2i(Vector2i.ZERO, shot.get_size()), Vector2i(0, CELL * stage))
@@ -71,6 +76,8 @@ func shoot(ui) -> void:
 			var reach := clampf(used.size.y * [0.31, 0.20, 0.165][stage], 26.0, 62.0)
 			faces[Vector2i(i, stage)] = Rect2(eye + Vector2(0, CELL * stage) - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)
 		await get_tree().process_frame
+		if not is_inside_tree():
+			return
 	sheet.generate_mipmaps()
 	texture = ImageTexture.create_from_image(sheet)
 	if OS.get_cmdline_user_args().has("--captures"):

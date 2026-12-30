@@ -119,7 +119,9 @@ La prueba `tests/island_road_test.gd` recorre cada metro de calzada a cinco dist
 
 ## Límites
 
-- Sin repeticiones, contrarreloj ni LAN en este modo.
+- Las repeticiones y las marcas guardan órdenes, no posiciones. Un cambio en la simulación puede invalidarlas. El reproductor avisa y no se sobrescribe ninguna.
+- En LAN, el servidor manda. Entre estados, cada equipo solo simula a los jugadores. Los rivales siguen su rumbo y se corrigen con suavidad.
+- La sala LAN no tiene contrarreloj, práctica ni grabación.
 - Falta revisar la isla con GPU: materiales, espuma, humo, reflejos y fluidez. En las vistas de prueba hay de 49.000 a 360.000 triángulos y de 67 a 440 grupos, sin contar las hojas ni la pasada del reflejo.
 - La escena tarda unos 3 s en construirse sin ventana en el equipo de desarrollo, con 2,1 millones de triángulos en total. La rejilla descarta por bloques los segmentos lejanos y pasó de 5,4 a 1,2 s.
 - La música y los efectos solo se han medido (picos y nivel medio). Falta escucharlos.
