@@ -13,7 +13,7 @@ const WIRE_REACH := 8.0
 const WIRE_SPEED := 27.0
 const FLIGHT := [8.0, 11.0, 14.0]
 const DIG := [8.0, 11.0, 14.0]
-const CEILING := 60.0
+const CEILING := 130.0
 const RESCUE := 1.2
 # Velocidad en el terreno propio. En tierra no hay ventaja.
 const PACE := {"land": 1.0, "water": 1.26, "lava": 1.2, "wind": 1.04, "air": 0.94, "dig": 0.86}
@@ -193,7 +193,7 @@ func _ride(_i: int, r: Dictionary) -> void:
 	if next.distance_to(r.pos) > 0.001:
 		r.heading = lerp_angle(r.heading, Map.bearing(r.pos, next), 0.25)
 	r.pos = next
-	r.y = move_toward(r.y, at.y, 22.0 * TICK)
+	r.y = move_toward(r.y, at.y, 46.0 * TICK)
 	r.breath = minf(1.0, r.breath + TICK / 7.0)
 	if r.along <= 0.0 or r.along >= total:
 		_leave_wire(r)
@@ -219,7 +219,7 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 	var ground := spot.y
 	match r.mode:
 		"dig":
-			r.y = move_toward(r.y, Map.TUNNEL_Y, 12.0 * TICK)
+			r.y = move_toward(r.y, Map.tunnel(r.pos), 16.0 * TICK)
 			r.breath = maxf(0.0, r.breath - TICK / capacity(r))
 			if r.breath <= 0.0 and int(spot.x) in [Map.LAND]:
 				_surface(r)
@@ -254,6 +254,10 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 					if not allowed(r, int(spot.x)):
 						_rescue(i, r, int(spot.x))
 						return
+			elif r.y - ground > 0.55:
+				# Un borde lanza al corredor en vez de pegarlo al suelo de abajo.
+				r.airborne = true
+				r.vertical = 0.0
 			else:
 				r.y = ground
 	if r.mode == "" and not r.airborne:
@@ -278,6 +282,9 @@ func _walk(i: int, r: Dictionary) -> void:
 		if flying:
 			# En el aire solo estorba la roca que queda más alta que el corredor.
 			open = r.mode == "air" or int(spot.x) != Map.WALL or r.y > spot.y
+		if open and r.mode != "dig" and Map.built_at(next, r.y):
+			open = false
+			spot.x = Map.LAND
 		if open:
 			r.pos = next
 			if angle != 0.0:
@@ -294,9 +301,10 @@ func _walk(i: int, r: Dictionary) -> void:
 
 static func reason(zone: int) -> String:
 	match zone:
-		Map.WATER: return "Al río solo entran los de agua"
+		Map.WATER: return "Al agua solo entran los de agua"
 		Map.LAVA: return "En la lava solo aguantan los de fuego"
 		Map.WIND: return "El vendaval solo deja pasar a los de viento"
+		Map.LAND: return "Hay una construcción delante"
 		Map.WALL: return "La roca se cruza volando o bajo tierra"
 	return ""
 

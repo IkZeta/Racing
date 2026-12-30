@@ -70,7 +70,7 @@ func _ready() -> void:
 	# Solo los sonidos y destellos: los objetos los dibuja scenery.gd.
 	effects.build(null, {"items": []}, RUNNER_SCALE)
 	add_child(camera)
-	camera.far = 1100.0
+	camera.far = 1500.0
 	camera.current = true
 	var overlay := CanvasLayer.new()
 	add_child(overlay)
@@ -97,7 +97,7 @@ func _light() -> void:
 	env.ambient_light_sky_contribution = 0.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("a8ddff")
-	env.fog_density = 0.00225
+	env.fog_density = 0.00125
 	env.fog_sky_affect = 0.0
 	var node := WorldEnvironment.new()
 	node.environment = env

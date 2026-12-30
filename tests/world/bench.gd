@@ -74,28 +74,37 @@ func _races(level: int, count: int) -> void:
 
 
 func _paint(path: String) -> void:
-	var image := Image.create(600, 960, false, Image.FORMAT_RGB8)
-	for x in 600:
-		for y in 960:
-			var spot := Map.probe(Vector2(x - 300, 930 - y))
+	var size := Vector2(Map.COLS, Map.ROWS) * Map.CELL
+	var image := Image.create(int(size.x), int(size.y), false, Image.FORMAT_RGB8)
+	var mark := func(p: Vector2, width: int, tint: Color) -> void:
+		image.fill_rect(Rect2i(int(p.x - Map.ORIGIN.x) - width / 2, int(size.y - p.y + Map.ORIGIN.y) - width / 2, width, width), tint)
+	for x in int(size.x):
+		for y in int(size.y):
+			var p := Map.ORIGIN + Vector2(x, size.y - 1 - y)
+			var spot := Map.probe(p)
 			var tint: Color = [Color("6fae4c"), Color("2f8fe0"), Color("f2541b"), Color("b9f5e2"), Color("75675f")][int(spot.x)]
-			image.set_pixel(x, y, tint.lightened(clampf(spot.y / 60.0, 0.0, 0.5)))
+			if int(spot.x) == Map.WATER:
+				tint = tint.lerp(Color("5fd6e8"), smoothstep(-26.0, 0.0, Map.shore(p)))
+			else:
+				# Sombreado del relieve con luz del noroeste.
+				var slope := spot.y - Map.probe(p + Vector2(3, -3)).y
+				tint = tint.lightened(clampf(spot.y / 170.0, 0.0, 0.6)) * clampf(1.0 - slope * 0.09, 0.55, 1.3)
+			image.set_pixel(x, y, tint)
+	for line in Map.wires():
+		for k in line.size() - 1:
+			for m in 20:
+				var q: Vector3 = line[k].lerp(line[k + 1], m / 20.0)
+				mark.call(Vector2(q.x, q.z), 2, Color("fff04a"))
 	for leg in Map.SOUTH + Map.NORTH:
-		var total := Map.length_of(leg[1])
-		var s := 0.0
-		while s < total:
-			var p := Map.along(leg[1], s)
-			image.fill_rect(Rect2i(int(p.x) + 299, 929 - int(p.y), 3, 3), Map.ROUTES[leg[0]].color)
-			s += 5.0
-	var connector: Vector2 = Map.NORTH[0][1][0]
-	var end: Vector2 = Map.NORTH[1][1][0]
-	for m in range(0,int(connector.distance_to(end)),5):
-		var q := connector.move_toward(end,m)
-		image.fill_rect(Rect2i(int(q.x)+299,929-int(q.y),3,3),Map.ROUTES.land.color)
+		for s in range(0, int(Map.length_of(leg[1])), 5):
+			mark.call(Map.along(leg[1], s), 3, Map.ROUTES[leg[0]].color)
+	for s in int(Map.NORTH[0][1][0].distance_to(Map.NORTH[1][1][0])) / 5:
+		mark.call(Map.NORTH[0][1][0].move_toward(Map.NORTH[1][1][0], s * 5.0), 3, Map.ROUTES.land.color)
 	var route := Map.highway()
 	for meter in ceili(Map.length_of(route)):
-		var p := Map.along(route,meter)
-		image.fill_rect(Rect2i(int(p.x)+298,928-int(p.y),5,5),Color("2b3c58"))
+		mark.call(Map.along(route, meter), 5, Color("2b3c58"))
 	for item in Map.items():
-		image.fill_rect(Rect2i(int(item.at.x) + 298, 928 - int(item.at.y), 4, 4), {"orb": Color.YELLOW, "pad": Color.CYAN, "rock": Color.BLACK, "ring": Color.MAGENTA}[item.kind])
+		mark.call(item.at, 4, {"orb": Color.YELLOW, "pad": Color.CYAN, "rock": Color.BLACK, "ring": Color.MAGENTA}[item.kind])
+	for item in Map.solids():
+		mark.call(item.at, 8, {"house": Color("e8623f"), "mill": Color.WHITE, "lighthouse": Color("d9152b")}[item.kind])
 	image.save_png(path)

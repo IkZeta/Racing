@@ -2,7 +2,6 @@ extends "res://hud.gd"
 # HUD y menú del mundo abierto. Reutiliza las piezas de dibujo de hud.gd.
 const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
-const MAP_SIZE := Vector2(640, 1000)
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "land"]
 
 
@@ -26,7 +25,7 @@ func _draw():
 
 # De metros en el mapa a píxeles dentro del recuadro.
 func spot(area: Rect2, p: Vector2) -> Vector2:
-	return area.position + Vector2((p.x + 320.0) / MAP_SIZE.x, 1.0 - (p.y + 36.0) / MAP_SIZE.y) * area.size
+	return area.position + Vector2((p.x - Map.ORIGIN.x) / (Map.COLS * Map.CELL), 1.0 - (p.y - Map.ORIGIN.y) / (Map.ROWS * Map.CELL)) * area.size
 
 
 func world_map(area: Rect2, open: Array, bold := false):
@@ -62,9 +61,10 @@ func world_title():
 	var id: int = game.selected
 	var open := Map.routes_for(id, 1)
 	var later := Map.routes_for(id, 2)
-	world_map(Rect2(48, 42, 407, 636), open, true)
-	center(spot(Rect2(48, 42, 407, 636), Map.GOAL).x, 74, "META", 19, SUN, SPEED, 6)
-	center(spot(Rect2(48, 42, 407, 636), Map.START).x + 58, 670, "SALIDA", 17, AQUA, SPEED, 6)
+	var area := Rect2(38, 92, 424, 536)
+	world_map(area, open, true)
+	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "META", 19, SUN, SPEED, 6)
+	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA", 17, AQUA, SPEED, 6)
 	text_at(492, 88, "MUNDO ABIERTO", 46, WHITE, SPEED, 8)
 	text_at(494, 122, "Una salida, una meta y el camino que elijas", 19)
 	for i in ORDER.size():
@@ -138,7 +138,7 @@ func _compass(p):
 
 
 func _minimap(sim, p):
-	var area := Rect2(1106, 126, 141, 220)
+	var area := Rect2(1073, 126, 174, 220)
 	world_map(area, Sim.routes(p))
 	for i in range(11, -1, -1):
 		var r: Dictionary = sim.racers[i]
