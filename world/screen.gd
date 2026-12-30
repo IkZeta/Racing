@@ -114,6 +114,7 @@ func world_dashboard():
 	if game.phase == "racing":
 		_detour(p)
 	identity(p)
+	_flare(p)
 	speedometer(p)
 	plate(922, 26, 144, 82)
 	center(980, 82, "%d.º" % sim.rank_of(0), 42, SUN)
@@ -146,6 +147,42 @@ func world_dashboard():
 
 
 # Noche violeta que se cierra desde los bordes mientras se evoluciona.
+# El elemento envuelve el velocímetro mientras dura el impulso.
+func _flare(p):
+	var power: float = game.rush_mix
+	if power < 0.05:
+		return
+	var at := Vector2(110, 610)
+	var kind: int = Map.Affinity.types(Map.Race.ELEMENTS[p.character], p.character, p.stage)[0]
+	var time: float = game.clock
+	match kind:
+		Map.Affinity.ELECTRIC:
+			for k in 9:
+				var a := TAU * k / 9.0 + floorf(time * 14.0) * 1.7
+				var bolt := PackedVector2Array()
+				for j in 6:
+					bolt.append(at + Vector2.from_angle(a + j * 0.13) * (86.0 + 40.0 * power * fposmod(sin(k * 78.2 + j * 37.7 + floorf(time * 14.0) * 12.9) * 4375.8, 1.0)))
+				draw_polyline(bolt, Color("ffd84a", 0.55 * power), 7.0, true)
+				draw_polyline(bolt, Color("fffbd6", power), 2.5, true)
+		_:
+			var tones: Array = {
+				Map.Affinity.FIRE: [Color("ff4a1c"), Color("ff9a22"), Color("ffe474")],
+				Map.Affinity.WATER: [Color("1c8fe0"), Color("49cdf5"), Color("e4ffff")],
+			}.get(kind, [Color("22b8a0"), Color("7ff0d8"), Color("f2fff8")])
+			# Lenguas curvas que suben por la izquierda y por encima del dial.
+			for layer in 3:
+				for k in 13:
+					var a := lerpf(PI * 0.86, PI * 1.92, k / 12.0)
+					var beat := 0.55 + 0.45 * sin(time * (11.0 + k % 3) + k * 2.1 + layer)
+					var high := (54.0 - 15.0 * layer) * power * beat * (1.0 if k % 2 else 0.68)
+					var lean := 0.24 if kind == Map.Affinity.FIRE else 0.42
+					var base := 82.0
+					draw_colored_polygon(PackedVector2Array([
+						at + Vector2.from_angle(a - 0.17) * base, at + Vector2.from_angle(a + lean * 0.35) * (base + high * 0.62),
+						at + Vector2.from_angle(a + lean) * (base + high + 2.0), at + Vector2.from_angle(a + 0.17) * base]),
+						Color(tones[layer], power * 0.9))
+
+
 func _gloom(power: float):
 	if power <= 0.01:
 		return

@@ -130,6 +130,8 @@ func run() -> void:
 	await view(1, "ataque", near, way, {"incoming": {"source": 3, "remaining": 0.5, "y": 0.0, "at": near}})
 	game.impulse_age = 0.12
 	game.rush_mix = 1.0
+	await view(1, "impulso_fuego", near, way, {"boost": 1.0})
+	await view(5, "impulso_rayo", near, way, {"boost": 1.0})
 	await view(2, "impulso", near, way, {"boost": 1.0})
 	for i in 24:
 		if i == 0:

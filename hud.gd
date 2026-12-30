@@ -315,6 +315,15 @@ func wind_lines():
 		draw_line(a, b, ink, 0.8 + 1.7 * t, true)
 		if k % 4 == 0:
 			draw_line(a.lerp(b, 0.42), b, Color(tint, ink.a * 0.33), 5.0, true)
+	# Trazos largos solo en los bordes: el centro queda libre.
+	if power > 0.3:
+		for k in 54:
+			var ray := Vector2.from_angle(2.4 * k + 0.3) * Vector2(1.7, 1.0)
+			var t := fmod(float(game.clock) * (2.3 + 0.21 * (k % 5)) + k * 0.618, 1.0)
+			var a := origin + ray * (330.0 + 130.0 * t)
+			var b := a + ray * (70.0 + 170.0 * t)
+			var side := (b - a).orthogonal().normalized() * (1.5 + 5.0 * t)
+			draw_colored_polygon(PackedVector2Array([a, b + side, b - side]), Color(tint if k % 3 == 0 else WHITE, (power - 0.3) * 1.1 * sin(PI * t) + 0.002))
 
 func attack_hint():
 	var sim = game.race

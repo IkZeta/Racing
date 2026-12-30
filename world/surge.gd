@@ -19,20 +19,37 @@ vec3 cell(vec3 p) {
 	return fract(sin(p) * 43758.5453);
 }
 void vertex() { spot = normalize(VERTEX) * 2.3; }
+float wave(vec3 p) {
+	return sin(p.x * 3.1 + sin(p.y * 2.3)) * sin(p.y * 2.7 + sin(p.z * 3.3)) * sin(p.z * 2.9 + sin(p.x * 2.1));
+}
 void fragment() {
-	vec3 base = floor(spot);
+	vec3 dir = normalize(spot);
+	// Quiebra las grietas para que no formen un panal.
+	vec3 spot2 = spot * 0.8 + 0.07 * vec3(sin(spot.y * 11.0), sin(spot.z * 13.0), sin(spot.x * 12.0));
+	vec3 base = floor(spot2);
 	float a = 9.0;
 	float b = 9.0;
 	for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
 		vec3 n = base + vec3(float(x), float(y), float(z));
-		float d = distance(spot, n + cell(n));
+		float d = distance(spot2, n + cell(n));
 		if (d < a) { b = a; a = d; } else if (d < b) { b = d; }
 	}
-	float crack = 1.0 - smoothstep(0.02, 0.05 + 0.16 * heat, b - a);
+	float open = smoothstep(0.55 - 0.75 * heat, 0.75 - 0.55 * heat, 0.5 + 0.5 * wave(dir * 1.9));
+	float gap = b - a;
+	float crack = (1.0 - smoothstep(0.012, 0.03 + 0.03 * heat, gap)) * open;
+	float halo = (1.0 - smoothstep(0.0, 0.16 + 0.12 * heat, gap)) * open * 0.4;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	vec3 rock = mix(vec3(0.10, 0.04, 0.24), tint * 0.45, rim);
-	ALBEDO = mix(rock, mix(tint, vec3(1.0, 0.97, 0.86), 0.55), clamp(crack * (0.55 + heat) + rim * 0.35, 0.0, 1.0));
-	ALPHA = fade * mix(0.86, 1.0, crack);
+	// Cintas de luz que giran alrededor.
+	float turn = atan(dir.z, dir.x);
+	float belt = dir.y + 0.34 * sin(turn + TIME * 5.0) + 0.05 * sin(turn * 3.0 - TIME * 7.0);
+	float ribbon = smoothstep(0.13, 0.0, abs(belt)) * (0.5 + 0.5 * sin(turn + TIME * 9.0));
+	float second = dir.y - 0.42 + 0.3 * cos(turn - TIME * 4.0);
+	ribbon = max(ribbon, 0.7 * smoothstep(0.08, 0.0, abs(second)) * (0.5 + 0.5 * cos(turn - TIME * 8.0)));
+	vec3 rock = mix(vec3(0.13, 0.03, 0.20), mix(vec3(0.62, 0.22, 0.85), tint, 0.4), rim);
+	vec3 glow = mix(vec3(1.0, 0.80, 0.45), vec3(1.0, 0.98, 0.90), heat);
+	ALBEDO = mix(rock, mix(tint, vec3(0.93, 0.72, 1.0), 0.6), clamp(ribbon * 0.85 + rim * 0.3, 0.0, 1.0));
+	ALBEDO = mix(ALBEDO, glow, clamp(crack + halo, 0.0, 1.0));
+	ALPHA = fade * clamp(max(0.62 + 0.3 * rim, max(crack, ribbon * 0.95)), 0.0, 1.0);
 }
 """
 
