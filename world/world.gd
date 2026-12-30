@@ -55,6 +55,7 @@ var camera_bank := 0.0
 var shot := Vector3.ZERO
 var shake := 0.0
 var show_pad := false
+var show_map := false
 var stick_latched := false
 var presses := {}
 var held := {}
@@ -146,6 +147,10 @@ func _shadow() -> MeshInstance3D:
 
 
 func restart(state: String) -> void:
+	# Al cambiar de tarjeta se conserva la inclinación hasta soltar el stick.
+	if state != "title" or phase != "title":
+		show_map = false
+		_clear_controls()
 	race = Sim.new(selected, difficulty, randi() if state == "count" else 1)
 	colors = race.racers.map(func(r): return Screen.COLORS[r.character])
 	phase = state
@@ -158,7 +163,6 @@ func restart(state: String) -> void:
 	evolution_age = 9.0
 	camera_bank = 0.0
 	shake = 0.0
-	_clear_controls()
 	effects.stop_audio()
 	effects.clear_fx()
 	if state == "count":
@@ -170,8 +174,24 @@ func leave() -> void:
 	get_tree().quit()
 
 
-func choose(direction: int) -> void:
-	selected = posmod(selected + direction, 12)
+func back_from_title() -> void:
+	if show_map:
+		show_map = false
+	else:
+		leave()
+
+
+func choose(step: Vector2i) -> void:
+	if show_map and step.x != 0:
+		pick(posmod(selected + step.x, Screen.NAMES.size()))
+	else:
+		pick(Screen.Menu.neighbor(selected, step))
+
+
+func pick(id: int) -> void:
+	if selected == id:
+		return
+	selected = id
 	restart("title")
 	effects.sound("tick")
 
@@ -233,10 +253,7 @@ func _input(ev: InputEvent) -> void:
 		_stick(ev)
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and phase == "title":
 		show_pad = false
-		if Rect2(492, 474, 372, 62).has_point(ev.position):
-			restart("count")
-		elif Rect2(890, 588, 346, 90).has_point(ev.position):
-			choose(-1 if ev.position.x < 1063 else 1)
+		Screen.Menu.click(self, ev.position)
 	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and phase == "results":
 		show_pad = false
 		if Rect2(844, 604, 360, 62).has_point(ev.position):
@@ -256,9 +273,12 @@ func _pad(ev: InputEventJoypadButton) -> void:
 	match [phase, ev.button_index]:
 		["title", JOY_BUTTON_A], ["results", JOY_BUTTON_A], ["paused", JOY_BUTTON_BACK], ["racing", JOY_BUTTON_BACK]:
 			restart("count")
-		["title", JOY_BUTTON_B]: leave()
-		["title", JOY_BUTTON_DPAD_LEFT]: choose(-1)
-		["title", JOY_BUTTON_DPAD_RIGHT]: choose(1)
+		["title", JOY_BUTTON_B]: back_from_title()
+		["title", JOY_BUTTON_Y]: show_map = not show_map
+		["title", JOY_BUTTON_DPAD_LEFT]: choose(Vector2i.LEFT)
+		["title", JOY_BUTTON_DPAD_RIGHT]: choose(Vector2i.RIGHT)
+		["title", JOY_BUTTON_DPAD_UP]: choose(Vector2i.UP)
+		["title", JOY_BUTTON_DPAD_DOWN]: choose(Vector2i.DOWN)
 		["title", JOY_BUTTON_LEFT_SHOULDER]: set_level(difficulty - 1)
 		["title", JOY_BUTTON_RIGHT_SHOULDER]: set_level(difficulty + 1)
 		["results", JOY_BUTTON_B], ["paused", JOY_BUTTON_B]: restart("title")
@@ -276,12 +296,14 @@ func _stick(ev: InputEventJoypadMotion) -> void:
 	for code in [Controls.axis_code(ev.axis, 1.0), Controls.axis_code(ev.axis, -1.0)]:
 		if Controls.axis_strength(code, before) <= 0.5 and Controls.axis_strength(code, axes) > 0.5:
 			_queue_action(controls.action_of("mando", code))
-	if ev.axis == JOY_AXIS_LEFT_X:
-		if absf(ev.axis_value) < 0.25:
+	if phase == "title" and ev.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+		var tilt := Vector2(axes.get(JOY_AXIS_LEFT_X, 0.0), axes.get(JOY_AXIS_LEFT_Y, 0.0))
+		if tilt.length() < 0.25:
 			stick_latched = false
-		elif phase == "title" and not stick_latched and absf(ev.axis_value) > 0.65:
-			choose(1 if ev.axis_value > 0 else -1)
+		elif not stick_latched and absf(ev.axis_value) > 0.65:
 			stick_latched = true
+			var step := Vector2i.RIGHT if ev.axis == JOY_AXIS_LEFT_X else Vector2i.DOWN
+			choose(step if ev.axis_value > 0 else -step)
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:
@@ -305,9 +327,12 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		restart("count")
 	elif phase == "title":
 		match key:
-			KEY_ESCAPE: leave()
-			KEY_A, KEY_LEFT: choose(-1)
-			KEY_D, KEY_RIGHT: choose(1)
+			KEY_ESCAPE: back_from_title()
+			KEY_TAB: show_map = not show_map
+			KEY_A, KEY_LEFT: choose(Vector2i.LEFT)
+			KEY_D, KEY_RIGHT: choose(Vector2i.RIGHT)
+			KEY_W, KEY_UP: choose(Vector2i.UP)
+			KEY_S, KEY_DOWN: choose(Vector2i.DOWN)
 			KEY_Q: set_level(difficulty - 1)
 			KEY_E: set_level(difficulty + 1)
 	elif phase == "paused":

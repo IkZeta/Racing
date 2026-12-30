@@ -4,6 +4,7 @@ const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
 const Combat = preload("res://world/combat.gd")
 const Surge = preload("res://world/surge.gd")
+const Menu = preload("res://world/runner_menu.gd")
 const DETOUR := 130.0
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "leaf", "land"]
 
@@ -62,44 +63,35 @@ func world_map(area: Rect2, open: Array, bold := false):
 
 
 func world_title():
-	for x in range(0, 988, 4):
-		draw_rect(Rect2(x, 0, 4, 720), Color(0.018, 0.06, 0.19, 0.9 * (1.0 - smoothstep(706.0, 988.0, float(x)))))
+	Menu.paint(self)
+	if not game.show_map:
+		return
+	# Vista opcional del trazado y del modelo actual, con los mismos controles.
+	var shade := Color("050f30e6")
+	var clear := Color(shade, 0)
+	draw_rect(Rect2(0, 0, 706, 720), shade)
+	draw_polygon([Vector2(706, 0), Vector2(988, 0), Vector2(988, 720), Vector2(706, 720)],
+		[shade, clear, clear, shade])
 	var id: int = game.selected
 	var open := Map.routes_for(id, 1)
 	var later := Map.routes_for(id, 2)
-	var area := Rect2(38, 92, 424, 536)
+	var area := Rect2(124, 89, 424, 536)
 	world_map(area, open, true)
 	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "META", 19, SUN, SPEED, 6)
 	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA", 17, AQUA, SPEED, 6)
-	text_at(492, 88, "ISLA DEL ALBA", 46, WHITE, SPEED, 8)
-	text_at(494, 122, "Una salida, una meta y el camino que elijas", 19)
+	text_at(581, 125, NAMES[id], 36, WHITE, SPEED, 6)
+	text_at(582, 156, type_label(id, 1), 18, COLORS[id])
 	for i in ORDER.size():
 		var key: String = ORDER[i]
 		var info: Dictionary = Map.ROUTES[key]
-		var y := 142 + i * 41
+		var y := 180 + i * 54
 		var mine := key in open
 		var grows := key in later and not mine
-		plate(492, y, 372, 36, GLASS if mine or grows else Color("0d1b3a80"))
-		plate(492, y, 14, 36, info.color if mine else Color(info.color, 0.35), 4)
-		text_at(520, y + 26, info.name, 18, WHITE if mine else Color("8fa0bd"), SPEED)
+		plate(574, y, 310, 44, GLASS)
+		plate(574, y, 14, 44, info.color if mine else Color(info.color, 0.35), 4)
+		text_at(596, y + 29, info.name, 17, WHITE if mine else Color("b3c2db"), SPEED)
 		var note: String = "Abierta" if mine else ("Al ser adulta" if grows else "Solo " + info.who)
-		text_at(645, y + 25, note, fit(note, 15, 205), AQUA if mine else (SUN if grows else Color("8fa0bd")))
-	plate(492, 474, 372, 62, SUN, 14)
-	text_at(520, 516, "CORRER", 31, INK, SPEED)
-	center(785, 514, "A  ›" if game.show_pad else "ENTER  ›", 20, INK)
-	text_at(494, 572, ("LB / RB" if game.show_pad else "Q / E") + "   Dificultad: " + LEVELS[game.difficulty], 18, SUN)
-	text_at(494, 602, ("B" if game.show_pad else "ESC") + "   Salir", 18)
-	var help := "%s  especialidad      %s  subir      %s  bajar" % [key_of("dash"), key_of("jump"), key_of("brake")]
-	text_at(494, 632, help, fit(help, 16, 380), AQUA)
-	plate(890, 588, 346, 90)
-	center(918, 646, "‹", 40, SUN)
-	center(1208, 646, "›", 40, SUN)
-	center(1063, 624, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 24)
-	var kind: String = game.Race.travel_kind(id)
-	var type_text: String = type_label(id, 1)
-	if kind in open:
-		type_text += "  •  " + TRAVEL[kind]
-	center(1063, 654, type_text, 16, COLORS[id], BOLD)
+		text_at(720, y + 28, note, fit(note, 15, 148), AQUA if mine else (SUN if grows else Color("b3c2db")))
 
 
 func world_dashboard():
