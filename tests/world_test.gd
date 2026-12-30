@@ -83,6 +83,13 @@ func _relief() -> void:
 		last = below
 	check(steep > 0.08 and steep < 0.3, "pendiente máxima de la carretera %.2f" % steep)
 	check(crossings[Map.WATER] >= 3 and crossings[Map.LAVA] >= 1, "la carretera cruza agua y lava: %s" % crossings)
+	# Cornisa: el mar queda junto a la carretera y muy por debajo.
+	var ledge := INF
+	for s in ceili(Map.length_of(road)):
+		var p := Map.along(road, s)
+		if Map.probe(p).y > 20.0:
+			ledge = minf(ledge, Map.shore(p))
+	check(ledge > 10.0 and ledge < 30.0, "cornisa a %.1f m del mar" % ledge)
 	# Los edificios están en tierra, lejos de las rutas, y tienen cuerpo.
 	check(Map.solids().size() > 45, "construcciones: %d" % Map.solids().size())
 	for item in Map.solids():

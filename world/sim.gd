@@ -16,7 +16,7 @@ const DIG := [8.0, 11.0, 14.0]
 const CEILING := 130.0
 const RESCUE := 1.2
 # Velocidad en el terreno propio. En tierra no hay ventaja.
-const PACE := {"land": 1.0, "water": 1.26, "lava": 1.2, "wind": 1.04, "air": 0.94, "dig": 0.86}
+const PACE := {"land": 1.0, "water": 1.15, "lava": 1.22, "wind": 1.08, "air": 0.94, "dig": 0.86}
 
 var racers := []
 var items := Map.items()

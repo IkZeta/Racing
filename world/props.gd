@@ -220,6 +220,17 @@ func _roadside(sets: Dictionary) -> void:
 				continue
 			var kind := "pink" if land.blossom(foot) > 0.3 or p.y > 500.0 and p.y < 760.0 else ("palm" if p.y < 96.0 else "broad")
 			sets[kind].append(place(foot, rng.randf_range(-PI, PI), rng.randf_range(0.85, 1.35)))
+	# Copas grandes sobre la calzada: robles en el sur y cerezos en el norte.
+	for s in range(110, int(total) - 90, 9):
+		var p := Map.along(land.road, s)
+		var pink := p.y > 640.0
+		if p.y > 815.0 or p.y > 405.0 and not pink or not pink and s % 72 > 27:
+			continue
+		var ahead := (Map.along(land.road, s + 1) - p).normalized()
+		var side := 1.0 if s % 2 else -1.0
+		var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * 10.6
+		if Map.zone(foot) == Map.LAND and Map.shore(foot) > 6.0 and clear(foot, 10.0, 0.0) and not lanes.any(func(line): return Map.line_distance(line, foot) < 6.0):
+			sets["pink" if pink else "broad"].append(place(foot, rng.randf_range(-PI, PI), rng.randf_range(1.45, 1.8), 0.2))
 
 
 # Hierba en el arcén, farolas y paneles de curva.
@@ -399,7 +410,9 @@ func _arches() -> void:
 	var places := []
 	# Centro, rumbo de paso, media luz, altura y fondo.
 	for item in [[Vector2(-99, 473), -0.70, 22.0, 18.0, 26.0], [Vector2(-222, 555), 0.3, 20.0, 21.0, 32.0], [Vector2(207, 346), -0.4, 20.0, 21.0, 32.0], [Vector2(96, 378), 0.1, 21.0, 20.0, 30.0],
-			[Vector2(-372, 178), 0.5, 13.0, 17.0, 24.0], [Vector2(-168, -88), 0.0, 17.0, 20.0, 30.0], [Vector2(398, 470), 1.2, 15.0, 19.0, 26.0], [Vector2(-300, 930), 2.2, 18.0, 24.0, 32.0], [Vector2(170, 990), 1.8, 14.0, 18.0, 26.0]]:
+			[Vector2(-372, 178), 0.5, 13.0, 17.0, 24.0], [Vector2(-168, -88), 0.0, 17.0, 20.0, 30.0], [Vector2(398, 470), 1.2, 15.0, 19.0, 26.0], [Vector2(-300, 930), 2.2, 18.0, 24.0, 32.0], [Vector2(170, 990), 1.8, 14.0, 18.0, 26.0],
+			# Túnel de la cornisa, en tres bóvedas seguidas.
+			[Vector2(6.0, 833), -0.13, 12.5, 12.0, 30.0], [Vector2(4.7, 843), -0.10, 13.4, 13.5, 32.0], [Vector2(3.4, 853), -0.13, 12.6, 12.4, 30.0]]:
 		var level := Map.probe(item[0]).y
 		places.append(Transform3D(Basis(UP, -item[1]) * Basis.from_scale(Vector3(item[2], item[3], item[4])), Map.world(item[0], level)))
 	_arch_shape()
@@ -657,7 +670,7 @@ func _cherry_road() -> void:
 	var last := -99.0
 	for s in range(20, int(total) - 20, 3):
 		var p := Map.along(land.road, s)
-		if p.y < 590.0 or p.y > 850.0 or Map.spans().any(func(span): return s + 28 > span[0] - 4 and s + 28 < span[1] + 4):
+		if p.y < 590.0 or p.y > 812.0 or Map.spans().any(func(span): return s + 28 > span[0] - 4 and s + 28 < span[1] + 4):
 			continue
 		var ahead := (Map.along(land.road, s + 1.0) - p).normalized()
 		var heading := atan2(ahead.x, ahead.y)

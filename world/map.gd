@@ -67,8 +67,9 @@ const CABLES := [
 const COAST := [
 	Vector2(0, -44), Vector2(-60, -30), Vector2(-120, -8), Vector2(-185, 6), Vector2(-232, 22), Vector2(-292, 22), Vector2(-300, 74),
 	Vector2(-262, 122), Vector2(-296, 190), Vector2(-338, 240), Vector2(-376, 268), Vector2(-370, 318), Vector2(-326, 352), Vector2(-322, 430),
-	Vector2(-352, 505), Vector2(-388, 590), Vector2(-384, 700), Vector2(-346, 800), Vector2(-262, 846), Vector2(-176, 868), Vector2(-120, 926),
-	Vector2(-28, 968), Vector2(66, 958), Vector2(140, 906), Vector2(236, 872), Vector2(300, 800), Vector2(372, 718), Vector2(366, 590),
+	Vector2(-352, 505), Vector2(-388, 590), Vector2(-384, 700), Vector2(-346, 800), Vector2(-262, 846), Vector2(-176, 850),
+	# Ensenada de la cornisa: el mar llega al pie de la carretera antes de la meta.
+	Vector2(-104, 812), Vector2(-44, 800), Vector2(-19, 818), Vector2(-20, 846), Vector2(-52, 880), Vector2(-74, 920), Vector2(-28, 968), Vector2(66, 958), Vector2(140, 906), Vector2(236, 872), Vector2(300, 800), Vector2(372, 718), Vector2(366, 590),
 	Vector2(322, 512), Vector2(338, 420), Vector2(408, 356), Vector2(434, 250), Vector2(404, 140), Vector2(330, 92), Vector2(262, 44),
 	Vector2(212, 4), Vector2(150, -18), Vector2(74, -52),
 ]
@@ -633,12 +634,12 @@ static func solids() -> Array:
 	rng.seed = 2207
 	var lanes := LEGS.map(func(leg): return PackedVector2Array(leg[1])) + [_road]
 	for spot in [["lighthouse", Vector2(-268, 48)], ["lighthouse", Vector2(-346, 330)], ["lighthouse", Vector2(38, 934)],
-			["mill", Vector2(-190, 62)], ["mill", Vector2(-168, 262)], ["mill", Vector2(-92, 822)], ["mill", Vector2(268, 545)],
+			["mill", Vector2(-190, 62)], ["mill", Vector2(-168, 262)], ["mill", Vector2(-150, 805)], ["mill", Vector2(268, 545)],
 			["mill", Vector2(212, 800)], ["mill", Vector2(92, 268)], ["mill", Vector2(-292, 498)]]:
 		_raise_solid(spot[0], spot[1], rng.randf_range(-PI, PI), lanes)
 	# Pueblo de la plaza, puerto, aldea del lago, caserío de los cerezos y mirador.
 	for town in [[Vector2(-25, 478), Vector2(105, 66), 26], [Vector2(62, 12), Vector2(58, 40), 9],
-			[Vector2(-112, 672), Vector2(40, 70), 8], [Vector2(176, 742), Vector2(66, 60), 9], [Vector2(-60, 872), Vector2(70, 50), 7]]:
+			[Vector2(-112, 672), Vector2(40, 70), 8], [Vector2(176, 742), Vector2(66, 60), 9], [Vector2(62, 885), Vector2(62, 48), 7]]:
 		var built := 0
 		for n in 260:
 			if built == town[2]:

@@ -6,7 +6,7 @@ const Map = preload("res://world/map.gd")
 # Error al estimar el tiempo de cada ruta y acelerador, por dificultad.
 const DOUBT := [0.35, 0.16, 0.05]
 const EFFORT := [0.88, 0.95, 1.0]
-const SPEED := {"land": 23.0, "water": 29.0, "lava": 28.0, "wind": 25.0, "wire": 29.0, "air": 23.0, "dig": 22.0}
+const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 23.0, "dig": 22.0}
 
 
 static func begin(r: Dictionary, level: int, race_seed: int) -> Dictionary:
