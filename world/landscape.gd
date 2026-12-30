@@ -8,10 +8,24 @@ const GROUND := """
 shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+uniform sampler2D stones : repeat_enable, filter_linear_mipmap;
 varying vec3 at;
+varying vec3 face;
 varying float slope;
+// Bloques de roca con grietas. stones: borde, tono de cada bloque y relieve.
+vec3 blocks(vec2 q) {
+	vec2 h = texture(stones,q).rg;
+	float over = texture(stones,q+vec2(0.0,0.012)).r;
+	return vec3(h.x,h.y,h.x-over);
+}
+vec3 cliffs(vec3 p, vec3 n, float size) {
+	float side = smoothstep(0.35,0.65,abs(n.x)/(abs(n.x)+abs(n.z)+0.001));
+	vec3 wall = mix(blocks(p.xy*size*vec2(1.0,0.72)),blocks(p.zy*size*vec2(1.0,0.72)),side);
+	return mix(wall,blocks(p.xz*size),smoothstep(0.62,0.82,n.y));
+}
 void vertex() {
 	at = VERTEX;
+	face = NORMAL;
 	slope = 1.0 - NORMAL.y;
 }
 void fragment() {
@@ -22,6 +36,14 @@ void fragment() {
 	float meadow = smoothstep(0.06,0.22,COLOR.g-COLOR.r);
 	vec3 lawn = mix(vec3(0.09,0.39,0.29), vec3(0.65,0.83,0.21), smoothstep(0.22,0.8,clusters*0.64+light*0.36));
 	vec3 base = mix(COLOR.rgb,lawn,meadow)*(0.68+0.19*grass+0.18*light);
+	// Matas y briznas solo cerca de la cámara, para no centellear a lo lejos.
+	float close = 1.0-smoothstep(45.0,130.0,-VERTEX.z);
+	float near = 1.0-smoothstep(14.0,48.0,-VERTEX.z);
+	float tufts = texture(pattern,p*0.0125).r;
+	float blades = texture(pattern,p*vec2(0.085,0.052)).r;
+	float turf = smoothstep(0.40,0.62,tufts*0.6+blades*0.4);
+	base *= 1.0+meadow*(close*(tufts-0.5)*0.34+near*(turf-0.5)*0.26);
+	base += meadow*near*smoothstep(0.66,0.80,blades)*vec3(0.10,0.12,0.02);
 	vec2 wall = vec2(p.x*0.87+p.y*0.66,at.y);
 	float stone = texture(pattern,wall*vec2(0.002,0.00067)).r;
 	float veins = texture(pattern,wall*vec2(0.0042,0.013)).r;
@@ -31,9 +53,15 @@ void fragment() {
 	float basalt = smoothstep(0.0,0.09,COLOR.r-COLOR.g);
 	rock = mix(rock,mix(vec3(0.10,0.06,0.08),vec3(0.33,0.19,0.17),stone),basalt);
 	rock *= 0.8+veins*0.31+ledge*0.09;
+	vec3 big = cliffs(at,face,0.021);
+	vec3 small = cliffs(at+vec3(3.7),face,0.085);
+	rock *= 0.70+0.42*big.y+0.30*smoothstep(0.02,0.22,big.x)+close*(0.22*small.y-0.11);
+	rock *= 1.0-0.30*close*(1.0-smoothstep(0.0,0.14,small.x));
+	rock += (big.z*0.42+small.z*0.24*close)*vec3(1.0,0.96,0.88);
+	rock = max(rock,vec3(0.03,0.04,0.06));
 	float moss = smoothstep(0.45,0.64,light*0.45+stone*0.55-slope*0.39);
 	moss *= (1.0-smoothstep(38.0,62.0,at.y))*(1.0-basalt);
-	rock = mix(rock,lawn*vec3(0.58,0.70,0.77),moss);
+	rock = mix(rock,lawn*vec3(0.58,0.70,0.77)*(1.0+close*(turf-0.5)*0.3),moss);
 	// Roca en las montañas y en cualquier talud fuerte. La nieve conserva su color.
 	float snow = smoothstep(0.78,0.92,COLOR.b)*(1.0-smoothstep(0.55,0.8,slope));
 	float sand = smoothstep(0.16,0.27,COLOR.r-COLOR.b)*(1.0-meadow);
@@ -117,18 +145,35 @@ const ROCK := """
 shader_type spatial;
 render_mode specular_disabled;
 uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+uniform sampler2D stones : repeat_enable, filter_linear_mipmap;
 varying vec3 at;
+varying vec3 face;
 varying float up;
+// Bloques de roca con grietas. stones: borde, tono de cada bloque y relieve.
+vec3 blocks(vec2 q) {
+	vec2 h = texture(stones,q).rg;
+	float over = texture(stones,q+vec2(0.0,0.012)).r;
+	return vec3(h.x,h.y,h.x-over);
+}
+vec3 cliffs(vec3 p, vec3 n, float size) {
+	float side = smoothstep(0.35,0.65,abs(n.x)/(abs(n.x)+abs(n.z)+0.001));
+	vec3 wall = mix(blocks(p.xy*size*vec2(1.0,0.72)),blocks(p.zy*size*vec2(1.0,0.72)),side);
+	return mix(wall,blocks(p.xz*size),smoothstep(0.62,0.82,n.y));
+}
 void vertex() {
 	at = (MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
-	up = normalize(mat3(MODEL_MATRIX)*NORMAL).y;
+	face = normalize(mat3(MODEL_MATRIX)*NORMAL);
+	up = face.y;
 }
 void fragment() {
 	vec2 wall = vec2(at.x*0.77+at.z*0.58,at.y);
 	float cracks = texture(pattern,wall*vec2(0.012,0.026)).r;
 	float grain = texture(pattern,(wall+at.zy*0.31)*0.09).r;
 	float bed = smoothstep(0.75,0.98,sin(wall.y*2.1+wall.x*0.12+cracks*2.0))*0.13;
-	vec3 stone = COLOR.rgb*(0.58+0.38*cracks+0.24*grain+bed);
+	vec3 big = cliffs(at,face,0.05);
+	float calm = 1.0-0.8*smoothstep(120.0,300.0,-VERTEX.z);
+	vec3 stone = COLOR.rgb*(0.50+0.26*cracks+0.18*grain+bed+0.15+0.08+calm*(0.30*big.y-0.15+0.16*smoothstep(0.02,0.2,big.x)-0.08));
+	stone += big.z*0.35*calm;
 	float moss = smoothstep(0.42,0.75,up+0.45*(cracks-0.5))*COLOR.a;
 	ALBEDO = mix(stone,mix(vec3(0.12,0.36,0.12),vec3(0.48,0.66,0.16),grain),moss);
 }
@@ -188,6 +233,7 @@ void fragment() {
 """
 
 var pattern := Daylight.pattern()
+var stones := _stones()
 var dome := MeshInstance3D.new()
 var mirror: Mirror
 var rng := RandomNumberGenerator.new()
@@ -195,11 +241,39 @@ var road := Map.highway()
 var props := preload("res://world/props.gd").new(self)
 
 
+# Celdas repetibles: distancia a la grieta en rojo y tono del bloque en verde.
+static func _stones() -> ImageTexture:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.seed = 71
+	noise.frequency = 0.032
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	noise.cellular_jitter = 1.0
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	var edge := noise.get_seamless_image(256, 256)
+	noise.cellular_return_type = FastNoiseLite.RETURN_CELL_VALUE
+	var tone := noise.get_seamless_image(256, 256)
+	edge.convert(Image.FORMAT_L8)
+	tone.convert(Image.FORMAT_L8)
+	var a := edge.get_data()
+	var b := tone.get_data()
+	var both := PackedByteArray()
+	both.resize(a.size() * 2)
+	for i in a.size():
+		both[i * 2] = a[i]
+		both[i * 2 + 1] = b[i]
+	var image := Image.create_from_data(256, 256, false, Image.FORMAT_RG8, both)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
+
+
 func paint(code: String) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
 	mat.shader = Shader.new()
 	mat.shader.code = code
 	mat.set_shader_parameter("pattern",pattern)
+	if code.contains("sampler2D stones"):
+		mat.set_shader_parameter("stones",stones)
 	return mat
 
 
