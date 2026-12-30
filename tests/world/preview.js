@@ -54,8 +54,9 @@ function shade(kind, c, n, w) {
 
 function render(name, cam) {
   const color = new Float32Array(W*H*3), depth = new Float32Array(W*H).fill(1e9);
+  let drawn = 0, calls = 0;
   const f = H / 2 / Math.tan(cam.fov * Math.PI / 360), NEAR = 0.15;
-  for (const g of groups) for (let k = 0; k < g.count; k++) {
+  for (const g of groups) { let seen = false; for (let k = 0; k < g.count; k++) {
     const m = g.at.subarray(k*12, k*12+12);
     if (g.near || g.far) {
       const d = Math.hypot(m[3]-cam.o[0], m[7]-cam.o[1], m[11]-cam.o[2]);
@@ -75,6 +76,7 @@ function render(name, cam) {
       let n = [h[1]*e[2]-h[2]*e[1], h[2]*e[0]-h[0]*e[2], h[0]*e[1]-h[1]*e[0]];
       const l = Math.hypot(...n) || 1; n = n.map(q => q/l);
       if (n[1] < 0 && d[b+12] >= 1) n = n.map(q => -q);
+      if (v.some(q => q[2] >= NEAR && Math.abs(q[0]*f/q[2]) < W/2 && Math.abs(q[1]*f/q[2]) < H/2)) { drawn++; seen = true; }
       let c = null, poly = [];
       for (let j = 0; j < 3; j++) {
         const p = v[j], q = v[(j+1)%3];
@@ -104,7 +106,8 @@ function render(name, cam) {
       }
     }
   }
-  // Marca blanca a la altura del corredor.
+  if (seen) calls++; }
+  // Marca de color a la altura del corredor.
   if (cam.hero) {
     const r = cam.hero.map((v, i) => v + (i === 1 ? .8 : 0) - cam.o[i]);
     const z = -(r[0]*cam.z[0]+r[1]*cam.z[1]+r[2]*cam.z[2]);
@@ -120,6 +123,6 @@ function render(name, cam) {
   const chunk = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), o = Buffer.alloc(b.length+8); o.writeUInt32BE(d.length); b.copy(o, 4); o.writeUInt32BE(crc(b), b.length+4); return o; };
   const head = Buffer.alloc(13); head.writeUInt32BE(W); head.writeUInt32BE(H, 4); head[8] = 8; head[9] = 2;
   fs.writeFileSync(path.join(out, `vista_${name}.png`), Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]), chunk('IHDR', head), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
-  console.log(name);
+  console.log(name, `${drawn} triángulos y ${calls} grupos a la vista, sin contar las hojas`);
 }
 for (const [name, cam] of Object.entries(views)) if (!only.length || only.includes(name)) render(name, cam);

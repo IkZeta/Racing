@@ -79,7 +79,7 @@ func _tint(x: int, y: int, slope: float) -> Color:
 		var frost := smoothstep(58.0, 74.0, h + 9.0 * Map._crags.get_noise_2d(p.x * 2.0, p.y * 2.0) - slope * 9.0) * (1.0 - ash)
 		return Color(rock.lerp(Color("f2f7ff"), frost), 1.0 - frost)
 	var grass := Color("6fb84d").lerp(Color("8fcb55"), 0.5 + 0.5 * Map._hills.get_noise_2d(p.x * 4.0, p.y * 4.0))
-	grass = grass.lerp(Color("e9a9bd"), 0.62 * Landscape.blossom(p))
+	grass = grass.lerp(Color("eba6bd"), 0.8 * Landscape.blossom(p) * smoothstep(-0.25, 0.2, Map._hills.get_noise_2d(p.x * 5.0, p.y * 5.0)))
 	grass = grass.lerp(Color("64504f"), ash)
 	# Arena en las playas y riberas bajas.
 	var sand := 1.0 - smoothstep(9.0, 21.0, shore + maxf(0.0, h - 2.0) * 5.0)
@@ -278,7 +278,9 @@ func _wires() -> void:
 	for line in Map.wires():
 		for i in line.size():
 			var top := Map.world(Vector2(line[i].x, line[i].z), line[i].y)
-			if i % 2 == 0 or i == line.size() - 1:
+			var stand := Vector2(line[i].x, line[i].z)
+			var open: bool = Map.zone(stand) in [Map.LAND, Map.WALL] and not Map.on_track(stand)
+			if open and (i % 2 == 0 or i == line.size() - 1):
 				var near: Vector3 = line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]
 				var ground := Map.probe(Vector2(line[i].x, line[i].z), true).y
 				# La torre mide 10 m hasta la mordaza. Se estira hasta el suelo.

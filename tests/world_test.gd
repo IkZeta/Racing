@@ -36,6 +36,7 @@ func drive(sim: Sim, seconds: float, order := RUN) -> Array:
 
 
 func run() -> void:
+	_relief()
 	_access()
 	_barriers()
 	_flight()
@@ -44,6 +45,61 @@ func run() -> void:
 	_falls()
 	_routes_reach_goal()
 	_same_seed()
+
+
+func _relief() -> void:
+	# Es una isla: mar en todo el borde y tierra en las dos puntas de la carrera.
+	for i in 72:
+		var ray := Vector2.from_angle(TAU * i / 72.0)
+		check(Map.zone(Vector2(20, 445) + ray * 640.0) == Map.WATER, "mar alrededor, %d" % i)
+	check(Map.shore(Map.START) > 30.0 and Map.shore(Map.GOAL) > 30.0, "salida y meta en tierra")
+	# Montañas, volcán con cráter y desnivel entre la playa y la meta.
+	var tops := range(4).map(func(i): return Map.PEAKS[i][3].map(func(top): return Map.probe(top[0]).y).max())
+	check(tops[0] > 50.0 and tops[1] > 70.0 and tops[2] > 90.0 and tops[3] > 85.0, "cumbres: %s" % [tops])
+	check(Map.probe(Map.VOLCANO + Vector2(Map.CRATER, 0)).y > Map.probe(Map.VOLCANO).y + 8.0, "el volcán tiene cráter")
+	check(Map.probe(Map.GOAL).y > Map.probe(Map.START).y + 20.0, "la meta está en alto")
+	var low := INF
+	var high := -INF
+	for x in range(-240, 260, 12):
+		for y in range(60, 860, 12):
+			var spot := Map.probe(Vector2(x, y))
+			if int(spot.x) == Map.LAND:
+				low = minf(low, spot.y)
+				high = maxf(high, spot.y)
+	check(high - low > 28.0, "relieve también fuera de las montañas: de %.1f a %.1f m" % [low, high])
+	# La carretera sube y baja sin escalones, también sobre el torrente.
+	var road := Map.highway()
+	var steep := 0.0
+	for s in ceili(Map.length_of(road)):
+		steep = maxf(steep, absf(Map.probe(Map.along(road, s + 1.0)).y - Map.probe(Map.along(road, s)).y))
+	check(steep > 0.08 and steep < 0.3, "pendiente máxima de la carretera %.2f" % steep)
+	var under := 0
+	for s in range(200, 420):
+		var p := Map.along(road, s)
+		if Map.probe(p, true).x == Map.WATER:
+			under += 1
+			check(Map.zone(p) == Map.LAND and Map.probe(p).y > Map.probe(p, true).y + 4.0, "viaducto sobre el agua")
+	check(under > 8, "el torrente pasa bajo la carretera")
+	# Los edificios están en tierra, lejos de las rutas, y tienen cuerpo.
+	check(Map.solids().size() > 45, "construcciones: %d" % Map.solids().size())
+	for item in Map.solids():
+		check(not Map.on_track(item.at) and Map.built_at(item.at, item.y) and not Map.built_at(item.at, item.y + 40.0), "%s en %s" % [item.kind, item.at])
+	var house: Dictionary = Map.solids().filter(func(item): return item.kind == "house")[0]
+	var sim := placed(NILO, house.at - Vector2(0, 14), house.at)
+	var entered := false
+	for i in 120:
+		sim.step({0: RUN})
+		entered = entered or Map.built_at(sim.racers[0].pos, sim.racers[0].y)
+	check(not entered and sim.racers[0].pos.distance_to(house.at) > house.r, "la casa se rodea")
+	sim.racers[0].pos = house.at
+	drive(sim, 2.0)
+	check(not Map.built_at(sim.racers[0].pos, sim.racers[0].y), "quien cae dentro puede salir")
+	# Los cables libran el terreno en todo el recorrido.
+	check(Map.wires().size() == 4, "cuatro cables")
+	for index in Map.wires().size():
+		for s in range(0, int(Map.wire_length(index)), 3):
+			var q := Map.wire_point(index, s)
+			check(q.y > Map.probe(Vector2(q.x, q.z)).y + 1.0, "cable %d sobre el suelo en el metro %d" % [index, s])
 
 
 func _access() -> void:

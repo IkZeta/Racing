@@ -92,16 +92,15 @@ func run() -> void:
 	key(KEY_ESCAPE)
 	check(game.phase == "racing", "Esc continúa")
 
-	var up := 34.0
 	await view(2, "rio", Vector2(-216, 340), 0.0, {})
 	await view(1, "lava", Vector2(203, 350), 0.0, {})
 	var spark: Color = game.wakes[0].multimesh.get_instance_color(0)
 	if OS.get_cmdline_user_args().has("--captures"):
 		check(spark.r > spark.b, "estela de fuego en la lava")
 	await view(0, "vendaval", Vector2(-30, 262), -0.6, {})
-	await view(5, "cable", Vector2(117, 260), 0.0, {"mode": "wire", "wire": 0, "along": 190.0, "y": up})
-	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 46.0})
-	await view(8, "tunel", Vector2(60, 330), 0.0, {"mode": "dig", "y": -2.4})
+	await view(5, "cable", Vector2(117, 260), 0.0, {"mode": "wire", "wire": 0, "along": 190.0, "y": game.Map.wire_point(0, 190.0).y})
+	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 62.0})
+	await view(8, "tunel", Vector2(60, 330), 0.0, {"mode": "dig", "y": game.Map.tunnel(Vector2(60, 330))})
 	check(game.scenery._tunnel.visible, "galería al excavar")
 	await view(3, "plaza", Vector2(0, 450), 0.0, {})
 	check(not game.scenery._tunnel.visible, "sin galería fuera del túnel")

@@ -116,7 +116,8 @@ static var _lava := smooth(LAVA_FLOW)
 static var _canyons := [smooth(CANYONS[0]), smooth(CANYONS[1])]
 static var _brook := smooth(BROOK)
 static var _coast := smooth(COAST + [COAST[0]])
-static var _road := highway()
+# La explanación sigue detrás de la parrilla y más allá de la meta.
+static var _road := PackedVector2Array([Vector2(0, -8)]) + highway() + PackedVector2Array([Vector2(0, 910)])
 static var _trails := [PackedVector2Array(SOUTH[1][1]), PackedVector2Array(NORTH[1][1])]
 static var _wires := []
 static var _items := []
@@ -422,6 +423,11 @@ static func probe(p: Vector2, raw := false) -> Vector2:
 	return Vector2(LAND, height)
 
 
+# Carretera, senderos y puentes, para no plantar torres en medio.
+static func on_track(p: Vector2) -> bool:
+	return line_distance(_road, p) < 11.0 or _trails.any(func(line): return line_distance(line, p) < 8.5)
+
+
 # Metros hasta la costa: positivos en tierra.
 static func shore(p: Vector2) -> float:
 	_survey_all()
@@ -485,8 +491,12 @@ static func wires() -> Array:
 			for i in count + 1:
 				spots.append(along(curve, total * i / count))
 			var floors := []
-			for p in spots:
-				floors.append(maxf(0.0, probe(p).y))
+			# Lo más alto del terreno en medio vano a cada lado, no solo bajo el punto.
+			for i in spots.size():
+				var high := 0.0
+				for k in range(-4, 5):
+					high = maxf(high, probe(along(curve, clampf(total * i / count + k * 2.5, 0.0, total))).y)
+				floors.append(high)
 			var line := PackedVector3Array()
 			for i in spots.size():
 				var top: float = floors[i]

@@ -282,7 +282,8 @@ func _walk(i: int, r: Dictionary) -> void:
 		if flying:
 			# En el aire solo estorba la roca que queda más alta que el corredor.
 			open = r.mode == "air" or int(spot.x) != Map.WALL or r.y > spot.y
-		if open and r.mode != "dig" and Map.built_at(next, r.y):
+		# Quien ya está dentro, por haber caído desde el aire, puede salir.
+		if open and r.mode != "dig" and Map.built_at(next, r.y) and not Map.built_at(r.pos, r.y):
 			open = false
 			spot.x = Map.LAND
 		if open:

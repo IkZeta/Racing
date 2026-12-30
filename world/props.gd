@@ -105,7 +105,7 @@ func _woods() -> void:
 	var groves := FastNoiseLite.new()
 	groves.seed = 77
 	groves.frequency = 0.012
-	for i in 5200:
+	for i in 9500:
 		var p := Vector2(rng.randf_range(-392, 440), rng.randf_range(-60, 975))
 		var spot := Map.probe(p)
 		var turn := rng.randf_range(-PI, PI)
@@ -134,7 +134,7 @@ func _woods() -> void:
 				sets.bush.append(place(p, turn, size))
 			continue
 		# Bosques densos separados por claros con flores.
-		if groves.get_noise_2d(p.x, p.y) < -0.06:
+		if groves.get_noise_2d(p.x, p.y) < -0.13:
 			if luck < 0.34:
 				sets.flowers.append(place(p, turn, rng.randf_range(0.8, 1.7)))
 			elif luck < 0.42:
@@ -275,7 +275,8 @@ func _slope(base: Vector2, inward: Vector2, width: float, height: float, foot: f
 		for j in 7:
 			top = maxf(top, Map.probe(p + side * width * (j / 6.0 - 0.5), true).y)
 		var y := maxf(foot, top + lift)
-		if y > foot + height and rows > 3:
+		# Acaba al ganar la altura o en la cresta, sin bajar por la otra ladera.
+		if rows > 3 and (y > foot + height or y < last - 0.8):
 			break
 		climbed += Vector2(1.5, y - last).length()
 		last = y
@@ -303,7 +304,7 @@ func _slope(base: Vector2, inward: Vector2, width: float, height: float, foot: f
 func _volcano() -> void:
 	var lava: ShaderMaterial = land.paint(land.LAVA)
 	var core := Map.VOLCANO
-	for ray in [[Vector2(204, 322), 8.0], [Vector2(214, 262), 6.0], [Vector2(262, 138), 7.0], [Vector2(330, 340), 6.0], [Vector2(414, 206), 8.0]]:
+	for ray in [[Vector2(212, 272), 8.0], [Vector2(222, 186), 6.0], [Vector2(262, 138), 7.0], [Vector2(330, 340), 6.0], [Vector2(414, 206), 8.0]]:
 		_slope(ray[0], (core - ray[0]).normalized(), ray[1], 200.0, Map.probe(ray[0]).y, 0.35, lava, ray[0].distance_to(core) - 17.0)
 	# Lago del cráter y resplandor en el borde.
 	var lake := CylinderMesh.new()
@@ -396,7 +397,7 @@ func _arch_shape() -> void:
 func _arches() -> void:
 	var places := []
 	# Centro, rumbo de paso, media luz, altura y fondo.
-	for item in [[Vector2(-80, 193), 0.42, 19.0, 17.0, 26.0], [Vector2(-198, 552), -0.32, 25.0, 25.0, 40.0], [Vector2(203, 312), 0.18, 23.0, 23.0, 38.0],
+	for item in [[Vector2(-78, 195), -0.61, 22.0, 18.0, 26.0], [Vector2(-198, 552), 0.34, 25.0, 25.0, 40.0], [Vector2(203, 312), 0.18, 23.0, 23.0, 38.0],
 			[Vector2(-372, 178), 0.5, 13.0, 17.0, 24.0], [Vector2(-168, -88), 0.0, 17.0, 20.0, 30.0], [Vector2(398, 470), 1.2, 15.0, 19.0, 26.0], [Vector2(-300, 930), 2.2, 18.0, 24.0, 32.0], [Vector2(170, 990), 1.8, 14.0, 18.0, 26.0]]:
 		var level := Map.probe(item[0]).y
 		places.append(Transform3D(Basis(UP, -item[1]) * Basis.from_scale(Vector3(item[2], item[3], item[4])), Map.world(item[0], level)))
@@ -744,6 +745,9 @@ func _skylift() -> void:
 		var count := maxi(3, int(a.distance_to(b) / 38.0))
 		for i in count + 1:
 			var p := a.lerp(b, float(i) / count)
+			# Sin torres en el agua, la lava ni las vías: el cable salva el hueco.
+			if i > 0 and i < count and (Map.zone(p) not in [Map.LAND, Map.WALL] or not clear(p, 11.0, 8.0)):
+				continue
 			var top := 0.0
 			for k in range(-4, 5):
 				top = maxf(top, Map.probe(p + (b - a) / count * k / 8.0).y)
