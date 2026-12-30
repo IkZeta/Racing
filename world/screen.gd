@@ -260,7 +260,7 @@ func _warning(p):
 		tip += "       " + key_of("block") + "    Bloquear"
 	plate(441, 142, 398, 77, GLASS, 13)
 	plate(441, 142, 19, 77, tint, 13)
-	center(640, 173, "FUERA DE ALCANCE" if clear else "ATAQUE DE " + NAMES[game.race.racers[shot.source].character].to_upper(), 23, tint)
+	center(640, 173, "FUERA DE ALCANCE" if clear else Combat.MOVES[shot.element] + " DE " + NAMES[game.race.racers[shot.source].character].to_upper(), 23, tint)
 	center(640, 201, tip, fit(tip, 17, 370), WHITE, BOLD)
 	draw_rect(Rect2(465, 215, 350.0 * clampf(shot.remaining / Combat.DELAY, 0.0, 1.0), 4), tint)
 

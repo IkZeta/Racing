@@ -17,6 +17,12 @@ func run() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	for i in 10:
 		await process_frame
+	if drawn:
+		# Los retratos del menú se preparan al abrir y no forman parte de la carrera.
+		var limit := Time.get_ticks_msec() + 5000
+		while game.gallery.texture == null and Time.get_ticks_msec() < limit:
+			await process_frame
+		check(game.gallery.texture != null, "retratos listos")
 	var times := []
 	var calls := 0
 	var triangles := 0

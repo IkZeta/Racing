@@ -88,6 +88,13 @@ func portrait(p, at := Vector2(68, 66), size := 1.0):
 	var dark = Color(palette[1])
 	var light = Color(palette[2])
 	var accent = Color(palette[3])
+	var gallery = game.get("gallery")
+	if gallery and gallery.texture:
+		disc(at, 48 * size, INK)
+		disc(at, 45 * size, WHITE)
+		disc(at, 42 * size, dark.lerp(light, 0.55))
+		gallery.draw_face(self, p.character, p.stage, at, 42 * size)
+		return
 	draw_set_transform(at, 0.0, Vector2.ONE * size)
 	disc(Vector2.ZERO, 48, INK)
 	disc(Vector2.ZERO, 45, WHITE)

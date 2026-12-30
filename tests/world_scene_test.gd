@@ -47,6 +47,8 @@ func run() -> void:
 	game.effects.set_muted(true)
 	var preview: Vector2 = game.camera.unproject_position(game.actors[game.selected].position+Vector3.UP)
 	check(Rect2(900,90,320,460).has_point(preview),"vista del personaje a la derecha del menú")
+	for i in 40:
+		await process_frame
 	await capture("menu")
 	key(KEY_D)
 	key(KEY_E)

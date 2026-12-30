@@ -28,7 +28,11 @@ func join(peer: int, slot: int) -> bool:
 	return true
 
 
+# La IA toma el puesto desde donde esté: su plan anterior era el de la salida.
 func leave(peer: int) -> void:
+	if peers.has(peer):
+		var r: Dictionary = race.racers[peers[peer].slot]
+		race.Pilot._rejoin(r, r.brain)
 	peers.erase(peer)
 
 

@@ -49,7 +49,7 @@ func _init(selected := 0, level := 1, race_seed := 0) -> void:
 			"character": posmod(selected + i, 12), "stage": 1, "pos": at, "y": Map.probe(at).y,
 			"heading": 0.0, "speed": 0.0, "vertical": 0.0, "steer": 0.0, "boost": 0.0,
 			"stun": 0.0, "guard": 0.0, "energy": 0.0, "dash_cd": 0.0, "breath": 1.0,
-			"attack_cd": 0.0, "block_cd": 0.0, "incoming": {},
+			"attack_cd": 0.0, "block_cd": 0.0, "incoming": {}, "blow": {},
 			# mode: "" en la superficie, "air", "dig" o "wire".
 			"mode": "", "airborne": false, "wire": -1, "along": 0.0, "way": 1.0,
 			# Copas pisadas sin tocar el suelo y la última de ellas.
@@ -162,6 +162,8 @@ static func can_wire(r: Dictionary) -> bool:
 
 
 func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
+	if not r.blow.is_empty():
+		Combat.advance_blow(r)
 	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd"]:
 		r[key] = maxf(0.0, r[key] - TICK)
 	r.steer = move_toward(r.steer, order.steer, 10.0 * TICK)
@@ -296,7 +298,7 @@ func _leave_wire(r: Dictionary) -> void:
 
 
 func _ride(_i: int, r: Dictionary) -> void:
-	r.speed = move_toward(r.speed, WIRE_SPEED + r.stage + (4.0 if r.boost > 0.0 else 0.0), 30.0 * TICK)
+	r.speed = Combat.speed(r, WIRE_SPEED + r.stage + (4.0 if r.boost > 0.0 else 0.0), 30.0)
 	r.along += r.speed * r.way * TICK
 	var total := Map.wire_length(r.wire)
 	var at := Map.wire_point(r.wire, clampf(r.along, 0.0, total))
@@ -318,6 +320,8 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 	var axis := float(order.get("rise", false)) - float(order.get("dive", false))
 	# Entre copas se corrige más el rumbo.
 	var turn := TURN * (1.3 if order.throttle < 0.3 or r.hop > 0 else 1.0) * (0.0 if r.stun > 0.0 else 1.0)
+	if not r.blow.is_empty() and r.blow.element == Combat.Affinity.WIND:
+		turn *= 0.25
 	# A poca velocidad también se puede girar para salir de un rincón.
 	var sliding := _slide(i, r, order)
 	r.heading = wrapf(r.heading + (r.drift * 0.6 + r.steer * 0.8 if sliding else r.steer) * turn * TICK, -PI, PI)
@@ -333,7 +337,7 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 		goal *= 0.4 if r.stun <= 0.8 else 0.0
 	if r.mode == "dig" and r.breath <= 0.0:
 		goal = minf(goal, 11.0)
-	r.speed = move_toward(r.speed, goal, (33.0 if r.boost > 0.0 or r.stun > 0.0 else 17.0) * TICK)
+	r.speed = Combat.speed(r, goal, 33.0 if r.boost > 0.0 or r.stun > 0.0 else 17.0)
 	_walk(i, r)
 	var spot := Map.probe(r.pos, false, r.y)
 	var ground := spot.y
@@ -495,6 +499,7 @@ func _rescue(i: int, r: Dictionary, zone: int) -> void:
 	r.drift = 0.0
 	r.slide = 0.0
 	r.breath = 1.0
+	r.blow = {}
 	r.stun = RESCUE
 	r.guard = RESCUE + 1.0
 	_event("rescue", i, reason(zone))

@@ -35,7 +35,33 @@ func play(sim: Sim, attacker: Dictionary, defender: Dictionary, ticks := 60) -> 
 	return kinds
 
 
+# --balance 0|1|2 tras -- para repetir la comparación con la misma parrilla.
+func balance(level: int) -> void:
+	var places := PackedInt32Array()
+	places.resize(12)
+	var hits := PackedInt32Array()
+	hits.resize(12)
+	for race_seed in 12:
+		var sim := Sim.new(race_seed, level, race_seed)
+		var finished := 0
+		while finished < 12 and sim.elapsed < 120.0:
+			sim.step()
+			for event in sim.events:
+				if event.kind == "finish":
+					finished += 1
+				elif event.kind == "strike":
+					hits[sim.racers[event.source].character] += 1
+		check(finished == 12, "nivel %d semilla %d, llegan %d" % [level, race_seed, finished])
+		for i in 12:
+			places[sim.racers[i].character] += sim.rank_of(i)
+	print("nivel %d, suma de puestos en 12 carreras %s, aciertos %s" % [level, places, hits])
+
+
 func run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() == 2 and args[0] == "--balance":
+		balance(int(args[1]))
+		return
 	var sim := duel()
 	check(Combat.target(sim.racers, 0) == 1 and Combat.target(sim.racers, 1) == -1, "solo se apunta hacia delante")
 	var kinds := play(sim, {"attack": true}, {})

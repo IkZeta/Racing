@@ -475,6 +475,14 @@ func _lowest_sole() -> float:
 	return low
 
 
+# Centro de la cabeza en el mundo, para encuadrar el retrato.
+func head_position() -> Vector3:
+	if _adult:
+		var bone: int = _adult.skeleton.find_bone("Skull")
+		return _adult.skeleton.global_transform * _adult.skeleton.get_bone_global_pose(bone).origin
+	return _head.global_position
+
+
 func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		boosting: bool, stunned: bool) -> void :
 	var dt: = clampf(time - _previous_time, 0.0, 0.1)

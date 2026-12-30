@@ -15,6 +15,13 @@ const DEFENSE_GUARD := 0.8
 # Medio ángulo del cono de puntería y desnivel máximo.
 const CONE := 0.75
 const HEIGHT := 9.0
+const MOVES := ["CIZALLA", "CALDERA", "RESACA", "RÉPLICA"]
+const ECHO_TICK := 18
+const SHOCK_PACE := 0.56
+
+
+static func element(r: Dictionary) -> int:
+	return Affinity.types(Species.ELEMENTS[r.character], r.character, r.stage)[0]
 
 
 static func reach(r: Dictionary) -> float:
@@ -58,6 +65,7 @@ static func attack(sim, i: int) -> void:
 	r.attack_cd = cooldown(r)
 	var course: float = rival.heading + rival.steer * sim.TURN * DELAY * 0.5
 	rival.incoming = {"source": i, "remaining": DELAY, "y": rival.y,
+		"element": element(r), "from": r.pos, "height": r.y,
 		"at": rival.pos + Map.direction(course) * rival.speed * DELAY}
 	sim._event("attack", i, "", j)
 
@@ -99,11 +107,10 @@ static func resolve(sim, j: int, block: bool) -> void:
 		sim._event("dodge", shot.source, "", j)
 		return
 	var attacker: Dictionary = sim.racers[shot.source]
-	var stun := 0.65 if Affinity.advantage(Species.ELEMENTS, attacker, r) else 0.4
-	stun += 0.12 if attacker.character == 6 else 0.0
-	r.stun = stun * (0.65 if r.character == 9 else 1.0)
+	var power := 0.65 if Affinity.advantage(Species.ELEMENTS, attacker, r) else 0.4
+	power += 0.12 if attacker.character == 6 else 0.0
+	_blow(r, shot.element, power * (0.65 if r.character == 9 else 1.0))
 	r.guard = 2.2
-	r.speed *= 0.65
 	r.boost = 0.0
 	# No derriba a quien vuela o va por el cable: solo le quita aire.
 	r.breath = maxf(0.0, r.breath - 0.15)
@@ -113,3 +120,52 @@ static func resolve(sim, j: int, block: bool) -> void:
 		if attacker.character == 5:
 			attacker.boost = maxf(attacker.boost, 0.45)
 	sim._event("strike", shot.source, "", j)
+
+
+# El mismo coste aproximado en metros, repartido de forma distinta. La ventaja
+# de tipos, Coral y Sombra siguen alargando o acortando el castigo.
+static func _blow(r: Dictionary, kind: int, power: float) -> void:
+	var seconds := power
+	match kind:
+		Affinity.WIND:
+			r.speed *= 0.51
+		Affinity.FIRE:
+			# Sin frenazo inicial. El calor reduce la velocidad progresivamente.
+			seconds = 0.3 + power * 1.25
+		Affinity.WATER:
+			r.speed *= 0.38
+			seconds = 0.4 + (power - 0.4) * 1.6
+		Affinity.ELECTRIC:
+			r.speed *= SHOCK_PACE
+			seconds = power + 0.18
+	r.blow = {"element": kind, "age": 0, "ticks": roundi(seconds / TICK)}
+
+
+static func advance_blow(r: Dictionary) -> void:
+	var hit: Dictionary = r.blow
+	hit.age += 1
+	if hit.age >= hit.ticks:
+		r.blow = {}
+	elif hit.element == Affinity.ELECTRIC and hit.age == ECHO_TICK:
+		# Es un solo golpe. No vuelve a consumir aire ni da otra bonificación.
+		r.speed *= SHOCK_PACE
+
+
+# También en el cable. Ningún impacto cambia de ruta o toca el control de altura.
+static func speed(r: Dictionary, goal: float, rate: float) -> float:
+	var hit: Dictionary = r.blow
+	if not hit.is_empty():
+		match hit.element:
+			Affinity.WIND:
+				goal *= 0.51
+			Affinity.FIRE:
+				goal *= 0.60
+				if goal < r.speed:
+					rate = 33.0
+			Affinity.WATER:
+				if goal > r.speed:
+					rate *= 0.5
+			Affinity.ELECTRIC:
+				if hit.age >= ECHO_TICK:
+					goal *= SHOCK_PACE
+	return move_toward(r.speed, goal, rate * TICK)

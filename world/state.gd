@@ -97,8 +97,10 @@ static func _valid(r: Variant, model: Dictionary, sim) -> bool:
 		return false
 	var shot: Dictionary = r.incoming
 	if not shot.is_empty() and not (shot.get("source") is int and shot.source >= 0 and shot.source < sim.racers.size() \
-			and shot.get("remaining") is float and shot.get("y") is float and shot.get("at") is Vector2 \
+			and shot.get("element") is int and shot.element >= 0 and shot.element < 4 and shot.get("remaining") is float and shot.get("y") is float and shot.get("at") is Vector2 \
 			and is_finite(shot.remaining) and is_finite(shot.y) and shot.at.is_finite()):
+		return false
+	if not r.blow.is_empty() and not r.blow.has_all(["element", "age", "ticks"]):
 		return false
 	# Los demás datos anidados solo llevan números.
 	for key in r:

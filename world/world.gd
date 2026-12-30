@@ -5,6 +5,7 @@ const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
 const Scenery = preload("res://world/scenery.gd")
 const Surge = preload("res://world/surge.gd")
+const Gallery = preload("res://world/gallery.gd")
 const Screen = preload("res://world/screen.gd")
 const Runner = preload("res://runner.gd")
 const Wake = preload("res://travel_wake.gd")
@@ -82,6 +83,7 @@ var chime := 0
 var chime_age := 9.0
 var show_pad := false
 var show_map := false
+var gallery := Gallery.new()
 var stick_latched := false
 var presses := {}
 var held := {}
@@ -128,6 +130,8 @@ func _ready() -> void:
 	score.plug()
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	restart("title")
+	add_child(gallery)
+	gallery.shoot(ui)
 
 
 func _light() -> void:

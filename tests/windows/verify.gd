@@ -15,6 +15,11 @@ var stopped_at := 0
 func _ready() -> void:
 	process_priority = 100
 	AudioServer.add_bus_effect(0, capture)
+	# Marcas y repeticiones, a la copia temporal: nunca al perfil del jugador.
+	var folder := OS.get_executable_path().get_base_dir().path_join("datos")
+	load("res://replay/tape.gd").folder = folder.path_join("repeticiones")
+	load("res://world/trial.gd").folder = folder.path_join("marcas")
+	load("res://world/practice.gd").save_path = ""
 	print("T018 os=", OS.get_name(), " driver=", AudioServer.get_driver_name(), " debug=", OS.is_debug_build())
 
 func _key(code: Key, down: bool) -> void:
@@ -133,14 +138,80 @@ func _process(_delta: float) -> void:
 					_fail("silent or invalid audio")
 					return
 				print("T018 racers=12 meta=", hero.finish, " audio_peak=", peak)
-				game.effects.set_muted(true)
-				stopped_at = Time.get_ticks_msec()
 				step = 11
 			elif game.phase != "racing":
 				_fail("unexpected race interruption")
 		11:
+			var forms := 0
+			for actor in game.actors:
+				if actor._adult:
+					forms += actor._adult._forms.size()
+			print("T097 modelos privados=", forms)
+			_tap(KEY_V)
+			step = 12
+		12:
+			if _opened("res://replay/replay.tscn") and game.playback and game.playback.ready:
+				if game.playback.mismatch != -1:
+					_fail("replay mismatch")
+					return
+				if game.playback.position() > 120:
+					print("T097 repeticion OK, pasos=", game.playback.total)
+					_tap(KEY_ESCAPE)
+					step = 13
+		13:
+			if _opened("res://world/world.tscn"):
+				game.mode = "trial"
+				_tap(KEY_ENTER)
+				if game.phase != "count" or game.race.racers[5].finish == 0.0:
+					_fail("time trial")
+					return
+				_tap(KEY_ESCAPE)
+				_tap(KEY_Q)
+				game.mode = "practice"
+				_tap(KEY_ENTER)
+				step = 14
+		14:
+			if _opened("res://world/practice.tscn"):
+				print("T097 contrarreloj y practica OK")
+				_tap(KEY_ESCAPE)
+				step = 15
+		15:
+			if _opened("res://world/world.tscn"):
+				game.mode = "lan"
+				_tap(KEY_ENTER)
+				step = 16
+		16:
+			if _opened("res://net/lobby.tscn"):
+				# Solo este equipo: sin tocar la red ni el cortafuegos.
+				game.listen = "127.0.0.1"
+				_tap(KEY_ENTER)
+				step = 17
+		17:
+			if game.screen == game.ROOM:
+				print("T097 sala LAN OK")
+				_tap(KEY_ESCAPE)
+				_tap(KEY_ESCAPE)
+				step = 18
+			elif game.screen != game.CONNECTING:
+				_fail("lan room: " + game.notice)
+		18:
+			if _opened("res://world/world.tscn"):
+				game.effects.set_muted(true)
+				stopped_at = Time.get_ticks_msec()
+				step = 19
+		19:
 			# Let the audio thread release stopped streams even under --fixed-fps.
 			if Time.get_ticks_msec() - stopped_at >= 150:
 				print("T018 PASS")
 				set_process(false)
 				get_tree().quit(0)
+
+
+# La escena pedida ya está abierta y lista para recibir teclas.
+func _opened(path: String) -> bool:
+	var scene = get_tree().current_scene
+	if not scene or scene.scene_file_path != path or not scene.is_node_ready():
+		return false
+	game = scene
+	game.focused = true
+	return true

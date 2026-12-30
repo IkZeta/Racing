@@ -154,6 +154,16 @@ static func _card(ui, id: int) -> void:
 	var tint: Color = Hud.COLORS[id]
 	ui.draw_set_transform(origin)
 	_landscape(ui, id, element, tint)
+	var gallery = ui.game.get("gallery")
+	if gallery and gallery.texture:
+		# La criatura asoma un poco por encima de la tarjeta. Los textos van delante.
+		ui.draw_set_transform(origin + Vector2(134, 107), 0.0, Vector2(1.0, 0.22))
+		ui.disc(Vector2.ZERO, 34, Color(DEEP, 0.55))
+		ui.draw_set_transform(Vector2.ZERO)
+		gallery.draw_body(ui, id, 0, Rect2(origin + Vector2(78, -6), Vector2(122, 115)))
+	else:
+		ui.portrait({"character": id, "stage": 1}, origin + Vector2(128, 51), 0.84)
+	ui.draw_set_transform(origin)
 	ui.text_at(13, 29, "%02d" % (id + 1), 21, Hud.WHITE, Hud.SPEED, 4)
 	_box(ui, Rect2(169, 9, 70, 24), DEEP, 12)
 	ui.center(204, 26, Affinity.NAMES[element], 13, PAPER, Hud.BOLD)
@@ -163,9 +173,8 @@ static func _card(ui, id: int) -> void:
 	for key in Map.routes_for(id, 1):
 		if key not in ["land", "leaf"]:
 			routes.append(Map.ROUTES[key].name.capitalize())
-	ui.text_at(14, 109, " / ".join(routes), 15, tint)
+	ui.text_at(14, 109, " / ".join(routes), 15, tint, Hud.BOLD, 5)
 	_icon(ui, origin + Vector2(217, 88), element)
-	ui.portrait({"character": id, "stage": 1}, origin + Vector2(128, 51), 0.84)
 	_box(ui, rect, Color.TRANSPARENT, 15, Color("c1ecffce"), 2)
 
 
