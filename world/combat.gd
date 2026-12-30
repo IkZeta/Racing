@@ -1,7 +1,7 @@
 extends RefCounted
 # Ataque y defensa en el mundo abierto. El tiro sale hacia donde irá el rival si
 # sigue su curva. El aviso dura DELAY: se bloquea, o se sale de esa trayectoria.
-const Race = preload("res://race.gd")
+const Species = preload("res://species.gd")
 const Map = preload("res://world/map.gd")
 const Affinity = preload("res://affinities.gd")
 
@@ -26,7 +26,7 @@ static func cooldown(r: Dictionary) -> float:
 
 
 static func _has(r: Dictionary, element: int) -> bool:
-	return r.stage > 0 and element in Affinity.types(Race.ELEMENTS[r.character], r.character, r.stage)
+	return r.stage > 0 and element in Affinity.types(Species.ELEMENTS[r.character], r.character, r.stage)
 
 
 # El rival más próximo que se tiene delante, a la vista y sin protección.
@@ -99,7 +99,7 @@ static func resolve(sim, j: int, block: bool) -> void:
 		sim._event("dodge", shot.source, "", j)
 		return
 	var attacker: Dictionary = sim.racers[shot.source]
-	var stun := 0.65 if Affinity.advantage(Race.ELEMENTS, attacker, r) else 0.4
+	var stun := 0.65 if Affinity.advantage(Species.ELEMENTS, attacker, r) else 0.4
 	stun += 0.12 if attacker.character == 6 else 0.0
 	r.stun = stun * (0.65 if r.character == 9 else 1.0)
 	r.guard = 2.2

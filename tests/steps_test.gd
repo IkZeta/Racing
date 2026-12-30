@@ -1,5 +1,4 @@
 extends "res://tests/harness.gd"
-const Track = preload("res://track.gd")
 const Tools = preload("res://tests/audio_tools.gd")
 const ZONES := ["coast", "cherry", "cave", "volcano"]
 const CUES := ["alert", "block", "dodge", "hit", "attack", "evolve", "finish"]
@@ -9,7 +8,7 @@ var capture := AudioEffectCapture.new()
 
 
 func run() -> void:
-	game = load("res://main.tscn").instantiate()
+	game = load("res://world/world.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
 	check_waves()
@@ -56,8 +55,7 @@ func playing() -> Array:
 
 
 func hero(changes := {}) -> Dictionary:
-	var racer: Dictionary = game.race.racers[0].duplicate(true)
-	return racer.merged({"speed": 30.0, "distance": 300.0}, true).merged(changes, true)
+	return {"speed": 30.0, "stage": 0, "height": 0.0, "stun": 0.0, "mode": "", "wet": false}.merged(changes, true)
 
 
 # Medio segundo de carrera en una zona.
@@ -69,10 +67,6 @@ func walk(zone: String, runner := hero(), phase := "racing") -> Array:
 
 
 func check_steps() -> void:
-	var seen := {}
-	for s in range(0, 800, 10):
-		seen[Track.zone_at(s)] = true
-	check(seen.size() == 4 and seen.has_all(ZONES), "cada zona del circuito tiene su pisada")
 	for zone in ZONES:
 		check(walk(zone) == [zone], zone + ": solo suena su superficie")
 	var pitches := []

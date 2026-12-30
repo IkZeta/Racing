@@ -8,7 +8,7 @@ const DETOUR := 130.0
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "leaf", "land"]
 
 
-# En el mundo los corredores se guardan por especie.
+# Los corredores se guardan por especie.
 func hero_node():
 	return game.actors[game.race.racers[0].character]
 
@@ -20,6 +20,8 @@ func _draw():
 		game.settings.paint(self)
 	elif game.phase == "title":
 		world_title()
+		if game.controls_menu.visible:
+			game.controls_menu.paint(self)
 	elif game.phase == "results":
 		world_results()
 	elif game.phase == "paused":
@@ -71,7 +73,7 @@ func world_title():
 	world_map(area, open, true)
 	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "META", 19, SUN, SPEED, 6)
 	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA", 17, AQUA, SPEED, 6)
-	text_at(492, 88, "MUNDO ABIERTO", 46, WHITE, SPEED, 8)
+	text_at(492, 88, "RÁFAGA", 58, WHITE, SPEED, 8)
 	text_at(494, 122, "Una salida, una meta y el camino que elijas", 19)
 	for i in ORDER.size():
 		var key: String = ORDER[i]
@@ -88,14 +90,15 @@ func world_title():
 	text_at(520, 516, "CORRER", 31, INK, SPEED)
 	center(785, 514, "A  ›" if game.show_pad else "ENTER  ›", 20, INK)
 	text_at(494, 572, ("LB / RB" if game.show_pad else "Q / E") + "   Dificultad: " + LEVELS[game.difficulty], 18, SUN)
-	text_at(494, 602, ("B" if game.show_pad else "ESC") + "   Salir", 18)
+	var menu := "BACK   Controles      L3   Ajustes      B   Salir" if game.show_pad else "O   Controles      F2   Ajustes      ESC   Salir"
+	text_at(494, 602, menu, fit(menu, 18, 380), WHITE)
 	var help := "%s  especialidad      %s  subir      %s  bajar" % [key_of("dash"), key_of("jump"), key_of("brake")]
 	text_at(494, 632, help, fit(help, 16, 380), AQUA)
 	plate(890, 588, 346, 90)
 	center(918, 646, "‹", 40, SUN)
 	center(1208, 646, "›", 40, SUN)
 	center(1063, 624, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 24)
-	var kind: String = game.Race.travel_kind(id)
+	var kind: String = game.Species.travel_kind(id)
 	var type_text: String = type_label(id, 1)
 	if kind in open:
 		type_text += "  •  " + TRAVEL[kind]
@@ -111,7 +114,7 @@ func world_dashboard():
 		_gloom(Surge.gloom(game.evolution_age))
 	if game.evolution_age > Surge.BREAK and game.evolution_age < Surge.BREAK + 0.45 and game.settings.values.lines:
 		_burst((game.evolution_age - Surge.BREAK) / 0.45, p)
-	if game.phase == "racing":
+	if game.phase == "racing" and game.settings.values.tips:
 		_detour(p)
 	identity(p)
 	speedometer(p)
@@ -125,7 +128,7 @@ func world_dashboard():
 	_minimap(sim, p)
 	_paths(p)
 	_meter(p)
-	var travel: String = game.Race.travel_kind(p.character)
+	var travel: String = game.Species.travel_kind(p.character)
 	var wire: bool = Sim.can_wire(p)
 	var label: String = "CABLE" if wire or p.mode == "wire" else ("BAJAR" if p.mode == "air" else ("SALIR" if p.mode == "dig" else (TRAVEL[travel] if travel in ["air", "dig"] else "IMPULSO")))
 	ability(936, "block", "BLOQUEO", p.block_cd, Combat.BLOCK_COOLDOWN, AQUA)
@@ -292,13 +295,13 @@ func _paths(p):
 
 
 func _meter(p):
-	if game.Race.travel_kind(p.character) not in ["air", "dig"]:
+	if game.Species.travel_kind(p.character) not in ["air", "dig"]:
 		return
 	var tint := SUN if p.breath > 0.3 else Color("ff715b")
 	plate(520, 652, 240, 30, GLASS, 8)
 	draw_rect(Rect2(534, 663, 212, 8), INK)
 	draw_rect(Rect2(534, 663, 212 * p.breath, 8), tint if p.mode in ["air", "dig"] else AQUA)
-	var title_text := "VUELO" if game.Race.travel_kind(p.character) == "air" else "AIRE BAJO TIERRA"
+	var title_text := "VUELO" if game.Species.travel_kind(p.character) == "air" else "AIRE BAJO TIERRA"
 	if p.mode == "air":
 		title_text = "%s  ↑    %s  ↓     %d m" % [key_of("jump"), key_of("brake"), roundi(p.y)]
 	center(640, 644, title_text, 16, WHITE, SPEED, 5)
@@ -309,7 +312,7 @@ func world_results():
 	plate(332, 80, 616, 556, GLASS, 40)
 	var sim = game.race
 	center(640, 163, "¡META!", 64, SUN, SPEED)
-	center(640, 205, "MUNDO ABIERTO    /    " + LEVELS[game.difficulty], 17)
+	center(640, 205, "ISLA DEL ALBA    /    " + LEVELS[game.difficulty], 17)
 	for i in 12:
 		var r: Dictionary = sim.racers[i]
 		var rank: int = sim.rank_of(i)

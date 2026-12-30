@@ -1,5 +1,5 @@
 extends "res://tests/harness.gd"
-const Race = preload("res://race.gd")
+const Map = preload("res://world/map.gd")
 const Tools = preload("res://tests/audio_tools.gd")
 const TICK := 1.0 / 60.0
 const MODES := ["air", "dig", "water", "wire"]
@@ -8,7 +8,7 @@ var fx
 
 
 func run() -> void:
-	game = load("res://main.tscn").instantiate()
+	game = load("res://world/world.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
 	fx = game.effects
@@ -53,14 +53,7 @@ func check_waves() -> void:
 
 # Un corredor en plena modalidad.
 func hero(mode: String) -> Dictionary:
-	var racer: Dictionary = game.race.racers[0].duplicate(true)
-	racer.merge({"character": {"air": 0, "dig": 4, "water": 2, "wire": 5}.get(mode, 0), "stage": 2,
-		"speed": 28.0, "distance": 300.0, "travel_left": 1.0 if mode else 0.0}, true)
-	if mode == "wire":
-		racer.wire = {"lane": 0.0, "height": 0.0, "duration": 1.25}
-	if mode in ["air", "wire"]:
-		racer.height = 2.0
-	return racer
+	return {"stage": 2, "speed": 28.0, "stun": 0.0, "mode": mode, "wet": mode == "water", "height": 2.0 if mode in ["air", "wire"] else 0.0}
 
 
 func ride(racer: Dictionary, ticks := 30, phase := "racing") -> Array:
@@ -76,7 +69,6 @@ func steps() -> bool:
 func check_modes() -> void:
 	for mode in MODES:
 		fx.stop_audio()
-		check(Race.travel_mode(hero(mode)) == mode, "preparar " + mode)
 		check(ride(hero(mode), 1) == [mode] and fx.travel_levels[mode] < 0.5, mode + ": empieza con un fundido")
 		check(ride(hero(mode)) == [mode] and fx.travel_levels[mode] == 1.0, mode + ": solo suena su modalidad")
 		check(not steps(), mode + ": sin pisadas")
@@ -89,17 +81,14 @@ func check_modes() -> void:
 	ride(hero("dig"))
 	check(fx.wind.volume_db < open - 6.0, "el viento se amortigua bajo tierra")
 	var surfer := hero("water")
-	surfer.travel_left = 0.0
-	surfer.distance = 100.0
-	surfer.lane = 10.0
 	fx.stop_audio()
-	check(ride(surfer) == ["water"] and not steps(), "surf libre en la laguna")
-	surfer.character = 0
+	check(ride(surfer) == ["water"] and not steps(), "surf en el río")
+	surfer.mode = ""
 	fx.stop_audio()
 	check(ride(surfer).is_empty() and fx.sfx.step_lagoon.playing, "los demás chapotean al cruzarla")
 	var stunned := hero("dig")
 	stunned.stun = 0.5
-	stunned.travel_left = 0.0
+	stunned.mode = ""
 	check(ride(stunned).is_empty(), "un golpe corta el sonido")
 
 
@@ -137,18 +126,14 @@ func check_mix() -> void:
 		check(top > 0.02 and top < 0.9, "%s: mezcla sin saturar, pico %.3f" % [mode, top])
 
 
-# Una vuelta de cada tipo de corredor oye su modalidad.
+# En la isla, cada especialidad oye la suya al usarla.
 func check_race() -> void:
-	for id in [0, 4, 2, 5]:
-		var race = Race.new(id)
-		var me: Dictionary = race.racers[0]
-		me.stage = 2
-		var heard := {}
-		for i in 1800:
-			race.advance_tick({0: race._ai(0, me.distance)})
-			fx.ambience(game.Track.zone_at(me.distance), me, TICK, "racing")
-			var mode := Race.travel_mode(me)
-			if mode:
-				heard[mode] = true
-				check(fx.travel_loops[mode].playing, "suena %s en carrera" % mode)
-		check(heard.has(Race.travel_kind(id)), "el corredor %d usa su modalidad" % id)
+	game.phase = "racing"
+	for sample in [["air", 0, "air"], ["dig", 4, "dig"], ["", 2, "water"], ["wire", 5, "wire"]]:
+		fx.stop_audio()
+		var r: Dictionary = game.race.racers[0]
+		r.merge({"character": sample[1], "stage": 1, "speed": 25.0, "mode": sample[0], "airborne": false, "stun": 0.0}, true)
+		var route := "water" if sample[2] == "water" else "land"
+		for i in 20:
+			game._sounds(r, game.travel_style(r, route), route, TICK)
+		check(fx.travel_loops[sample[2]].playing, "suena %s en la isla" % sample[2])

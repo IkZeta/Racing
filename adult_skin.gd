@@ -122,16 +122,6 @@ func set_form(stage: int, dt: float, moving: bool) -> void:
 	var from: float = SIZES[maxi(0, form - 1)] / SIZES[form]
 	scale = Vector3.ONE * (lerpf(from, 1.0, smoothstep(0.0, 1.0, _growth)) + 0.10 * sin(PI * _growth) * float(_growth < 1.0))
 
-func fade(alpha: float) -> void:
-	for mat in materials:
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH if alpha < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
-		mat.albedo_color.a = alpha
-
-func ghost(tint: Color) -> void:
-	for mat in materials:
-		mat.emission_enabled = true
-		mat.emission = tint
-		mat.emission_energy_multiplier = 0.55
 
 func _mix(bone: String, weight: float, pitch: float, yaw := 0.0, roll := 0.0) -> void:
 	if not bones.has(bone):

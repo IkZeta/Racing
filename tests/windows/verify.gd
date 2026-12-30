@@ -6,8 +6,10 @@ var peak := 0.0
 var frames := 0
 var step := 0
 var paused_at := 0.0
-var laps := 0
+var start := Vector2.ZERO
 var first_race
+var road := PackedVector2Array()
+var waypoint := 0
 var stopped_at := 0
 
 func _ready() -> void:
@@ -31,6 +33,17 @@ func _fail(reason: String) -> void:
 	set_process(false)
 	get_tree().quit(1)
 
+# Conducir por la carretera hasta la meta solo con el teclado.
+func _steer(hero: Dictionary) -> void:
+	if waypoint == 0:
+		road = game.Map.highway()
+	while waypoint < road.size() - 1 and hero.pos.distance_to(road[waypoint]) < 9.0:
+		waypoint += 1
+	var turn := wrapf(game.Map.bearing(hero.pos, road[waypoint]) - hero.heading, -PI, PI)
+	_key(KEY_A, turn < -0.05)
+	_key(KEY_D, turn > 0.05)
+
+
 func _process(_delta: float) -> void:
 	frames += 1
 	if frames > 13000:
@@ -43,7 +56,6 @@ func _process(_delta: float) -> void:
 		if not game or game.phase != "title":
 			_fail("title")
 			return
-	game.folder = "" # No guardar la partida de verificación en el perfil real.
 	var available := capture.get_frames_available()
 	if available > 0:
 		for sample in capture.get_buffer(available):
@@ -70,10 +82,11 @@ func _process(_delta: float) -> void:
 		2:
 			if game.phase == "racing":
 				first_race = game.race
+				start = game.race.racers[0].pos
 				_key(KEY_W, true)
 				step = 3
 		3:
-			if game.race.racers[0].distance > 2.0:
+			if game.race.racers[0].pos.distance_to(start) > 2.0:
 				_key(KEY_W, false)
 				_tap(KEY_ESCAPE)
 				paused_at = game.race.elapsed
@@ -92,35 +105,34 @@ func _process(_delta: float) -> void:
 			_tap(KEY_R)
 			step = 8
 		8:
-			if game.phase != "count" or game.race == first_race or game.race.elapsed != 0.0 or game.race.racers[0].distance != 0.0:
+			if game.phase != "count" or game.race == first_race or game.race.elapsed != 0.0 or game.race.racers[0].pos != start:
 				_fail("restart")
 				return
 			print("T018 start, pause, resume, restart OK")
 			step = 9
 		9:
 			if game.phase == "racing":
-				if game.race.racers.size() != 12 or game.race.LAPS != 3:
+				if game.race.racers.size() != 12:
 					_fail("race configuration")
 					return
-				print("T018 seed=", game.race.rng_seed)
 				capture.clear_buffer()
 				peak = 0.0
 				_key(KEY_W, true)
 				step = 10
 		10:
 			var hero = game.race.racers[0]
-			if hero.distance >= (laps + 1) * game.race.LENGTH:
-				laps += 1
-				print("T018 lap ", laps)
+			_steer(hero)
 			if game.phase == "results":
 				_key(KEY_W, false)
-				if laps != 3 or hero.finish <= 0 or game.race.racers.size() != 12:
+				_key(KEY_A, false)
+				_key(KEY_D, false)
+				if hero.finish <= 0 or game.race.racers.size() != 12:
 					_fail("results")
 					return
 				if peak < 0.0001 or not is_finite(peak):
 					_fail("silent or invalid audio")
 					return
-				print("T018 racers=12 laps=3 results=", hero.finish, " audio_peak=", peak)
+				print("T018 racers=12 meta=", hero.finish, " audio_peak=", peak)
 				game.effects.set_muted(true)
 				stopped_at = Time.get_ticks_msec()
 				step = 11

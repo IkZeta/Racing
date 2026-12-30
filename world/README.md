@@ -1,4 +1,4 @@
-# Mundo abierto
+# La isla
 
 El juego abre aquí. Hay una isla de unos 830 × 1.000 m con una salida, una meta y ningún paso obligatorio. Se puede ir en cualquier dirección. La columna de luz marca la meta.
 
@@ -49,7 +49,7 @@ La prueba cuenta 42 cruces entre elementos fuera de los nudos y 9 nudos con tres
 
 Se sale en forma juvenil. Al ser adulto, el segundo tipo abre otra ruta: vendaval para Brasa y Cala, río para Chispa y lava para Sombra y Cobre. Los tipos son los de `affinities.gd`.
 
-La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras. Se puede cruzar el río o la lava por las calzadas de piedra sin usar el elemento. La especialidad de surf de la Costa del Faro por sí sola no abre el río.
+La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras. Se puede cruzar el río o la lava por las calzadas de piedra sin usar el elemento. Surfear por sí solo no abre el río: hace falta el tipo Agua.
 
 ## Reglas
 
@@ -57,7 +57,7 @@ La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras
 - **Vuelo.** Impulso despega y aterriza, Salto sube y Freno baja. Dura 11 s en juvenil y 14 s en adulta, y se recarga en 5 s en el suelo. El aro dorado de cada montaña devuelve aire. Se puede cruzar cualquier cumbre, con un techo de 130 m.
 - **Túnel.** Impulso entra y sale. Atraviesa montañas, crestas y rocas, pero no el río ni la lava. Bajo la montaña no se puede salir. Sin aire se avanza más despacio.
 - **Copas.** Hay tres arboledas: robles del sur, atajo de la curva del pueblo y cerezos del norte. La seta rosa lanza a la primera copa. En cada una se rebota hacia la siguiente y solo hay que apuntar. La última da impulso. Quien se desvía cae al suelo sin castigo, salvo que debajo haya agua o lava que no pueda pisar.
-- **Ráfaga y Bloqueo.** Ráfaga apunta al rival más cercano que tengas delante, hasta 30 m (Ocaso, 42). El aviso dura 0,7 s. Se evita bloqueando, girando o saltando fuera de la trayectoria, o bajo tierra. Usan `world/combat.gd`, con las mismas recargas y ventajas de tipo que tenía el circuito.
+- **Ráfaga y Bloqueo.** Ráfaga apunta al rival más cercano que tengas delante, hasta 30 m (Ocaso, 42). El aviso dura 0,7 s. Se evita bloqueando, girando o saltando fuera de la trayectoria, o bajo tierra. Usan `world/combat.gd`, con recargas y ventajas por tipo.
 - **Cable.** Impulso cerca del cable engancha en el sentido de la marcha. Impulso o Salto suelta.
 - Casas, molinos y faros cortan el paso. Se rodean o se sobrevuelan. El resto del decorado no choca.
 - Un borde brusco lanza al corredor por el aire.
@@ -71,7 +71,7 @@ La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras
 - `scenery.gd`: terreno, agua, lava, carretera y objetos. `landscape.gd`: materiales, cielo y grupos repetidos. `props.gd`: vegetación, volcán, cascadas, puentes, pueblos y barcos.
 - `screen.gd` y `world.gd`: HUD y escena.
 
-No modifica `race.gd`, ni las carreras, récords o repeticiones de la Costa del Faro.
+Comparte con la raíz las especies (`species.gd`, `affinities.gd`), las criaturas (`runner.gd`, `adult_skin.gd`), el sonido, los ajustes y los controles. `kit.gd` reúne las piezas de malla por código. `props.gd` las cambia por los modelos de `private_art/escena` cuando existen.
 
 ## Pruebas
 
@@ -91,7 +91,7 @@ La prueba `tests/island_road_test.gd` recorre cada metro de calzada a cinco dist
 
 ## Límites
 
-- Sin ataques ni bloqueo, repeticiones, contrarreloj ni LAN en este modo.
+- Sin LAN, contrarreloj, repeticiones ni tutorial.
 - Falta revisar la isla con GPU: materiales, espuma, humo, reflejos y fluidez. En las vistas de prueba hay de 49.000 a 360.000 triángulos y de 67 a 440 grupos, sin contar las hojas ni la pasada del reflejo.
 - La escena tarda unos 3 s en construirse sin ventana en el equipo de desarrollo.
 - El decorado se ha guiado por las notas de `roadmap/referencia.md`. El vídeo privado no estaba accesible en esta sesión.

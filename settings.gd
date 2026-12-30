@@ -34,8 +34,7 @@ const CHOICES := {
 	"aa":["No","MSAA 2×","MSAA 4×","MSAA 8×"],
 	"distance":["Cerca","Normal","Lejos"], "fov":["−5°","Normal","+5°","+10°"],
 }
-const TITLE := Rect2(527, 625, 176, 40)
-const PAUSE := Rect2(515, 431, 250, 54)
+const PAUSE := Rect2(515, 405, 250, 40)
 const BUTTONS := [Rect2(204,553,240,54),Rect2(524,553,234,54),Rect2(805,553,270,54)]
 var game
 var values := DEFAULTS.duplicate()
@@ -107,7 +106,7 @@ func limit(config: Dictionary) -> void:
 func apply(config: Dictionary, display: bool) -> void:
 	volume(config)
 	game.sun.shadow_enabled = config.shadows == 1
-	game.track._clouds.visible = config.clouds == 1
+	game._clouds.visible = config.clouds == 1
 	if DisplayServer.get_name() == "headless":
 		return
 	if path != "" or visible:

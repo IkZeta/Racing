@@ -1,6 +1,6 @@
 extends Node3D
 # Escena del mundo abierto: entrada, cámara, corredores y sonido. Reglas en sim.gd.
-const Race = preload("res://race.gd")
+const Species = preload("res://species.gd")
 const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
 const Scenery = preload("res://world/scenery.gd")
@@ -23,13 +23,12 @@ var drifting := 0.0
 var ui = Screen.new()
 var effects = Effects.new()
 var controls = Controls.new()
+var controls_menu := preload("res://controls_menu.gd").new()
 var settings := preload("res://settings.gd").new()
 var sun := DirectionalLight3D.new()
 var camera := Camera3D.new()
-# settings.gd espera estos nodos en la escena que configura.
-var track = self
 var _clouds := Node3D.new()
-var speed_mix := Node.new()
+var speed_mix := preload("res://audio/speed_mix.gd").new()
 var actors := []
 var wakes := []
 var foams := []
@@ -63,6 +62,7 @@ var axes := {}
 
 func _ready() -> void:
 	controls.load_saved()
+	controls_menu.game = self
 	show_pad = not Input.get_connected_joypads().is_empty()
 	_light()
 	add_child(_clouds)
@@ -85,7 +85,7 @@ func _ready() -> void:
 	add_child(surge)
 	add_child(effects)
 	# Solo los sonidos y destellos: los objetos los dibuja scenery.gd.
-	effects.build(null, {"items": []}, RUNNER_SCALE)
+	effects.build(RUNNER_SCALE)
 	add_child(camera)
 	camera.far = 1500.0
 	camera.current = true
@@ -158,6 +158,7 @@ func restart(state: String) -> void:
 	shake = 0.0
 	_clear_controls()
 	effects.stop_audio()
+	speed_mix.stop()
 	effects.clear_fx()
 	if state == "count":
 		effects.sound("tick")
@@ -197,6 +198,7 @@ func _pause() -> void:
 	phase = "paused"
 	_clear_controls()
 	effects.stop_audio()
+	speed_mix.stop()
 
 
 func _notification(what: int) -> void:
@@ -205,6 +207,7 @@ func _notification(what: int) -> void:
 		if phase in ["count", "racing"]:
 			_pause()
 		_clear_controls()
+		controls_menu.cancel()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_WM_WINDOW_FOCUS_IN]:
 		focused = true
 	else:
@@ -214,7 +217,7 @@ func _notification(what: int) -> void:
 
 
 func _queue_action(action: String) -> void:
-	if phase == "racing" and action in ["jump", "dash", "evolve", "attack", "block"]:
+	if phase == "racing" and action in Controls.PRESSES:
 		presses[action] = true
 
 
@@ -224,6 +227,15 @@ func _input(ev: InputEvent) -> void:
 	if settings.visible:
 		if not ev is InputEventKey:
 			settings.handle(ev)
+		return
+	if controls_menu.visible:
+		if not ev is InputEventKey:
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				show_pad = true
+			controls_menu.handle(ev, axes)
+			if ev is InputEventJoypadMotion:
+				axes[ev.axis] = ev.axis_value
+				stick_latched = true
 		return
 	if ev is InputEventJoypadButton:
 		_pad(ev)
@@ -235,6 +247,8 @@ func _input(ev: InputEvent) -> void:
 			restart("count")
 		elif Rect2(890, 588, 346, 90).has_point(ev.position):
 			choose(-1 if ev.position.x < 1063 else 1)
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and phase == "paused" and settings.PAUSE.has_point(ev.position):
+		settings.open()
 
 
 func _pad(ev: InputEventJoypadButton) -> void:
@@ -249,6 +263,7 @@ func _pad(ev: InputEventJoypadButton) -> void:
 		["title", JOY_BUTTON_A], ["results", JOY_BUTTON_A], ["paused", JOY_BUTTON_BACK], ["racing", JOY_BUTTON_BACK]:
 			restart("count")
 		["title", JOY_BUTTON_B]: leave()
+		["title", JOY_BUTTON_BACK]: controls_menu.open(true)
 		["title", JOY_BUTTON_DPAD_LEFT]: choose(-1)
 		["title", JOY_BUTTON_DPAD_RIGHT]: choose(1)
 		["title", JOY_BUTTON_LEFT_SHOULDER]: set_level(difficulty - 1)
@@ -256,7 +271,7 @@ func _pad(ev: InputEventJoypadButton) -> void:
 		["results", JOY_BUTTON_B], ["paused", JOY_BUTTON_B]: restart("title")
 		["racing", JOY_BUTTON_START], ["count", JOY_BUTTON_START]: _pause()
 		["paused", JOY_BUTTON_START]: phase = resume_phase
-		["paused", JOY_BUTTON_LEFT_STICK]: settings.open()
+		["paused", JOY_BUTTON_LEFT_STICK], ["title", JOY_BUTTON_LEFT_STICK]: settings.open()
 		_: _queue_action(controls.action_of("mando", ev.button_index))
 
 
@@ -282,6 +297,10 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	if settings.visible:
 		settings.handle(ev)
 		return
+	if controls_menu.visible:
+		show_pad = false
+		controls_menu.handle(ev, axes)
+		return
 	var key: int = ev.keycode
 	if not ev.pressed:
 		held.erase(key)
@@ -291,6 +310,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		held[key] = true
 	if key == KEY_M:
 		effects.set_muted(not effects.muted)
+		speed_mix.muted = effects.muted
 	elif key in [KEY_ENTER, KEY_KP_ENTER] and phase in ["title", "results"]:
 		restart("count")
 	elif key == KEY_R and phase in ["racing", "paused", "results"]:
@@ -298,6 +318,8 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	elif phase == "title":
 		match key:
 			KEY_ESCAPE: leave()
+			KEY_O: controls_menu.open(false)
+			KEY_F2: settings.open()
 			KEY_A, KEY_LEFT: choose(-1)
 			KEY_D, KEY_RIGHT: choose(1)
 			KEY_Q: set_level(difficulty - 1)
@@ -451,7 +473,7 @@ func update_view(dt: float) -> void:
 			var gap := nearest.distance_to(body)
 			if (body-focus).dot(camera.position-focus) > 0.0:
 				shown = gap > 1.7 and body.distance_to(camera.position) > 4.0
-		actor.set_opacity(1.0 if shown else 0.0)
+		actor.visible = shown
 		var spot := Map.probe(r.pos)
 		shadows[i].visible = shown and r.mode != "dig" and r.y - spot.y < 30.0
 		shadows[i].position = Map.world(r.pos, spot.y + 0.115)
@@ -478,7 +500,7 @@ func update_view(dt: float) -> void:
 		wakes[i].draw_travel("" if foams[i].visible else wake if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
 		if i == 0:
 			_sounds(r, style, route, dt)
-	effects.sync({"items": []}, clock, dt, phase)
+	effects.sync(dt)
 	scenery.refresh(hero, clock, dt)
 	surge.evolve(evolution_age, actors[hero.character].position, colors[0])
 	# Hojas sueltas a gran velocidad, y más entre las copas o los cerezos.
@@ -499,15 +521,14 @@ static func travel_style(r: Dictionary, route: String) -> String:
 	return {"water": "water", "lava": "water", "wind": "air"}.get(route, "")
 
 
-# effects.gd lee un corredor de race.gd: se le da el equivalente a este movimiento.
 func _sounds(r: Dictionary, style: String, route: String, dt: float) -> void:
 	var twin := {
-		"character": {"air": 0, "water": 2, "dig": 4, "wire": 5}.get(style, 0), "stage": r.stage, "speed": r.speed,
-		"height": 1.0 if r.airborne else 0.0, "stun": r.stun, "finish": r.finish,
-		"lane": 10.0 if style == "water" else 0.0, "travel_left": 1.0 if style in ["air", "dig", "wire"] else 0.0,
-		"wire": {"lane": 0.0} if style == "wire" else {},
+		"stage": r.stage, "speed": r.speed, "height": 1.0 if r.airborne else 0.0, "stun": r.stun, "boost": r.boost,
+		"mode": style, "wet": route == "water" and not r.airborne, "pos": r.pos,
 	}
-	effects.ambience({"lava": "volcano", "wind": "cherry", "dig": "cave"}.get(route, "coast"), twin, dt, phase)
+	var zone: String = {"lava": "volcano", "wind": "cherry", "dig": "cave"}.get(route, "coast")
+	effects.ambience(zone, twin, dt, phase)
+	speed_mix.update([twin] + race.racers.slice(1), zone, dt, phase)
 
 
 func _follow(hero: Dictionary, dt: float) -> void:

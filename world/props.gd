@@ -3,8 +3,7 @@ extends RefCounted
 # vez con las primitivas de track.gd y se repite en grupos que se pueden descartar.
 # Salvo casas, molinos y faros, que están en Map.solids(), nada tiene colisión.
 const Map = preload("res://world/map.gd")
-const Track = preload("res://track.gd")
-const Coast = preload("res://coast_art.gd")
+const Kit = preload("res://world/kit.gd")
 const UP := Vector3.UP
 const NAVY := Color("203957")
 const WHITE := Color("fff7dd")
@@ -18,7 +17,7 @@ const FLAGS := [Color("ff5236"), Color("fff7dd"), Color("2fd0bd"), Color("ffc23d
 const DETAIL := 210.0
 
 var land
-var model := Track.new()
+var model := Kit.new()
 var rng := RandomNumberGenerator.new()
 var lanes := []
 var tops := []
@@ -211,7 +210,7 @@ func _woods() -> void:
 		if not far and swap("Pino", sets.pine, DETAIL, false):
 			continue
 		stamp(sets.pine, true, DETAIL if far else 0.0, 0.0 if far else DETAIL, not far)
-	Coast._palm(model, -UP * 0.3, 7.6, 0.7)
+	model._palm(-UP * 0.3, 7.6, 0.7)
 	for k in 3:
 		model._puff(Vector3(1.55 + 0.3 * k, 6.6, 0.9 - 0.4 * k), Vector3.ONE * 0.26, Color("7b4a2c"), 5)
 	if not swap("Palmera", sets.palm, 420.0):
@@ -823,11 +822,7 @@ func _fleet() -> void:
 		groups[count % 4].append(Transform3D(Basis(UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.9, 1.8)), Map.world(p, Map.SEA_Y)))
 		count += 1
 	for k in 4:
-		var boat := Vector4(0, 0, 1.0, 0)
-		var home := Coast._boat_pos(model, boat)
-		Coast._sailboat(model, boat, k)
-		for i in model._v.size():
-			model._v[i] -= home
+		model._sailboat(1.0, k)
 		var cloth: StandardMaterial3D = model._material.duplicate()
 		cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
 		if not swap("Velero", groups[k], 900.0):
