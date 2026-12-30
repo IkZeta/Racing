@@ -2,7 +2,7 @@ extends RefCounted
 # Carrera en el mundo abierto: de la salida a la meta por donde permita el tipo.
 # Paso fijo y sin nodos, igual que race.gd. No usa vueltas ni carriles.
 const Map = preload("res://world/map.gd")
-const Race = preload("res://race.gd")
+const Species = preload("res://species.gd")
 const Pilot = preload("res://world/pilot.gd")
 const Combat = preload("res://world/combat.gd")
 
@@ -65,7 +65,7 @@ func step(orders: Dictionary = {}) -> void:
 		var r: Dictionary = racers[i]
 		if r.finish > 0.0:
 			continue
-		var order: Dictionary = Race.clean_order(orders[i]) if orders.has(i) else Pilot.decide(self, r)
+		var order: Dictionary = Species.clean_order(orders[i]) if orders.has(i) else Pilot.decide(self, r)
 		_advance(i, r, order)
 		Combat.resolve(self, i, order.get("block", false))
 	elapsed += TICK
@@ -94,7 +94,7 @@ func rank_of(index: int) -> int:
 
 
 static func capacity(r: Dictionary) -> float:
-	return (DIG if Race.travel_kind(r.character) == "dig" else FLIGHT)[r.stage]
+	return (DIG if Species.travel_kind(r.character) == "dig" else FLIGHT)[r.stage]
 
 
 static func routes(r: Dictionary) -> Array:
@@ -154,7 +154,7 @@ func _act(i: int, r: Dictionary, order: Dictionary) -> void:
 		if order.get("dash", false) or order.get("jump", false):
 			_leave_wire(r)
 		return
-	var travel: String = Race.travel_kind(r.character)
+	var travel: String = Species.travel_kind(r.character)
 	if order.get("dash", false):
 		if can_wire(r):
 			var hook := Map.nearest_wire(r.pos)

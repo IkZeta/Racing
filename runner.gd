@@ -43,9 +43,6 @@ var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _wings: Array[Node3D] = []
 var _material: = StandardMaterial3D.new()
-# Godot descarta un sombreador cuando ningún material lo usa. Esta copia mantiene
-# listo el translúcido, y evita un tirón cada vez que un rival se desvanece.
-static var _faded_shader: StandardMaterial3D
 var _surface: = SurfaceTool.new()
 var _vertex_offset: = 0
 var _phase: = 0.0
@@ -83,7 +80,6 @@ func _finish(parent: Node3D) -> void :
 	model.mesh = _surface.commit()
 	parent.add_child(model)
 	_surface.clear()
-
 
 
 func _loft(a: Vector3, b: Vector3, width: float, depth: float, profile: Array, 
@@ -157,11 +153,6 @@ func build(index: int) -> void :
 	_material.vertex_color_is_srgb = true
 	_material.roughness = 0.78
 	_material.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-	if _faded_shader == null:
-		_faded_shader = _material.duplicate()
-		_faded_shader.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
-		# Sin esta consulta el sombreador no se crearía hasta usar el material.
-		_faded_shader.get_rid()
 	_rig = _joint(self, Vector3.UP * 0.56)
 	_rig.visible = _adult == null
 	_begin()
@@ -470,36 +461,6 @@ func _build_tail() -> void :
 	_begin()
 	_leaf(Vector3( - 0.066, 0, - 0.131), Vector3(0.255, - 0.035, 0.535), 0.105, 0.037, _silk, _trim, 0.053)
 	_finish(_tip)
-
-# Dibuja una muestra imperceptible con el material translúcido en el primer
-# fotograma, para compilarlo durante la carga y no en el primer adelantamiento.
-func warm_up_fade(camera: Camera3D) -> void:
-	var sample := MeshInstance3D.new()
-	sample.mesh = _tip.get_child(0).mesh
-	sample.material_override = _faded_shader
-	sample.scale = Vector3.ONE * 0.001
-	sample.position = Vector3.FORWARD
-	camera.add_child(sample)
-	RenderingServer.frame_post_draw.connect(sample.queue_free, CONNECT_ONE_SHOT)
-
-
-# Brillo uniforme para distinguir al fantasma de un rival desvanecido.
-func make_ghost(tint: Color) -> void:
-	if _adult:
-		_adult.ghost(tint)
-	_material.emission_enabled = true
-	_material.emission = tint
-	_material.emission_energy_multiplier = 0.55
-
-
-func set_opacity(opacity: float) -> void:
-	visible = opacity > 0.0
-	if not visible or is_equal_approx(_material.albedo_color.a, opacity):
-		return
-	_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH if opacity < 1.0 else BaseMaterial3D.TRANSPARENCY_DISABLED
-	_material.albedo_color.a = opacity
-	if _adult:
-		_adult.fade(opacity)
 
 
 # Altura de la suela más baja respecto al origen del cuerpo, con escala y giros.

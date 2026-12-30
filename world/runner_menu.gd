@@ -2,7 +2,7 @@ extends RefCounted
 # Coordenadas de lienzo. Godot aplica el mismo estiramiento al dibujo y a la entrada.
 const Hud = preload("res://hud.gd")
 const Map = preload("res://world/map.gd")
-const Race = preload("res://race.gd")
+const Species = preload("res://species.gd")
 const Affinity = preload("res://affinities.gd")
 const COLUMNS := 4
 const CARD := Rect2(120, 83, 248, 118)
@@ -134,7 +134,7 @@ static func _roster(ui) -> void:
 static func _card(ui, id: int) -> void:
 	var rect := card(id)
 	var origin := rect.position
-	var element: int = Affinity.types(Race.ELEMENTS[id], id, 1)[0]
+	var element: int = Affinity.types(Species.ELEMENTS[id], id, 1)[0]
 	var tint: Color = Hud.COLORS[id]
 	ui.draw_set_transform(origin)
 	_landscape(ui, id, element, tint)

@@ -1,4 +1,4 @@
-# Mundo abierto
+# La isla
 
 El juego abre aquí. Hay una isla de unos 830 × 1.600 m con una salida, una meta y ningún paso obligatorio. Se puede ir en cualquier dirección. La columna de luz marca la meta.
 
@@ -97,7 +97,7 @@ La carretera mide 1.786 m, 767 más que en Pre10. Puedes salir al campo y reinco
 - `score.gd`: música y efectos de la isla. Tres pistas de 38,4 s suenan a la vez y sube o baja cada una según la carrera. Los sonidos son originales y se generan con `node audio/isla/compose.js`.
 - `sheet.gd`: ficha del jugador. Divide la distancia a la meta en tres sectores y guarda su tiempo y su ruta principal, la velocidad máxima, los orbes, las copas seguidas y los adelantamientos mantenidos medio segundo.
 
-No modifica `race.gd`, ni las carreras, récords o repeticiones de la Costa del Faro.
+Comparte con la raíz las especies (`species.gd`, `affinities.gd`), las criaturas (`runner.gd`, `adult_skin.gd`), el sonido, los ajustes y los controles. `kit.gd` reúne las piezas de malla por código. `props.gd` las cambia por los modelos de `private_art/escena` cuando existen.
 
 ## Pruebas
 

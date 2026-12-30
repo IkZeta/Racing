@@ -3,7 +3,7 @@ extends RefCounted
 # carrera: la comparten la simulación, los rivales, el terreno y el minimapa.
 # El relieve se calcula una vez en una rejilla de 4 m. La física y la malla leen
 # las mismas esquinas, de modo que nadie flota ni se hunde.
-const Race = preload("res://race.gd")
+const Species = preload("res://species.gd")
 const Affinity = preload("res://affinities.gd")
 
 enum { LAND, WATER, LAVA, WIND, WALL }
@@ -631,8 +631,8 @@ static func highway() -> PackedVector2Array:
 
 # Rutas abiertas a una especie. El segundo tipo de la forma adulta añade las suyas.
 static func routes_for(character: int, stage: int) -> Array:
-	var kinds := Affinity.types(Race.ELEMENTS[character], character, maxi(stage, 1))
-	var travel: String = Race.travel_kind(character)
+	var kinds := Affinity.types(Species.ELEMENTS[character], character, maxi(stage, 1))
+	var travel: String = Species.travel_kind(character)
 	var open := ["land", "leaf"]
 	if Affinity.WATER in kinds:
 		open.append("water")

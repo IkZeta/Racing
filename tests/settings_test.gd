@@ -37,7 +37,7 @@ func snap(label: String) -> void:
 
 func run() -> void:
 	Settings.path = "user://test_settings_%d.cfg" % OS.get_process_id()
-	game = load("res://main.tscn").instantiate()
+	game = load("res://world/world.tscn").instantiate()
 	root.add_child(game)
 	game.set_process_input(false)
 	game.set_process_unhandled_key_input(false)
@@ -63,7 +63,7 @@ func run() -> void:
 		check(not menu.visible and root.size == Vector2i(1280,720),"reversión automática")
 	else:
 		key(KEY_ESCAPE)
-	click(Settings.TITLE.get_center())
+	key(KEY_F2)
 	click(Vector2(640,170))
 	for n in 10:
 		key(KEY_LEFT)
@@ -85,18 +85,12 @@ func run() -> void:
 	game.effects.stop_audio()
 	game.queue_free()
 	await process_frame
-	game = load("res://main.tscn").instantiate()
+	game = load("res://world/world.tscn").instantiate()
 	root.add_child(game)
 	game.set_process_input(false)
 	game.set_process_unhandled_key_input(false)
 	menu = game.settings
 	check(menu.values.master == 7 and not game.sun.shadow_enabled,"persistencia")
-	key(KEY_N)
-	check(game.free_run, "N activa el rumbo libre")
-	button(JOY_BUTTON_B)
-	check(not game.free_run,"B cambia la conducción")
-	click(Vector2(580,460))
-	check(game.free_run,"clic activa el rumbo libre")
 	game.restart("racing")
 	key(KEY_ESCAPE)
 	check(game.phase == "paused","se detiene la carrera")

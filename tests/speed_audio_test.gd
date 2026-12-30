@@ -2,7 +2,6 @@ extends "res://tests/harness.gd"
 # Capas de velocidad: ondas, mezcla por velocidad, superficie y modalidad, pausa,
 # silencio, saturación y doce corredores.
 const Mix = preload("res://audio/speed_mix.gd")
-const Race = preload("res://race.gd")
 const Tools = preload("res://tests/audio_tools.gd")
 const TICK := 1.0 / 60.0
 var game
@@ -10,11 +9,10 @@ var mix
 
 
 func pack(changes := {}, near := false) -> Array:
-	var racers: Array = Race.new().racers
-	for i in range(1, 12):
-		racers[i].distance = 300.0 + (i * 0.8 if near else 100.0 + i * 20.0)
-		racers[i].speed = 26.0
-	racers[0].merge({"distance": 300.0, "speed": 26.0, "stage": 2}, true)
+	var racers := []
+	for i in 12:
+		racers.append({"pos": Vector2(0, i * 0.8 if near else 100.0 + i * 20.0), "speed": 26.0, "finish": 0.0, "boost": 0.0, "mode": "", "wet": false})
+	racers[0].pos = Vector2.ZERO
 	racers[0].merge(changes, true)
 	return racers
 
@@ -62,16 +60,13 @@ func check_levels() -> void:
 		last = goal
 	check(Mix.targets(pack({"speed": 0.0})).values().max() < 0.01, "en silencio al estar parado")
 	var plain: float = Mix.targets(pack()).rush
-	var air: Dictionary = Mix.targets(pack({"travel_left": 0.6, "height": 2.0}))
-	var dig: Dictionary = Mix.targets(pack({"character": 4, "travel_left": 0.6}))
+	var air: Dictionary = Mix.targets(pack({"mode": "air"}))
+	var dig: Dictionary = Mix.targets(pack({"mode": "dig"}))
 	check(air.rush > plain * 1.1 and dig.rush < plain * 0.2, "más aire en vuelo, casi nada bajo tierra")
-	# La superficie la decide la simulación, esté donde esté el agua.
-	var bay := {"distance": 128.0, "lane": 14.0}
-	check(Race.lagoon(pack(bay)[0]), "preparar el agua")
-	var swim: float = Mix.targets(pack(bay)).foam
-	var surf: float = Mix.targets(pack(bay.merged({"character": 2}))).foam
+	var swim: float = Mix.targets(pack({"wet": true})).foam
+	var surf: float = Mix.targets(pack({"wet": true, "mode": "water"})).foam
 	check(swim > 0.8 and surf > 0.3 and surf < swim, "espuma en el agua, más discreta con surf")
-	check(Mix.targets(pack()).foam == 0.0 and Mix.targets(pack(bay.merged({"height": 1.0}))).foam == 0.0, "sin espuma en seco ni al saltar")
+	check(Mix.targets(pack()).foam == 0.0, "sin espuma en seco")
 
 
 func check_transition() -> void:
@@ -116,15 +111,15 @@ func check_crowd() -> void:
 	var racers := pack({}, true)
 	var all: float = Mix.targets(racers).pack
 	var one := pack()
-	one[1].distance = 300.8
+	one[1].pos = Vector2(0, 0.8)
 	var single: float = Mix.targets(one).pack
 	check(alone == 0.0 and single > 0.3 and all > single and all <= 1.0, "rivales: %.2f, %.2f y %.2f" % [alone, single, all])
-	one[1].lane = 14.0
+	one[1].pos = Vector2(14, 0.8)
 	check(Mix.targets(one).pack == 0.0, "un rival en la otra ruta no se oye")
 	racers[0].boost = 1.0
-	racers[0].merge({"distance": 128.0, "lane": 14.0, "speed": 40.0}, true)
+	racers[0].merge({"wet": true, "speed": 40.0}, true)
 	for i in range(1, 12):
-		racers[i].merge({"distance": 128.0 + i * 0.2, "lane": 14.0, "boost": 1.0}, true)
+		racers[i].merge({"pos": Vector2(0, i * 0.2), "boost": 1.0}, true)
 	mix.stop()
 	var top := ride(racers, 240)
 	check(top.values().all(func(v): return v <= 1.0) and top.values().min() > 0.9, "doce juntos en el agua: %s" % top)
@@ -145,7 +140,7 @@ func check_silence() -> void:
 	ride(pack({"boost": 1.0}), 30)
 	check(playing() == 0, "sigue en silencio")
 	mix.muted = false
-	# En pausa main.gd deja de llamar a la vista. La mezcla se calla sola.
+	# En pausa la escena deja de llamar a la vista. La mezcla se calla sola.
 	ride(pack({}, true), 30)
 	mix._process(Mix.PATIENCE * 0.5)
 	check(playing() > 0, "un tirón corto no la corta")
@@ -155,39 +150,36 @@ func check_silence() -> void:
 	check(not mix.whoosh.playing, "volver de la pausa no dispara el arranque")
 
 
-# Carrera de doce en la escena principal.
+# Doce corredores en la isla. El jugador corre por la carretera e impulsa a ratos.
 func check_main() -> void:
 	mix = game.speed_mix
 	game.selected = 1
 	game.restart("racing")
 	game.focused = true
 	var heard := {}
-	var spent := 0
-	for i in 60 * 25:
-		game.phase = "racing"
-		var player: Dictionary = game.race.racers[0]
-		var jump: bool = player.distance >= 68.0 and player.distance < 110.0 and player.lane <= 6.0
-		game.advance(TICK, {"throttle": 1.0, "dash": i % 90 == 0, "jump": jump, "steer": 1.0 if i < 400 else 0.0})
-		game.update_view(TICK)
-		var from := Time.get_ticks_usec()
-		mix.update(game.race.racers, "coast", 0.0, "racing")
-		spent += Time.get_ticks_usec() - from
+	for i in 60 * 12:
+		var r: Dictionary = game.race.racers[0]
+		game.race.step({0: {"throttle": 1.0, "steer": 0.0, "dash": i % 90 == 0}})
+		r.boost = 1.0 if i % 200 == 40 else maxf(0.0, r.boost - TICK)
+		game._sounds(r, "", "water" if i > 500 else "land", TICK)
 		for layer in mix.levels:
 			heard[layer] = maxf(heard.get(layer, 0.0), mix.levels[layer])
 		heard.whoosh = maxf(heard.get("whoosh", 0.0), float(mix.whoosh.playing))
 	check(heard.rush > 0.4 and heard.pack > 0.3 and heard.foam > 0.3 and heard.whoosh == 1.0, "todo se oye en una carrera: %s" % heard)
-	print("update: %.1f us de media" % (spent / 1500.0))
-	game._toggle_mute()
+	var mute := InputEventKey.new()
+	mute.keycode = KEY_M
+	mute.pressed = true
+	game._unhandled_key_input(mute)
 	check(playing() == 0, "el silencio detiene la mezcla de inmediato")
-	game._toggle_mute()
+	game._unhandled_key_input(mute)
 	for i in 10:
-		game.update_view(TICK)
+		game._sounds(game.race.racers[0], "", "water", TICK)
 	check(playing() > 0, "suena antes de pausar")
 	game._pause()
 	check(playing() == 0, "la pausa corta la mezcla sin esperar al próximo cuadro")
 	game.phase = game.resume_phase
 	for i in 10:
-		game.update_view(TICK)
+		game._sounds(game.race.racers[0], "", "water", TICK)
 	game.restart("title")
 	check(playing() == 0, "en silencio en el menú")
 
@@ -200,7 +192,7 @@ func save_waves() -> void:
 
 
 func run() -> void:
-	game = load("res://main.tscn").instantiate()
+	game = load("res://world/world.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
 	var from := Time.get_ticks_msec()

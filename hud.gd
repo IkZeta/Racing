@@ -1,4 +1,6 @@
 extends Control
+# Piezas de dibujo del HUD: textos, placas, velocímetro, habilidades y efectos.
+# La pantalla de la isla está en world/screen.gd.
 
 const BOLD = preload("res://fonts/OpenSans-Bold.ttf")
 const SPEED = preload("res://fonts/OpenSans-ExtraBoldItalic.ttf")
@@ -8,17 +10,10 @@ const AQUA = Color("55ffe2")
 const GLASS = Color("0d1b3ae8")
 const WHITE = Color.WHITE
 const NAMES = ["Nilo", "Brasa", "Cala", "Ocaso", "Brote", "Chispa", "Coral", "Nube", "Risco", "Sombra", "Loto", "Cobre"]
-const TYPES = ["VIENTO", "FUEGO", "AGUA"]
 const COLORS = [AQUA, Color("ff8564"), Color("7dcaff"), Color("cda4ff"), Color("91ef75"), Color("ffd43b"), Color("ff91ba"), Color("abdbfd"), Color("f2b586"), Color("b4a7ff"), Color("f499ef"), Color("ffad54")]
 const LEVELS := ["FÁCIL", "NORMAL", "DIFÍCIL"]
-const LEVELS_RECT := Rect2(803, 74, 420, 42)
-const LEVEL_WIDTH := LEVELS_RECT.size.x / 3.0
 const TRAVEL := {"wire": "CABLE", "air": "VUELO", "water": "SURF", "dig": "TÚNEL"}
 const FORMS := ["CRÍA", "JUVENIL", "ADULTA"]
-const RUNNER_RECT := Rect2(790, 555, 446, 93)
-const FORMS_RECT := Rect2(803, 648, 420, 40)
-const WORLD_RECT := Rect2(470, 494, 243, 40)
-const FORM_WIDTH := FORMS_RECT.size.x / 3.0
 var game
 
 # Trozos del HUD que casi no cambian. Cada uno es un lienzo propio que solo se
@@ -35,15 +30,12 @@ func cached(id, key, paint: Callable, behind := false):
 				for piece in _pieces.values():
 					piece.used = false
 				_sweep.call_deferred())
-		var node = load("res://hud.gd").new()
+		var node = get_script().new()
 		node.game = game
 		node.mouse_filter = MOUSE_FILTER_IGNORE
 		node.show_behind_parent = behind
 		add_child(node)
 		_pieces[id] = {"node": node, "key": null, "used": false}
-		# La marca propia queda encima aunque las demás se creen después.
-		if _pieces.has("mark0"):
-			_pieces.mark0.node.move_to_front()
 	var piece = _pieces[id]
 	piece.used = true
 	piece.node.show()
@@ -78,80 +70,10 @@ func fit(value, px, width, font = BOLD) -> int:
 func key_of(action) -> String:
 	return game.controls.label(action, game.show_pad)
 
-func controls_line(y, pairs):
-	var parts := PackedStringArray()
-	for pair in pairs:
-		parts.append(pair[0] + "   " + pair[1])
-	var line := "       ".join(parts)
-	text_at(68, y, line, fit(line, 18, 690))
 
 func type_label(id, stage):
-	return game.Race.Affinity.label(game.Race.ELEMENTS[id], id, stage)
+	return game.Species.Affinity.label(game.Species.ELEMENTS[id], id, stage)
 
-func title():
-	for x in range(0, 780, 4):
-		var a = 0.84 * (1.0 - smoothstep(310.0, 775.0, float(x)))
-		draw_rect(Rect2(x, 0, 4, 720), Color(0.018, 0.06, 0.19, a))
-	plate(62, 92, 48, 7, AQUA, 4)
-	text_at(122, 103, "COPA DEL ALBA     /     01", 19)
-	for i in 3:
-		plate(57 + i * 6, 181 + i * 18, 78 - i * 14, 10, SUN, 6)
-	text_at(93, 251, "RÁFAGA", 117, INK, SPEED, 10)
-	text_at(93, 244, "RÁFAGA", 117, WHITE, SPEED, 10)
-	plate(86, 261, 405, 6, SUN, 7)
-	plate(469, 261, 42, 6, AQUA, 6)
-	text_at(68, 332, "Costa del Faro", 33, WHITE, SPEED, 4)
-	text_at(70, 367, "3 vueltas     •     2,4 km     •     " + ("Contra tu fantasma" if game.time_trial else "12 corredores"), 19)
-	if game.time_trial:
-		var best = game.trial.best(game.selected)
-		text_at(70, 399, ("X" if game.show_pad else "T") + "    Contrarreloj   /   " + ("Récord " + timer(best.time) if best else "Sin récord"), 17, SUN)
-	else:
-		text_at(70, 399, "G    Parrilla   /   " + ("6 parejas" if game.mixed else "12 especies"), 17, AQUA)
-		text_at(330, 399, ("X" if game.show_pad else "T") + "    Contrarreloj", 17, AQUA)
-		plate(470,433,243,56,INK)
-		center(591,454,("B" if game.show_pad else "N") + "    CONDUCCIÓN",15,AQUA,BOLD)
-		center(591,479,"LIBRE" if game.free_run else "NORMAL",20,SUN if game.free_run else WHITE)
-	if game.has_method("_open_world"):
-		plate(WORLD_RECT.position.x, WORLD_RECT.position.y, WORLD_RECT.size.x, WORLD_RECT.size.y, AQUA)
-		center(591, 521, ("LT" if game.show_pad else "K") + "    MUNDO ABIERTO", 18, INK)
-	var pulse = sin(game.clock * 3.0) * 3
-	plate(63, 431 + pulse, 388, 72, INK, 16)
-	plate(63, 425 + pulse, 388, 72, SUN, 16)
-	text_at(91, 471 + pulse, "CORRER", 32, INK, SPEED)
-	plate(303, 441 + pulse, 117, 39, INK, 7)
-	center(361, 467 + pulse, ("A  ›" if game.show_pad else "ENTER  ›"), 19, WHITE)
-	controls_line(550, [[key_of("run"), "Acelerar"], [game.controls.steer_label(game.show_pad), "Moverse"], [key_of("brake"), "Frenar"]])
-	controls_line(583, [[key_of("jump"), "Saltar"], [key_of("dash"), "Impulso"], [key_of("block"), "Bloquear"]])
-	controls_line(616, [[key_of("attack"), "Atacar"], [key_of("evolve"), "Evolucionar"], ["START" if game.show_pad else "ESC", "Pausa"]])
-	text_at(68, 660, ("BACK" if game.show_pad else "O") + "   Cambiar controles", 18, AQUA)
-	text_at(330, 660, ("START" if game.show_pad else "P") + "   Tutorial", 18, AQUA)
-	settings_button(game.settings.TITLE)
-	plate(65, 670, 225, 38, GLASS)
-	plate(325, 670, 180, 38, GLASS)
-	plate(534, 670, 162, 38, GLASS)
-	center(615, 696, ("R3" if game.show_pad else "L") + "    SALA LAN", 17, AQUA)
-	center(177, 696, ("↑" if game.show_pad else "H") + "    REPETICIONES", 17, WHITE)
-	center(415, 696, ("↓" if game.show_pad else "J") + "    RETOS", 17, SUN)
-	plate(790, 30, 446, 96)
-	text_at(820, 61, "DIFICULTAD", 18, WHITE, SPEED)
-	text_at(1136, 60, "LB / RB" if game.show_pad else "Q / E", 16, AQUA)
-	for i in LEVELS.size():
-		var x := LEVELS_RECT.position.x + i * LEVEL_WIDTH
-		var active = i == game.difficulty
-		plate(x, LEVELS_RECT.position.y, LEVEL_WIDTH, LEVELS_RECT.size.y, SUN if active else INK)
-		center(x + LEVEL_WIDTH * 0.5, 102, LEVELS[i], 18, INK if active else WHITE)
-	var id = game.selected
-	plate(RUNNER_RECT.position.x, RUNNER_RECT.position.y, RUNNER_RECT.size.x, RUNNER_RECT.size.y + FORMS_RECT.size.y + 10)
-	center(836, 615, "‹", 44, SUN)
-	center(1189, 615, "›", 44, SUN)
-	center(1013, 586, "%02d / 12     %s" % [id + 1, NAMES[id].to_upper()], 25)
-	center(1013, 613, type_label(id, game.preview_stage) + "  •  " + game.Race.SKILLS[id] + "  •  " + TRAVEL[game.Race.travel_kind(id)], 15, COLORS[id], BOLD)
-	center(1013, 637, "Stick   Corredor      Y   Ver etapas" if game.show_pad else "A / D   Corredor      V   Ver etapas", 16, WHITE, BOLD)
-	for i in FORMS.size():
-		var x := FORMS_RECT.position.x + i * FORM_WIDTH
-		var active = i == game.preview_stage
-		plate(x, FORMS_RECT.position.y, FORM_WIDTH, FORMS_RECT.size.y, AQUA if active else INK)
-		center(x + FORM_WIDTH * 0.5, 675, FORMS[i], 18, INK if active else WHITE)
 
 func timer(t):
 	var cs = int(t * 100)
@@ -324,306 +246,3 @@ func wind_lines():
 			var b := a + ray * (70.0 + 170.0 * t)
 			var side := (b - a).orthogonal().normalized() * (1.5 + 5.0 * t)
 			draw_colored_polygon(PackedVector2Array([a, b + side, b - side]), Color(tint if k % 3 == 0 else WHITE, (power - 0.3) * 1.1 * sin(PI * t) + 0.002))
-
-func attack_hint():
-	var sim = game.race
-	var p = sim.racers[0]
-	var limit = int(sim.attack_range(0))
-	var index = sim.attack_target(0)
-	var label = "Sin objetivo"
-	var color = Color("b4c6d9")
-	if p.stun > 0.0:
-		label = "Aturdido"
-	elif p.attack_cd > 0.0:
-		label = "Recargando"
-	elif index >= 0:
-		var rival = sim.racers[index]
-		label = "%s  ·  %d m" % [NAMES[rival.character], ceili(rival.distance - p.distance)]
-		color = game.colors[index]
-		var point = game.actors[index].position + Vector3.UP * 1.95
-		if game.actors[index].visible and game.camera.is_position_in_frustum(point):
-			var tip = game.camera.unproject_position(point)
-			if tip.y > 120 and tip.y < 555:
-				var chevron = PackedVector2Array([tip + Vector2(-9, -6), tip, tip + Vector2(9, -6)])
-				draw_polyline(chevron, INK, 8, true)
-				draw_polyline(chevron, SUN, 4, true)
-	plate(913, 534, 335, 40)
-	text_at(934, 561, label, 18, color, BOLD)
-	text_at(1100, 560, "ALCANCE %d m" % limit, 15, WHITE, BOLD)
-
-
-func incoming_hint(p):
-	var shot = p.incoming
-	var clear: bool = absf(p.lane - shot.lane) >= game.Race.DODGE_WIDTH
-	var tint := AQUA if clear else Color("ff715b")
-	var name_tag: String = NAMES[game.race.racers[shot.source].character].to_upper()
-	var label := "FUERA DE ALCANCE" if clear else "ATAQUE DE " + name_tag
-	var tip: String = "Mantén el carril" if clear else game.controls.steer_label(game.show_pad) + "    Esquivar"
-	if not clear and p.block_cd <= 0.0:
-		tip += "       " + key_of("block") + "    Bloquear"
-	plate(441, 80, 398, 77, GLASS, 13)
-	plate(441, 80, 19, 77, tint, 13)
-	center(640, 111, label, 23, tint)
-	center(640, 139, tip, fit(tip, 17, 370), WHITE, BOLD)
-	var left: float = clampf(shot.remaining / game.Race.ATTACK_DELAY, 0.0, 1.0)
-	draw_rect(Rect2(465, 153, 350 * left, 4), tint)
-	# Indicar las salidas posibles incluso en los bordes de la pista.
-	if not clear:
-		for side in [-1, 1]:
-			var escape: float = shot.lane + side * game.Race.DODGE_WIDTH
-			if escape < -game.Race.EDGE or escape > game.Race.right_edge(p.distance):
-				continue
-			var x: float = 640.0 + side * (114.0 + 34.0 * (1.0 - left))
-			var chevron := PackedVector2Array([Vector2(x, 417), Vector2(x + 16 * side, 434), Vector2(x, 451)])
-			draw_polyline(chevron, INK, 12, true)
-			draw_polyline(chevron, tint, 6, true)
-
-
-# Vuelta, tiempo y posición de cada corredor en la carrera.
-func race_progress():
-	var sim = game.race
-	var p = sim.racers[0]
-	plate(1072, 26, 180, 40)
-	center(1162, 54, "VUELTA   %d / 3" % mini(3, 1 + floori(p.distance / sim.LENGTH)), 20)
-	plate(1065, 69, 180, 39)
-	center(1155, 97, timer(sim.elapsed), 21, AQUA)
-	draw_line(Vector2(443, 48), Vector2(837, 48), GLASS, 10)
-	draw_line(Vector2(443, 48), Vector2(443 + 394 * clampf(p.distance / sim.FINISH, 0, 1), 48), SUN, 6)
-	if game.trial.ghost:
-		draw_circle(Vector2(443 + 394 * clampf(game.trial.ghost.racers[0].distance / sim.FINISH, 0, 1), 48), 7, Color(1, 1, 1, 0.6))
-	# Cada marca se pinta una vez y después solo se desplaza.
-	for i in range(0 if game.time_trial else sim.racers.size() - 1, -1, -1):
-		var id := "mark%d" % i
-		cached(id, game.colors[i], func(): _pieces[id].node.paint_mark(i))
-		_pieces[id].node.position = Vector2(443 + 394 * clampf(sim.racers[i].distance / sim.FINISH, 0, 1), 48)
-
-
-func paint_mark(i):
-	draw_circle(Vector2.ZERO, 10 if i == 0 else 8, INK)
-	draw_circle(Vector2.ZERO, 7 if i == 0 else 5, game.colors[i])
-
-
-func lesson_panel():
-	var lesson = game.tutorial.lesson()
-	var names := {"steer": game.controls.steer_label(game.show_pad)}
-	for action in game.Controls.ACTIONS:
-		names[action] = key_of(action)
-	plate(30, 128, 396, 148, GLASS, 12)
-	text_at(58, 163, lesson.title, fit(lesson.title, 25, 340, SPEED), SUN, SPEED)
-	var lines: PackedStringArray = lesson.text.format(names).split("\n")
-	for i in lines.size():
-		text_at(54, 193 + i * 25, lines[i], fit(lines[i], 18, 350))
-	var note: String = "Mantén %s para empezar" % key_of("run")
-	var tint := AQUA
-	match game.tutorial.state:
-		"play":
-			note = ("BACK" if game.show_pad else "R") + "   Repetir lección"
-			tint = Color("b4c6d9")
-		"done":
-			note = "¡Conseguido!"
-			tint = SUN
-		"fail":
-			note = game.tutorial.reason
-			tint = Color("ff8b73")
-	text_at(50, 257, note, fit(note, 18, 350), tint)
-
-
-func tutorial_results():
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
-	plate(332, 190, 616, 300, GLASS, 30)
-	center(640, 275, "¡PRÁCTICA COMPLETA!", 50, SUN, SPEED)
-	center(640, 335, "Ya conoces las cuatro especialidades.", 22, WHITE, BOLD)
-	center(640, 367, "Cada corredor usa la suya desde la forma juvenil.", 22, WHITE, BOLD)
-	center(640, 445, ("A   Correr       B   Inicio" if game.show_pad else "ENTER   Correr       ESC   Inicio"), 21, AQUA, BOLD)
-
-
-# Espirales del elemento. El centro sigue al corredor durante el cambio de forma.
-func hero_node():
-	return game.actors[0]
-
-func evolution(p):
-	var elapsed: float = game.evolution_age
-	var pivot: Vector2 = game.camera.unproject_position(hero_node().position + Vector3.UP * 0.83)
-	var tint: Color = COLORS[p.character].lerp(WHITE,0.25)
-	var gather := smoothstep(0.0,0.37,elapsed)
-	var burst := smoothstep(0.32,0.78,elapsed)
-	var alpha := smoothstep(0.0,0.09,elapsed) * (1.0 - burst)
-	for i in 3:
-		var arc := PackedVector2Array()
-		for n in 32:
-			var a := i*TAU/3.0 + n*0.075 + 9.0*elapsed
-			var radial := Vector2(cos(a),0.38*sin(a)).rotated(i*1.04-1.04)
-			arc.append(pivot + radial * (168.0 - 92.0*gather + 164.0*burst))
-		draw_polyline(arc,Color(tint,alpha*0.25),12.0,true)
-		draw_polyline(arc,Color(WHITE,alpha*0.92),2.6,true)
-	for j in 34:
-		var ray := Vector2.from_angle(2.4*j+elapsed*2.7)
-		var offset := 0.55 + 0.45 * sin(j*3.1)
-		var spot := pivot + ray * ((125.0+146.0*offset)*(1.0-gather+burst)+44.0)
-		var size := 3.0 + offset*7.0
-		draw_line(spot-Vector2.UP*size,spot+Vector2.UP*size,Color(tint,alpha),2.4,true)
-		draw_line(spot-Vector2.RIGHT*size*0.62,spot+Vector2.RIGHT*size*0.62,Color(WHITE,alpha),2.0,true)
-
-func dashboard():
-	var sim = game.race
-	var p = sim.racers[0]
-	if game.settings.values.lines and (game.rush_mix > 0.02 or game.impulse_age < 0.42):
-		wind_lines()
-	if game.evolution_age < 0.78 and game.settings.values.lines and p.incoming.is_empty():
-		evolution(p)
-	identity(p)
-	speedometer(p)
-	if game.tutorial.active:
-		plate(1040, 26, 212, 54)
-		center(1146, 61, "PRÁCTICA   %d / %d" % [game.tutorial.index + 1, game.Tutorial.LESSONS.size()], 21, SUN)
-		lesson_panel()
-	else:
-		race_progress()
-		plate(922, 26, 144, 82)
-		if game.time_trial:
-			ghost_marker()
-			trial_gap()
-		else:
-			center(980, 82, "%d.º" % sim.rank_of(0), 42, SUN)
-			text_at(1017, 84, "/12", 17)
-	ability(936, "block", "BLOQUEO", p.block_cd, game.Race.BLOCK_COOLDOWN, AQUA)
-	ability(1014, "jump", "SALTO", 0, 1, WHITE)
-	var dash_label = TRAVEL[game.Race.travel_kind(p.character)] if p.stage else "IMPULSO"
-	if game.Race.can_wire(p) or game.Race.travel_mode(p) == "wire":
-		dash_label = "CABLE"
-		if p.dash_cd <= 0 and p.incoming.is_empty() and game.phase == "racing":
-			center(640, 196, key_of("dash") + "   /   SUBIR AL CABLE", 19, SUN, SPEED, 6)
-	ability(1102, "dash", dash_label, p.dash_cd, 3.2 if p.character == 4 else game.Race.DASH_COOLDOWN, SUN)
-	ability(1202, "attack", "RÁFAGA", p.attack_cd, 2.8 if p.character == 8 else game.Race.ATTACK_COOLDOWN, Color("ff885b"))
-	if game.phase == "racing" and (not game.time_trial or game.tutorial.active):
-		attack_hint()
-	if game.phase == "racing" and not p.incoming.is_empty():
-		incoming_hint(p)
-	elif game.message_left > 0:
-		center(640, 147, game.message, 28, WHITE, SPEED, 8)
-	elif game.phase == "racing" and not game.tutorial.active:
-		var coast := fmod(float(p.distance), game.Race.LENGTH)
-		var move_mode: String = game.Race.travel_mode(p)
-		if move_mode in ["air", "dig"]:
-			var height: float = p.height if move_mode == "air" else -p.depth
-			plate(390, 75, 500, 39)
-			center(640, 102, "%s  ↑    %s  ↓     %.1f m    %.1f s" % [key_of("jump"), key_of("brake"), height, p.travel_left], 18, AQUA)
-		elif not game.settings.values.tips:
-			pass
-		elif coast >= 26 and coast < 154 and p.lane <= game.Race.SHORE:
-			plate(429, 75, 422, 39)
-			var hint := "ASFALTO ↑    /    MAR →   %d m" % ceili(65.0 - coast) if coast < 65 else "MAR →    %s + %s    SALTAR" % [key_of("right"), key_of("jump")]
-			center(640, 102, hint, 18, AQUA)
-		elif p.lane > game.Race.SHORE:
-			plate(485, 75, 310, 39)
-			center(640, 102, "←   SUBIDA A TIERRA" if coast > 150 else ("AROS   /   TURBO DE SURF" if move_mode == "water" else "BAHÍA DEL FARO"), 18, SUN if coast > 150 else AQUA)
-		elif coast >= 194 and coast < 238:
-			plate(453, 75, 374, 39)
-			center(640, 102, "← PUENTE    /    CEREZOS ↑", 18, SUN)
-		elif p.lane < -9.0 and coast < 338:
-			plate(490, 75, 300, 39)
-			center(640, 102, "PUENTE DE LA LUNA", 18, SUN)
-	if game.phase == "count":
-		center(640, 258, str(ceili(game.pending)), 114, SUN, SPEED, 18)
-		var hint := "Mantén %s para acelerar" if game.time_trial else "Pulsa %s al ver TURBO y mantén"
-		if not game.time_trial and game.pending <= 0.45:
-			hint = "TURBO   %s"
-		center(640, 526, hint % key_of("run"), 25, WHITE if game.pending > 0.45 else SUN, BOLD, 7)
-
-func signed(seconds):
-	return ("+" if seconds >= 0 else "−") + "%.2f" % absf(seconds)
-
-func trial_gap():
-	if game.trial.record.is_empty():
-		center(994, 66, "SIN", 19, WHITE, SPEED)
-		center(994, 92, "FANTASMA", 19, WHITE, SPEED)
-		return
-	var gap = game.trial.gap(game.race) if game.phase != "count" else 0.0
-	center(994, 57, "FANTASMA", 16, WHITE, SPEED)
-	center(994, 92, signed(gap), 26, AQUA if gap < 0 else Color("ff8b73"), SPEED)
-
-# Marca sobre el fantasma mientras va por delante. A lo lejos se confunde con el paisaje.
-func ghost_marker():
-	var ghost = game.ghost_actor
-	if ghost == null or not ghost.visible or game.trial.ghost.racers[0].distance - game.race.racers[0].distance < 1.5:
-		return
-	var point = ghost.position + Vector3.UP * 1.95
-	if not game.camera.is_position_in_frustum(point):
-		return
-	var tip = game.camera.unproject_position(point)
-	if tip.y > 170 and tip.y < 555:
-		var mark = PackedVector2Array([tip + Vector2(0, -14), tip + Vector2(9, -5), tip + Vector2(0, 4), tip + Vector2(-9, -5)])
-		draw_colored_polygon(mark, AQUA)
-		mark.append(mark[0])
-		draw_polyline(mark, INK, 3, true)
-
-func trial_results():
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
-	plate(332, 80, 616, 556, GLASS, 40)
-	var run = game.trial
-	var time = game.race.racers[0].finish
-	center(640, 163, "¡NUEVO RÉCORD!" if run.new_record else "¡META!", 58, SUN, SPEED)
-	center(640, 205, "CONTRARRELOJ    /    " + NAMES[game.selected].to_upper(), 17)
-	center(640, 300, timer(time), 72, AQUA, SPEED)
-	if run.previous > 0:
-		center(640, 342, "Récord anterior  %s    (%s)" % [timer(run.previous), signed(time - run.previous)] if run.new_record \
-			else "Récord  %s    (%s)" % [timer(run.previous), signed(time - run.previous)], 20, WHITE, BOLD)
-	else:
-		center(640, 342, "Tu primer fantasma ya está guardado", 20, WHITE, BOLD)
-	for i in run.laps.size():
-		var lap = run.laps[i] - (run.laps[i - 1] if i else 0.0)
-		text_at(470, 410 + i * 40, "Vuelta %d" % (i + 1), 22)
-		text_at(610, 410 + i * 40, timer(lap), 22, AQUA)
-		if run.record and i < run.record.laps.size():
-			var old = run.record.laps[i] - (run.record.laps[i - 1] if i else 0.0)
-			text_at(735, 410 + i * 40, signed(lap - old), 22, AQUA if lap < old else Color("ff8b73"))
-	center(640, 605, ("A   Repetir       B   Inicio" if game.show_pad else "ENTER   Repetir       ESC   Inicio"), 21, AQUA, BOLD)
-
-func results():
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
-	plate(332, 80, 616, 556, GLASS, 40)
-	center(640, 163, "¡META!", 64, SUN, SPEED)
-	center(640, 205, "COSTA DEL FARO    /    " + LEVELS[game.difficulty] + "    /    CLASIFICACIÓN", 17)
-	var sim = game.race
-	for i in sim.racers.size():
-		var r = sim.racers[i]
-		var rank = sim.rank_of(i)
-		var y = 219 + rank * 28
-		if i == 0:
-			plate(408, y - 21, 470, 27, Color("235172"))
-		text_at(431, y, str(rank) + ".º", 19, game.colors[i], SPEED)
-		text_at(495, y, NAMES[r.character], 18)
-		text_at(604, y, type_label(r.character,r.stage), 13, game.colors[i])
-		text_at(730, y, timer(r.finish) if r.finish > 0 else "En pista", 19)
-	var options := "A   Repetir       B   Inicio" if game.show_pad else "ENTER   Repetir       ESC   Inicio"
-	if game.get("saved_path"):
-		options += "       %s   Ver carrera" % ("Y" if game.show_pad else "V")
-	center(640, 605, options, fit(options, 20, 565), AQUA, BOLD)
-
-func settings_button(rect: Rect2) -> void:
-	plate(rect.position.x, rect.position.y, rect.size.x, rect.size.y, AQUA)
-	center(rect.get_center().x,rect.get_center().y+7,("L3" if game.show_pad else "F2") + "    AJUSTES",18,INK)
-
-func _draw():
-	if _part.is_valid():
-		_part.call()
-	elif game.settings.visible:
-		game.settings.paint(self)
-	elif game.phase == "title":
-		title()
-		if game.controls_menu.visible:
-			game.controls_menu.paint(self)
-	elif game.phase == "results" and game.tutorial.finished:
-		tutorial_results()
-	elif game.phase == "results" and game.time_trial:
-		trial_results()
-	elif game.phase == "results":
-		results()
-	elif game.phase == "paused":
-		draw_rect(Rect2(0, 0, 1280, 720), Color("0c183997"))
-		if game.has_method("_open_mode"):
-			settings_button(game.settings.PAUSE)
-		center(640, 310, "PAUSA", 70, SUN, SPEED, 9)
-		center(640, 387, ("START   Continuar       BACK   Reiniciar       B   Inicio" if game.show_pad else "ESC   Continuar       R   Reiniciar       Q   Inicio"), 24, WHITE, BOLD, 6)
-	else:
-		dashboard()

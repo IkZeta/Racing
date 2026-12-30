@@ -2,7 +2,6 @@ extends Node
 # Capas de sonido de la velocidad: aire, espuma, rivales cercanos y arranque del impulso.
 # Se suman al viento, las pisadas y los sonidos de modalidad de effects.gd.
 # Uso y límites en audio/README.md.
-const Race = preload("res://race.gd")
 const RATE := 22050
 const SECONDS := 2.0
 # band: corte grave y agudo del ruido. swell: ondas por bucle y profundidad.
@@ -53,7 +52,7 @@ func _process(dt: float) -> void:
 		stop()
 
 
-# racers: los corredores de la carrera, con quien escucha en el puesto 0.
+# racers: los corredores, con quien escucha en el puesto 0. De este se leen también mode y wet.
 func update(racers: Array, zone: String, dt: float, phase: String) -> void:
 	_idle = 0.0
 	if muted or phase != "racing":
@@ -76,7 +75,7 @@ func update(racers: Array, zone: String, dt: float, phase: String) -> void:
 	# El arranque suena una vez por impulso. El primer paso solo toma nota del estado.
 	_since_whoosh += dt
 	if _last_boost >= 0.0 and hero.boost > _last_boost + 0.3 and _since_whoosh >= WHOOSH_GAP \
-			and Race.travel_mode(hero) != "dig":
+			and hero.mode != "dig":
 		_since_whoosh = 0.0
 		whoosh.pitch_scale = TONE.get(zone, 1.0)
 		whoosh.play()
@@ -86,12 +85,12 @@ func update(racers: Array, zone: String, dt: float, phase: String) -> void:
 # Volumen de 0 a 1 que corresponde a cada capa en este instante.
 static func targets(racers: Array) -> Dictionary:
 	var hero: Dictionary = racers[0]
-	var mode := Race.travel_mode(hero)
+	var mode: String = hero.mode
 	var pace := smoothstep(14.0, 36.0, hero.speed)
 	if hero.boost > 0.0:
 		pace += 0.25
 	var foam := 0.0
-	if Race.lagoon(hero):
+	if hero.wet:
 		# Con surf ya suena la ola de effects.gd y la espuma solo la acompaña.
 		foam = smoothstep(2.0, 26.0, hero.speed) * (0.55 if mode == "water" else 1.0)
 	var crowd := 0.0
@@ -99,7 +98,7 @@ static func targets(racers: Array) -> Dictionary:
 		var rival: Dictionary = racers[i]
 		if rival.finish > 0.0:
 			continue
-		var away := Vector2(rival.distance - hero.distance, rival.lane - hero.lane).length()
+		var away: float = rival.pos.distance_to(hero.pos)
 		crowd += maxf(0.0, 1.0 - away / REACH) * clampf(rival.speed / 24.0, 0.0, 1.0)
 	return {
 		"rush": minf(pace * EXPOSURE.get(mode, 1.0), 1.0),

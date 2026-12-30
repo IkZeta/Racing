@@ -9,7 +9,7 @@ const DETOUR := 130.0
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "leaf", "land"]
 
 
-# En el mundo los corredores se guardan por especie.
+# Los corredores se guardan por especie.
 func hero_node():
 	return game.actors[game.race.racers[0].character]
 
@@ -21,6 +21,8 @@ func _draw():
 		game.settings.paint(self)
 	elif game.phase == "title":
 		world_title()
+		if game.controls_menu.visible:
+			game.controls_menu.paint(self)
 	elif game.phase == "results":
 		world_results()
 	elif game.phase == "paused":
@@ -103,7 +105,7 @@ func world_dashboard():
 		_gloom(Surge.gloom(game.evolution_age))
 	if game.evolution_age > Surge.BREAK and game.evolution_age < Surge.BREAK + 0.45 and game.settings.values.lines:
 		_burst((game.evolution_age - Surge.BREAK) / 0.45, p)
-	if game.phase == "racing":
+	if game.phase == "racing" and game.settings.values.tips:
 		_detour(p)
 	identity(p)
 	_flare(p)
@@ -119,7 +121,7 @@ func world_dashboard():
 	_minimap(sim, p)
 	_paths(p)
 	_meter(p)
-	var travel: String = game.Race.travel_kind(p.character)
+	var travel: String = game.Species.travel_kind(p.character)
 	var wire: bool = Sim.can_wire(p)
 	var label: String = "CABLE" if wire or p.mode == "wire" else ("BAJAR" if p.mode == "air" else ("SALIR" if p.mode == "dig" else (TRAVEL[travel] if travel in ["air", "dig"] else "IMPULSO")))
 	ability(936, "block", "BLOQUEO", p.block_cd, Combat.BLOCK_COOLDOWN, AQUA)
@@ -148,7 +150,7 @@ func _flare(p):
 	if power < 0.05:
 		return
 	var at := Vector2(110, 610)
-	var kind: int = Map.Affinity.types(Map.Race.ELEMENTS[p.character], p.character, p.stage)[0]
+	var kind: int = Map.Affinity.types(Map.Species.ELEMENTS[p.character], p.character, p.stage)[0]
 	var time: float = game.clock
 	match kind:
 		Map.Affinity.ELECTRIC:
@@ -345,13 +347,13 @@ func _paths(p):
 
 
 func _meter(p):
-	if game.Race.travel_kind(p.character) not in ["air", "dig"]:
+	if game.Species.travel_kind(p.character) not in ["air", "dig"]:
 		return
 	var tint := SUN if p.breath > 0.3 else Color("ff715b")
 	plate(520, 652, 240, 30, GLASS, 8)
 	draw_rect(Rect2(534, 663, 212, 8), INK)
 	draw_rect(Rect2(534, 663, 212 * p.breath, 8), tint if p.mode in ["air", "dig"] else AQUA)
-	var title_text := "VUELO" if game.Race.travel_kind(p.character) == "air" else "AIRE BAJO TIERRA"
+	var title_text := "VUELO" if game.Species.travel_kind(p.character) == "air" else "AIRE BAJO TIERRA"
 	if p.mode == "air":
 		title_text = "%s  ↑    %s  ↓     %d m" % [key_of("jump"), key_of("brake"), roundi(p.y)]
 	center(640, 644, title_text, 16, WHITE, SPEED, 5)

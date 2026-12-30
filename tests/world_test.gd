@@ -180,7 +180,7 @@ func _access() -> void:
 	}
 	for id in 12:
 		for stage in [1,2]:
-			var kinds := Map.Affinity.types(Map.Race.ELEMENTS[id],id,stage)
+			var kinds := Map.Affinity.types(Map.Species.ELEMENTS[id],id,stage)
 			check(("water" in Map.routes_for(id,stage)) == (Map.Affinity.WATER in kinds),"agua según tipo de %d" % id)
 	for key in expected:
 		var found := range(12).filter(func(id): return key in Map.routes_for(id, 1))
