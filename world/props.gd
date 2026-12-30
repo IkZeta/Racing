@@ -81,6 +81,26 @@ func stamp(places: Array, reflect := true, near := 0.0, far := 0.0, shadow := tr
 	mesh.free()
 
 
+# Modelo local de private_art/escena, si está. Descarta la malla pendiente y ocupa su sitio.
+# Sin el archivo devuelve false y se usa la malla dibujada por código.
+func swap(name: String, places: Array, far := 0.0) -> bool:
+	var file := "res://private_art/escena/%s.glb" % name
+	if not ResourceLoader.exists(file):
+		return false
+	var scene: Node = load(file).instantiate()
+	var found := scene.find_children("*", "MeshInstance3D", true, false)
+	if found.is_empty():
+		scene.free()
+		return false
+	model._finish("Prop").free()
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = found[0].mesh
+	land.batch(mesh, places, true, 0.0, far)
+	mesh.free()
+	scene.free()
+	return true
+
+
 func glow() -> StandardMaterial3D:
 	var mat: StandardMaterial3D = model._material.duplicate()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -659,12 +679,15 @@ func _towns() -> void:
 	var roofs := [Color("d8503a"), Color("2f8f9d"), Color("e28a34"), Color("7d5aa6")]
 	for k in 4:
 		_house(walls[k], roofs[k], 3.2 if k % 2 else 4.6)
-		stamp(groups.get("house%d" % k, []))
+		if not swap("Casa" + "ABCD"[k], groups.get("house%d" % k, [])):
+			stamp(groups.get("house%d" % k, []))
 	model._mill(Vector3.ZERO, Vector3.FORWARD)
-	stamp(groups.get("mill", []))
+	if not swap("Molino", groups.get("mill", [])):
+		stamp(groups.get("mill", []))
 	model._pole(-UP * 3.0, UP * 0.5, 5.2, 4.6, STONE, 12)
 	model._tower(UP * 0.2)
-	stamp(groups.get("lighthouse", []))
+	if not swap("Faro", groups.get("lighthouse", [])):
+		stamp(groups.get("lighthouse", []))
 	# Puestos del mercado, bancos y barriles en la plaza.
 	var stalls := []
 	for i in 160:
@@ -682,7 +705,8 @@ func _towns() -> void:
 	box(Vector3(0, 0.55, -0.7), Vector3(3.6, 1.1, 1.0), WOOD)
 	for k in 9:
 		model._puff(Vector3(-1.5 + 0.37 * k, 1.2, -0.7 + 0.2 * sin(k * 2.0)), Vector3.ONE * 0.2, [Color("ff8b2d"), Color("d93040"), Color("8fcb3c")][k % 3], 5)
-	stamp(stalls, false, 0.0, 200.0)
+	if not swap("Puesto", stalls, 200.0):
+		stamp(stalls, false, 0.0, 200.0)
 	# Embarcadero del puerto, al este de la salida.
 	for item in [[Vector2(58, -34), Vector2(74, -98)], [Vector2(-34, -26), Vector2(-44, -80)], [Vector2(-318, 420), Vector2(-366, 404)]]:
 		var a := Map.world(item[0], 0.75)
@@ -781,7 +805,8 @@ func _fleet() -> void:
 			model._v[i] -= home
 		var cloth: StandardMaterial3D = model._material.duplicate()
 		cloth.cull_mode = BaseMaterial3D.CULL_DISABLED
-		stamp(groups[k], true, 0.0, 900.0, false, cloth)
+		if not swap("Velero", groups[k], 900.0):
+			stamp(groups[k], true, 0.0, 900.0, false, cloth)
 
 
 # Dos líneas de cabinas: de la plaza a la sierra nevada y del puerto al volcán.

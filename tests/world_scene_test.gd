@@ -119,6 +119,9 @@ func run() -> void:
 	await view(6, "copas", Vector2(top.x, top.z), 0.3, {"y": top.y + 1.0, "airborne": true, "hop": 3, "perch": 3})
 	await view(4, "seta", Vector2(20, 226), 0.45, {})
 	await view(10, "copas_norte", Vector2(-54, 477), 0.15, {"y": game.Map.canopies()[1].spots[0].y + 1.0, "airborne": true, "hop": 1, "perch": 0})
+	await view(11, "pueblo", Vector2(2, 408), -1.15, {})
+	await view(7, "faro", Vector2(-240, 100), -2.7, {"mode": "air", "y": 24.0})
+	await view(0, "puerto", Vector2(40, -8), 0.8, {})
 	# Aviso de ataque, impulso con desvío delante y evolución a mitad de giro.
 	var near: Vector2 = game.Map.along(game.Map.highway(), 60.0)
 	var way: float = game.Map.bearing(near, game.Map.along(game.Map.highway(), 70.0))

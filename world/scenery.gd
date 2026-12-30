@@ -301,6 +301,7 @@ func _wind() -> void:
 
 # Puerta con el color y el nombre del elemento al empezar cada desvío.
 func _gates() -> void:
+	var doors := []
 	for leg in Map.LEGS:
 		var line: Array = leg[1]
 		var at: Vector2 = line[0].move_toward(line[1], 19.0)
@@ -308,6 +309,10 @@ func _gates() -> void:
 			at = line[0].move_toward(line[1], 32.0)
 		if leg[0] == "land" and leg[1] not in Map.TRAILS or Map.line_distance(Map.highway(), at) < 12.0 or Map.zone(at) != Map.LAND:
 			continue
+		# Los desvíos de un mismo nudo no tapan la vista con arcos encimados: ya los avisa el HUD.
+		if at.distance_to(Map.START) < 60.0 or doors.any(func(other): return other.distance_to(at) < 24.0):
+			continue
+		doors.append(at)
 		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" else Map.ROUTES[leg[0]].name, 4.6, 6.0)
 	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
 	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META", 13.0, 10.0)
