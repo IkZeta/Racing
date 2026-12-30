@@ -17,7 +17,7 @@ const DIG := [8.0, 11.0, 14.0]
 const CEILING := 130.0
 const RESCUE := 1.2
 # Velocidad en el terreno propio. En tierra no hay ventaja.
-const PACE := {"land": 1.0, "water": 1.15, "lava": 1.22, "wind": 1.08, "air": 0.94, "dig": 0.86}
+const PACE := {"land": 1.0, "water": 1.15, "lava": 1.22, "wind": 1.08, "air": 0.94, "dig": 0.86, "leaf": 1.1}
 
 var racers := []
 var items := Map.items()
@@ -37,6 +37,8 @@ func _init(selected := 0, level := 1, race_seed := 0) -> void:
 			"attack_cd": 0.0, "block_cd": 0.0, "incoming": {},
 			# mode: "" en la superficie, "air", "dig" o "wire".
 			"mode": "", "airborne": false, "wire": -1, "along": 0.0, "way": 1.0,
+			# Copas pisadas sin tocar el suelo y la última de ellas.
+			"hop": 0, "perch": -1,
 			"safe": at, "safe_heading": 0.0, "finish": 0.0, "taken": {}, "used": {},
 		}
 		r.brain = Pilot.begin(r, difficulty, race_seed * 31 + i)
@@ -88,6 +90,8 @@ static func routes(r: Dictionary) -> Array:
 
 # Ruta que se está usando, para el HUD, el sonido y las marcas.
 static func route(r: Dictionary) -> String:
+	if r.hop > 0:
+		return "leaf"
 	return r.mode if r.mode != "" else Map.ZONE_ROUTE[Map.zone(r.pos)]
 
 
@@ -208,7 +212,7 @@ func _ride(_i: int, r: Dictionary) -> void:
 
 func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 	var here := Map.probe(r.pos)
-	var medium: String = r.mode if r.mode != "" else Map.ZONE_ROUTE[int(here.x)]
+	var medium: String = "leaf" if r.hop > 0 else (r.mode if r.mode != "" else Map.ZONE_ROUTE[int(here.x)])
 	var axis := float(order.get("rise", false)) - float(order.get("dive", false))
 	var turn := TURN * (1.3 if order.throttle < 0.3 else 1.0) * (0.0 if r.stun > 0.0 else 1.0)
 	# A poca velocidad también se puede girar para salir de un rincón.
@@ -253,7 +257,10 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 		"":
 			if r.airborne:
 				r.vertical = maxf(-30.0, r.vertical - GRAVITY * TICK)
+				var before: float = r.y
 				r.y += r.vertical * TICK
+				if r.vertical < 0.0:
+					_perch(i, r, before)
 				if r.y <= ground:
 					r.y = ground
 					r.vertical = 0.0
@@ -267,11 +274,44 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 				r.vertical = 0.0
 			else:
 				r.y = ground
+	if r.mode != "" or not r.airborne:
+		r.hop = 0
+		r.perch = -1
 	if r.mode == "" and not r.airborne:
 		r.breath = minf(1.0, r.breath + TICK / 5.0)
 		if int(spot.x) == Map.LAND:
 			r.safe = r.pos
 			r.safe_heading = r.heading
+
+
+# Salto que llega a un punto a la velocidad que se lleva. El rumbo lo pone cada cual.
+static func _spring(r: Dictionary, to: Vector2, height: float) -> void:
+	# Entre copas se acelera nada más rebotar.
+	var pace: float = maxf(r.speed, (22.0 + r.stage * 1.5) * PACE.leaf) if r.hop > 0 else maxf(r.speed, 14.0)
+	var time := clampf(r.pos.distance_to(to) / pace, 0.5, 1.6)
+	# Un poco de margen para caer sobre la copa y no rozarla.
+	r.vertical = clampf((height + 0.3 - r.y + 0.5 * GRAVITY * time * time) / time, 5.0, 26.0)
+	r.airborne = true
+
+
+# Al caer sobre una copa se rebota hacia la siguiente. La última deja en el camino.
+func _perch(i: int, r: Dictionary, before: float) -> void:
+	for grove in Map.canopies():
+		for k in grove.spots.size():
+			var top: Vector3 = grove.spots[k]
+			if k == r.perch or before < top.y or r.y > top.y or Vector2(top.x, top.z).distance_to(r.pos) > Map.CANOPY_REACH:
+				continue
+			r.y = top.y
+			r.hop += 1
+			r.perch = k
+			if k + 1 < grove.spots.size():
+				var next: Vector3 = grove.spots[k + 1]
+				_spring(r, Vector2(next.x, next.z), next.y)
+			else:
+				_spring(r, grove.exit, Map.probe(grove.exit).y)
+				r.boost = maxf(r.boost, 1.5)
+			_event("canopy", i, "%d / %d" % [k + 1, grove.spots.size()])
+			return
 
 
 # Avanza y resbala por el borde de lo que no puede pisar.
@@ -326,6 +366,8 @@ func _rescue(i: int, r: Dictionary, zone: int) -> void:
 	r.vertical = 0.0
 	r.airborne = false
 	r.mode = ""
+	r.hop = 0
+	r.perch = -1
 	r.boost = 0.0
 	r.breath = 1.0
 	r.stun = RESCUE
@@ -356,6 +398,11 @@ func _touch(i: int, r: Dictionary) -> void:
 			"pad":
 				if gap < 2.6 and r.mode == "" and not r.airborne:
 					r.boost = maxf(r.boost, 1.5)
+			"spring":
+				if gap < 3.4 and r.mode == "" and not r.airborne and r.stun == 0.0:
+					var first: Vector3 = Map.canopies()[item.grove].spots[0]
+					_spring(r, Vector2(first.x, first.z), first.y)
+					_event("spring", i)
 			"rock":
 				if gap < 1.8 and r.mode == "" and r.y < item.y + 0.8 and r.guard == 0.0:
 					r.stun = 0.45

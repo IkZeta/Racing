@@ -21,6 +21,7 @@ var land
 var model := Track.new()
 var rng := RandomNumberGenerator.new()
 var lanes := []
+var tops := []
 var cabins := []
 var balloons: Node3D
 
@@ -38,6 +39,8 @@ func build() -> void:
 	rng.seed = 7346
 	for leg in Map.LEGS:
 		lanes.append(PackedVector2Array(leg[1]))
+		if leg[0] == "leaf":
+			tops.append(PackedVector2Array(leg[1].slice(1, -1)))
 	_woods()
 	_verges()
 	_volcano()
@@ -151,6 +154,7 @@ func _woods() -> void:
 		else:
 			sets.broad.append(place(p, turn, size))
 	_roadside(sets)
+	_canopies(sets)
 
 	for kind in ["broad", "pink"]:
 		var pink: bool = kind == "pink"
@@ -216,7 +220,7 @@ func _roadside(sets: Dictionary) -> void:
 			if p.y > 412.0 and p.y < 514.0 or fposmod(s * 0.013 + side * 0.31, 1.0) < 0.36:
 				continue
 			var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * rng.randf_range(11.5, 15.5)
-			if Map.zone(foot) != Map.LAND or lanes.any(func(line): return Map.line_distance(line, foot) < 7.5) or not clear(foot, 11.0, 0.0):
+			if Map.zone(foot) != Map.LAND or lanes.any(func(line): return Map.line_distance(line, foot) < 7.5) or tops.any(func(line): return Map.line_distance(line, foot) < 12.0) or not clear(foot, 11.0, 0.0):
 				continue
 			var kind := "pink" if land.blossom(foot) > 0.3 or p.y > 500.0 and p.y < 760.0 else ("palm" if p.y < 96.0 else "broad")
 			sets[kind].append(place(foot, rng.randf_range(-PI, PI), rng.randf_range(0.85, 1.35)))
@@ -229,8 +233,41 @@ func _roadside(sets: Dictionary) -> void:
 		var ahead := (Map.along(land.road, s + 1) - p).normalized()
 		var side := 1.0 if s % 2 else -1.0
 		var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * 10.6
-		if Map.zone(foot) == Map.LAND and Map.shore(foot) > 6.0 and clear(foot, 10.0, 0.0) and not lanes.any(func(line): return Map.line_distance(line, foot) < 6.0):
+		if Map.zone(foot) == Map.LAND and Map.shore(foot) > 6.0 and clear(foot, 10.0, 0.0) and not tops.any(func(line): return Map.line_distance(line, foot) < 13.0) and not lanes.any(func(line): return Map.line_distance(line, foot) < 6.0):
 			sets["pink" if pink else "broad"].append(place(foot, rng.randf_range(-PI, PI), rng.randf_range(1.45, 1.8), 0.2))
+
+
+# Árboles que se doblan sobre el camino y sirven de escalón, con su seta de impulso.
+func _canopies(sets: Dictionary) -> void:
+	var rings := []
+	var mushrooms := []
+	for grove in Map.canopies():
+		mushrooms.append(place(grove.spring))
+		for k in grove.spots.size():
+			var top: Vector3 = grove.spots[k]
+			var p := Vector2(top.x, top.z)
+			var foot := p
+			# El tronco nace fuera de la calzada y en suelo firme.
+			for ray in 24:
+				var out := p + Vector2.from_angle(TAU * ray / 24.0) * 6.0
+				if Map.zone(out) == Map.LAND and not Map.on_track(out) and (foot == p or Map.line_distance(land.road, out) > Map.line_distance(land.road, foot)):
+					foot = out
+			var base := Map.world(foot, Map.probe(foot).y - 0.3)
+			var tip := Map.world(p, top.y)
+			# La malla del árbol mide 9,8 m. Se inclina sin torcer la copa.
+			var basis := Basis(Vector3.RIGHT * 1.35, (tip - base) / 9.3, Vector3.BACK * 1.35)
+			sets["pink" if top.z > 430.0 else "broad"].append(Transform3D(basis, base))
+			rings.append(Transform3D(Basis(), tip + UP * 0.25))
+	for k in 12:
+		var a := TAU * k / 12.0
+		model._puff(Vector3(cos(a), 0, sin(a)) * 3.1, Vector3(0.55, 0.14, 0.55), Color("fff3a0") if k % 2 else WHITE, 5)
+	stamp(rings, false, 0.0, 260.0, false)
+	model._pole(-UP * 0.2, UP * 0.7, 0.75, 0.6, Color("fff1d8"), 9)
+	model._puff(UP * 0.85, Vector3(2.5, 0.62, 2.5), Color("ff6f9f"), 12)
+	for k in 7:
+		var a := TAU * k / 7.0
+		model._puff(Vector3(cos(a) * 1.5, 1.27, sin(a) * 1.5), Vector3(0.34, 0.12, 0.34), WHITE, 6)
+	stamp(mushrooms, true, 0.0, 260.0)
 
 
 # Hierba en el arcén, farolas y paneles de curva.

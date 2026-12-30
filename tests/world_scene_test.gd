@@ -115,6 +115,10 @@ func run() -> void:
 	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 62.0})
 	await view(8, "tunel", Vector2(-95, 322), 0.0, {"mode": "dig", "y": game.Map.tunnel(Vector2(-95, 322))})
 	check(game.scenery._tunnel.visible, "galería al excavar")
+	var top: Vector3 = game.Map.canopies()[2].spots[3]
+	await view(6, "copas", Vector2(top.x, top.z), 0.3, {"y": top.y + 1.0, "airborne": true, "hop": 3, "perch": 3})
+	await view(4, "seta", Vector2(20, 226), 0.45, {})
+	await view(10, "copas_norte", Vector2(-54, 477), 0.15, {"y": game.Map.canopies()[1].spots[0].y + 1.0, "airborne": true, "hop": 1, "perch": 0})
 	# Aviso de ataque, impulso con desvío delante y evolución a mitad de giro.
 	var near: Vector2 = game.Map.along(game.Map.highway(), 60.0)
 	var way: float = game.Map.bearing(near, game.Map.along(game.Map.highway(), 70.0))

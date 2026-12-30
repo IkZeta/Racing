@@ -390,6 +390,13 @@ func advance(orders: Dictionary) -> void:
 				notify("¡Evolución!" + ("   Nueva ruta: " + Map.ROUTES[opened[0]].name if opened else ""))
 				effects.sound("evolve")
 				evolution_age = 0.0
+			"spring": effects.sound("jump")
+			"canopy":
+				notify("Copas  " + event.note)
+				var ends: bool = event.note.get_slice(" / ", 0) == event.note.get_slice(" / ", 1)
+				effects.sound("dash" if ends else "jump")
+				if ends:
+					impulse_age = 0.0
 			"finish":
 				phase = "results"
 				effects.sound("finish")

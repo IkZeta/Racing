@@ -33,6 +33,7 @@ const ROUTES := {
 	"wind": {"name": "VENDAVAL", "who": "los de viento", "color": Color("a9ffe0")},
 	"wire": {"name": "CORRIENTE", "who": "los eléctricos", "color": Color("ffe72e")},
 	"air": {"name": "CIELO", "who": "los voladores", "color": Color("f3f7ff")},
+	"leaf": {"name": "COPAS", "who": "todos", "color": Color("ff9fd0")},
 	"dig": {"name": "TÚNEL", "who": "los excavadores", "color": Color("c98249")},
 }
 const ZONE_ROUTE := ["land", "water", "lava", "wind", "dig"]
@@ -112,6 +113,9 @@ const TRAILS := [
 ]
 # Tramos de la isla: tipo y trazado. Los extremos son nudos. En cada nudo se puede
 # cambiar de elemento, y todos los de la carretera sirven a las doce especies.
+# Altura de las copas sobre el suelo y radio en el que rebotan.
+const CANOPY_TOP := 7.5
+const CANOPY_REACH := 5.0
 const LEGS := [
 	["land", [Vector2(0, 20), Vector2(38, 120)]],
 	["land", [Vector2(38, 120), Vector2(20, 225)]],
@@ -145,6 +149,10 @@ const LEGS := [
 	["lava", [Vector2(0, 625), Vector2(14, 676), Vector2(60, 692), Vector2(105, 716), Vector2(105, 805)]],
 	["wind", [Vector2(20, 225), Vector2(-10, 222), Vector2(-60, 284), Vector2(-40, 335), Vector2(-68, 398), Vector2(-70, 440)]],
 	["wind", [Vector2(94, 498), Vector2(127, 560), Vector2(95, 618), Vector2(120, 678)]],
+	# Copas: seta de impulso, un árbol por punto y caída en el nudo final.
+	["leaf", [Vector2(20, 225), Vector2(32, 246), Vector2(38, 266), Vector2(44, 284), Vector2(39, 304), Vector2(35, 321), Vector2(39, 342), Vector2(35, 360), Vector2(21, 377), Vector2(20, 400)]],
+	["leaf", [Vector2(-70, 440), Vector2(-55, 472), Vector2(-51, 494), Vector2(-50, 515), Vector2(-54, 534), Vector2(-62, 552), Vector2(-70, 580)]],
+	["leaf", [Vector2(0, 625), Vector2(13, 642), Vector2(21, 661), Vector2(27, 680), Vector2(32, 699), Vector2(37, 717), Vector2(40, 735), Vector2(35, 752), Vector2(26, 768), Vector2(17, 785), Vector2(10, 805)]],
 	["wire", [Vector2(0, 20), Vector2(45, 70), Vector2(-20, 420), Vector2(-70, 440)]],
 	["wire", [Vector2(-70, 440), Vector2(-60, 468), Vector2(14, 815), Vector2(0, 880)]],
 	["wire", [Vector2(185, 475), Vector2(175, 482), Vector2(95, 862), Vector2(0, 880)]],
@@ -539,7 +547,7 @@ static func highway() -> PackedVector2Array:
 static func routes_for(character: int, stage: int) -> Array:
 	var kinds := Affinity.types(Race.ELEMENTS[character], character, maxi(stage, 1))
 	var travel: String = Race.travel_kind(character)
-	var open := ["land"]
+	var open := ["land", "leaf"]
 	if Affinity.WATER in kinds:
 		open.append("water")
 	if Affinity.FIRE in kinds:
@@ -681,13 +689,28 @@ static func built_at(p: Vector2, y: float) -> bool:
 
 
 # Objetos del mundo. Los aros solo sirven en vuelo.
+# Copas por las que se salta. spots: sitio y altura; exit: donde se cae al final.
+static var _canopies := []
+
+
+static func canopies() -> Array:
+	if _canopies.is_empty():
+		for leg in LEGS:
+			if leg[0] == "leaf":
+				var spots := []
+				for p in leg[1].slice(2, -1):
+					spots.append(Vector3(p.x, probe(p).y + CANOPY_TOP, p.y))
+				_canopies.append({"spring": leg[1][1], "spots": spots, "exit": leg[1][-1]})
+	return _canopies
+
+
 static func items() -> Array:
 	if not _items.is_empty():
 		return _items
 	var list := _items
 	for leg in LEGS:
 		var kind: String = leg[0]
-		if kind in ["wire", "dig"]:
+		if kind in ["wire", "dig", "leaf"]:
 			continue
 		var line: Array = leg[1]
 		var total := length_of(line)
@@ -708,4 +731,10 @@ static func items() -> Array:
 				list.append({"kind": type, "at": spot, "y": probe(spot).y, "heading": atan2(ahead.x, ahead.y)})
 			s += 42.0
 			n += 1
+	for n in canopies().size():
+		var grove: Dictionary = canopies()[n]
+		list.append({"kind": "spring", "at": grove.spring, "y": probe(grove.spring).y, "grove": n})
+		for k in range(1, grove.spots.size(), 2):
+			var top: Vector3 = grove.spots[k]
+			list.append({"kind": "orb", "at": Vector2(top.x, top.z), "y": top.y + 1.2})
 	return list

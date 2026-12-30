@@ -1,6 +1,6 @@
 # Mundo abierto
 
-En el título, pulsa **K**, LT o el botón **Mundo abierto**. Hay una isla de unos 830 × 1.000 m con una salida, una meta y ningún paso obligatorio. Se puede ir en cualquier dirección. La columna de luz marca la meta.
+El juego abre aquí. Hay una isla de unos 830 × 1.000 m con una salida, una meta y ningún paso obligatorio. Se puede ir en cualquier dirección. La columna de luz marca la meta.
 
 ![Mapa con las rutas](../roadmap/capturas/mundo/mapa.png)
 
@@ -34,7 +34,7 @@ No hay una ruta por especie de la salida a la meta. La isla es una red de tramos
 - **Lava.** Una colada va del volcán al mar y otra rama llega hasta el río. La grieta del nordeste cruza hacia el oeste y termina en el otro brazo. Donde se encuentran con el agua hay vapor y una costra de basalto que cualquiera puede pisar.
 - **Carretera.** Pasa por viaductos sobre el agua y la lava. La acompañan seis senderos con calzadas de piedra.
 
-La prueba cuenta 34 cruces entre elementos fuera de los nudos y 7 nudos con tres elementos o más.
+La prueba cuenta 42 cruces entre elementos fuera de los nudos y 9 nudos con tres elementos o más.
 
 | Ruta | Quién entra | Corredores desde la salida |
 |---|---|---|
@@ -44,6 +44,7 @@ La prueba cuenta 34 cruces entre elementos fuera de los nudos y 7 nudos con tres
 | Vendaval | Tipo viento | Nilo, Ocaso, Coral, Sombra |
 | Corriente | Tipo rayo | Chispa, Cobre |
 | Cielo | Voladores | Nilo, Brasa, Nube, Sombra |
+| Copas | Todos, desde una seta de impulso | Los doce |
 | Túnel | Excavadores | Brote, Chispa, Risco, Cobre |
 
 Se sale en forma juvenil. Al ser adulto, el segundo tipo abre otra ruta: vendaval para Brasa y Cala, río para Chispa y lava para Sombra y Cobre. Los tipos son los de `affinities.gd`.
@@ -55,6 +56,8 @@ La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras
 - Quien no es del tipo no entra: resbala por el borde y ve el motivo. Si cae dentro desde el aire, vuelve al último suelo firme y pierde 1,2 s.
 - **Vuelo.** Impulso despega y aterriza, Salto sube y Freno baja. Dura 11 s en juvenil y 14 s en adulta, y se recarga en 5 s en el suelo. El aro dorado de cada montaña devuelve aire. Se puede cruzar cualquier cumbre, con un techo de 130 m.
 - **Túnel.** Impulso entra y sale. Atraviesa montañas, crestas y rocas, pero no el río ni la lava. Bajo la montaña no se puede salir. Sin aire se avanza más despacio.
+- **Copas.** Hay tres arboledas: robles del sur, atajo de la curva del pueblo y cerezos del norte. La seta rosa lanza a la primera copa. En cada una se rebota hacia la siguiente y solo hay que apuntar. La última da impulso. Quien se desvía cae al suelo sin castigo, salvo que debajo haya agua o lava que no pueda pisar.
+- **Ráfaga y Bloqueo.** Ráfaga apunta al rival más cercano que tengas delante, hasta 30 m (Ocaso, 42). El aviso dura 0,7 s. Se evita bloqueando, girando o saltando fuera de la trayectoria, o bajo tierra. Usan `world/combat.gd`, con las mismas recargas y ventajas de tipo que tenía el circuito.
 - **Cable.** Impulso cerca del cable engancha en el sentido de la marcha. Impulso o Salto suelta.
 - Casas, molinos y faros cortan el paso. Se rodean o se sobrevuelan. El resto del decorado no choca.
 - Un borde brusco lanza al corredor por el aire.
@@ -94,4 +97,4 @@ La prueba `tests/island_road_test.gd` recorre cada metro de calzada a cinco dist
 - El decorado se ha guiado por las notas de `roadmap/referencia.md`. El vídeo privado no estaba accesible en esta sesión.
 - Los árboles, los farallones, los arcos, el túnel de la cornisa y las torres no chocan.
 - Victorias en doce semillas: en normal, Cobre 4 y Brote, Chispa, Sombra y Loto 2 cada una. En difícil, Loto 5, Brote 4, Sombra 2 y Brasa 1. En fácil ganan casi siempre Cobre y Chispa (11 de 12).
-- Pendiente: ruta por las copas y aviso del próximo desvío en el HUD.
+- El HUD avisa de los dos próximos desvíos: nombre, metros y si hace falta evolucionar.

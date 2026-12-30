@@ -4,7 +4,7 @@ const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
 const Combat = preload("res://world/combat.gd")
 const DETOUR := 130.0
-const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "land"]
+const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "leaf", "land"]
 
 
 # En el mundo los corredores se guardan por especie.
@@ -75,11 +75,11 @@ func world_title():
 	for i in ORDER.size():
 		var key: String = ORDER[i]
 		var info: Dictionary = Map.ROUTES[key]
-		var y := 146 + i * 44
+		var y := 142 + i * 41
 		var mine := key in open
 		var grows := key in later and not mine
-		plate(492, y, 372, 38, GLASS if mine or grows else Color("0d1b3a80"))
-		plate(492, y, 14, 38, info.color if mine else Color(info.color, 0.35), 4)
+		plate(492, y, 372, 36, GLASS if mine or grows else Color("0d1b3a80"))
+		plate(492, y, 14, 36, info.color if mine else Color(info.color, 0.35), 4)
 		text_at(520, y + 26, info.name, 18, WHITE if mine else Color("8fa0bd"), SPEED)
 		var note: String = "Abierta" if mine else ("Al ser adulta" if grows else "Solo " + info.who)
 		text_at(645, y + 25, note, fit(note, 15, 205), AQUA if mine else (SUN if grows else Color("8fa0bd")))
@@ -184,12 +184,13 @@ static func detours(p: Dictionary, heading: float) -> Array:
 		var kind: String = leg[0]
 		if kind == "land" or kind == Sim.route(p):
 			continue
-		var gap: float = p.pos.distance_to(leg[1][0])
-		if gap > DETOUR or gap < 4.0 or absf(wrapf(Map.bearing(p.pos, leg[1][0]) - heading, -PI, PI)) > 0.9:
+		var door: Vector2 = leg[1][1] if kind == "leaf" else leg[1][0]
+		var gap: float = p.pos.distance_to(door)
+		if gap > DETOUR or gap < 4.0 or absf(wrapf(Map.bearing(p.pos, door) - heading, -PI, PI)) > 0.9:
 			continue
 		var state := "open" if kind in open else ("grow" if kind in later else "shut")
 		if state != "shut" and (not found.has(kind) or gap < found[kind].gap):
-			found[kind] = {"kind": kind, "gap": gap, "at": leg[1][0], "state": state}
+			found[kind] = {"kind": kind, "gap": gap, "at": door, "state": state}
 	var list := found.values()
 	list.sort_custom(func(a, b): return a.gap < b.gap)
 	return list.slice(0, 2)

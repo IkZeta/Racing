@@ -148,7 +148,7 @@ func _network() -> void:
 						total += 1
 						crossed[Map.LEGS[i][0]] = true
 						crossed[Map.LEGS[j][0]] = true
-	check(total >= 20 and crossed.size() == 7, "cruces entre elementos: %d de %s" % [total, crossed.keys()])
+	check(total >= 20 and crossed.size() == 8, "cruces entre elementos: %d de %s" % [total, crossed.keys()])
 	# Agua y lava no se reparten la isla por lados y se encuentran en basalto pisable.
 	for lines in [Map.rivers(), Map.lavas()]:
 		var west := false

@@ -11,7 +11,7 @@ const EFFORT := [0.88, 0.95, 1.0]
 const ATTACK := [0.10, 0.25, 0.5]
 const DEFEND := [0.2, 0.4, 0.6]
 const REACT := [0.4, 0.3, 0.2]
-const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 23.0, "dig": 22.0}
+const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 23.0, "dig": 22.0, "leaf": 22.8}
 
 
 static func begin(r: Dictionary, level: int, race_seed: int) -> Dictionary:
@@ -72,11 +72,13 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 	_fight(sim, r, brain, order)
 	if r.mode == "wire":
 		return order
+	if brain.route == "leaf":
+		_climb(r, brain)
 	var line: Array = brain.line
 	var aim: Vector2 = line[brain.next]
 	# El punto cuenta al acercarse o al dejarlo atrás.
 	var passed: bool = brain.next > 0 and (r.pos - aim).dot(aim - line[brain.next - 1]) > 0.0 and r.pos.distance_to(aim) < 45.0
-	if r.pos.distance_to(aim) < 11.0 or passed:
+	if (r.pos.distance_to(aim) < 11.0 or passed) and (brain.route != "leaf" or aim == line[-1]):
 		if brain.next < line.size() - 1:
 			brain.next += 1
 		elif aim != Map.GOAL:
@@ -107,6 +109,33 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 		order.steer = order.evade
 		order.erase("evade")
 	return order
+
+
+# Por las copas se apunta a la que sigue a la última pisada. Quien falla vuelve al camino.
+static func _climb(r: Dictionary, brain: Dictionary) -> void:
+	if r.perch >= 0:
+		brain.next = r.perch + 3
+	elif not r.airborne and brain.next > 1 and brain.next < brain.line.size() - 1:
+		_rejoin(r, brain)
+	elif not r.airborne and brain.next == 1:
+		var spring: Vector2 = brain.line[1]
+		if (r.pos - spring).dot(spring - brain.line[0]) > 0.0 and r.pos.distance_to(spring) > 4.0:
+			_rejoin(r, brain)
+	elif r.airborne and brain.next == 1 and r.vertical > 0.0 and r.pos.distance_to(brain.line[1]) < 4.0:
+		brain.next = 2
+
+
+# Vuelve a la carretera por el punto más próximo y la sigue hasta el final.
+static func _rejoin(r: Dictionary, brain: Dictionary) -> void:
+	var near := 0
+	for i in Map.HIGHWAY.size() - 1:
+		if r.pos.distance_to(Map.HIGHWAY[i]) < r.pos.distance_to(Map.HIGHWAY[near]):
+			near = i
+	if (r.pos - Map.HIGHWAY[near]).dot(Map.HIGHWAY[near + 1] - Map.HIGHWAY[near]) > 0.0:
+		near += 1
+	brain.route = "land"
+	brain.line = Map.HIGHWAY.slice(near)
+	brain.next = 0
 
 
 # Misma tirada durante todo el intervalo, para que no dependa de los pasos.
@@ -169,12 +198,5 @@ static func _unstick(r: Dictionary, brain: Dictionary, order: Dictionary) -> voi
 		brain.next = maxi(0, brain.next - 1)
 		if brain.away >= 3.0:
 			brain.away = 0.0
-			# Vuelve a la carretera por el punto más próximo y la sigue hasta el final.
-			var near := 0
-			for i in Map.HIGHWAY.size() - 1:
-				if r.pos.distance_to(Map.HIGHWAY[i]) < r.pos.distance_to(Map.HIGHWAY[near]):
-					near = i
-			brain.route = "land"
-			brain.line = Map.HIGHWAY.slice(near)
-			brain.next = 0
+			_rejoin(r, brain)
 		order.steer = 1.0
