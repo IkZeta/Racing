@@ -185,8 +185,11 @@ static func _leap(sim, r: Dictionary, order: Dictionary, ahead: Vector2) -> void
 			continue
 		var to: Vector2 = item.at - r.pos
 		var depth := to.dot(ahead)
-		if depth > 2.0 and depth < 7.5 and absf(to.cross(ahead)) < 2.4:
+		if depth > 2.0 and depth < 7.5 and absf(to.cross(ahead)) < 2.4 and not r.airborne:
 			order.jump = true
+	# En difícil aprovechan algunos saltos para hacer una pirueta.
+	if r.brain.level == 2 and r.airborne and r.hop == 0 and r.vertical > 4.0 and r.trick_cd == 0.0:
+		order.jump = _luck(r.brain, int(sim.elapsed), 5) < 0.5
 
 
 # Si no avanza, retrocede un punto de la ruta. Si insiste, toma el camino de todos.

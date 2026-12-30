@@ -16,6 +16,17 @@ const FLIGHT := [8.0, 11.0, 14.0]
 const DIG := [8.0, 11.0, 14.0]
 const CEILING := 130.0
 const RESCUE := 1.2
+# Derrape: carga por segundo mínima y extra al cerrar la curva, y umbrales de miniturbo.
+const DRIFT_SPEED := 13.0
+const DRIFT_CHARGE := [0.3, 0.8]
+const DRIFT_LEVELS := [0.55, 1.15]
+const DRIFT_BOOST := [0.55, 1.15]
+# Rebufo: distancia, carril y segundos a la espalda de un rival para coger su estela.
+const DRAFT := Vector2(3.0, 15.0)
+const DRAFT_LANE := 2.3
+const DRAFT_TIME := 0.8
+const DRAFT_SPEED := 2.6
+const TRICK_COOLDOWN := 5.0
 # Velocidad en el terreno propio. En tierra no hay ventaja.
 const PACE := {"land": 1.0, "water": 1.20, "lava": 1.23, "wind": 1.20, "air": 0.94, "dig": 0.86, "leaf": 1.1}
 
@@ -39,6 +50,8 @@ func _init(selected := 0, level := 1, race_seed := 0) -> void:
 			"mode": "", "airborne": false, "wire": -1, "along": 0.0, "way": 1.0,
 			# Copas pisadas sin tocar el suelo y la última de ellas.
 			"hop": 0, "perch": -1,
+			# Sentido y carga del derrape, segundos de rebufo, truco en el aire y último golpe con el suelo.
+			"drift": 0.0, "slide": 0.0, "draft": 0.0, "trick": false, "trick_cd": 0.0, "impact": 0.0,
 			"safe": at, "safe_heading": 0.0, "finish": 0.0, "taken": {}, "used": {},
 		}
 		r.brain = Pilot.begin(r, difficulty, race_seed * 31 + i)
@@ -92,7 +105,7 @@ static func routes(r: Dictionary) -> Array:
 static func route(r: Dictionary) -> String:
 	if r.hop > 0:
 		return "leaf"
-	return r.mode if r.mode != "" else Map.ZONE_ROUTE[Map.zone(r.pos)]
+	return r.mode if r.mode != "" else Map.ZONE_ROUTE[Map.zone(r.pos, r.y)]
 
 
 # Si se puede pisar esa zona. Bajo tierra se atraviesan los muros.
@@ -109,7 +122,7 @@ static func can_wire(r: Dictionary) -> bool:
 
 
 func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
-	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd"]:
+	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd"]:
 		r[key] = maxf(0.0, r[key] - TICK)
 	r.steer = move_toward(r.steer, order.steer, 10.0 * TICK)
 	if r.stage < 2:
@@ -118,6 +131,7 @@ func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
 		_act(i, r, order)
 		if order.get("attack", false):
 			Combat.attack(self, i)
+	_draft(i, r)
 	if r.mode == "wire":
 		_ride(i, r)
 	else:
@@ -180,6 +194,52 @@ func _act(i: int, r: Dictionary, order: Dictionary) -> void:
 	if order.get("jump", false) and r.mode == "" and not r.airborne:
 		r.vertical = 11.0
 		r.airborne = true
+		_event("jump", i)
+	elif order.get("jump", false) and r.mode == "" and not r.trick and r.trick_cd == 0.0 and r.y > Map.probe(r.pos, false, r.y).y + 0.8:
+		# Segundo toque en el aire: pirueta. El premio llega al caer bien.
+		r.trick = true
+		r.trick_cd = TRICK_COOLDOWN
+		_event("trick", i)
+
+
+# A la espalda de un rival se gana velocidad tras aguantar un momento.
+func _draft(i: int, r: Dictionary) -> void:
+	var sheltered := false
+	if r.mode != "dig" and r.speed > 15.0 and r.stun == 0.0:
+		var ahead := Map.direction(r.heading)
+		for other in racers:
+			var to: Vector2 = other.pos - r.pos
+			var depth := to.dot(ahead)
+			if depth > DRAFT.x and depth < DRAFT.y and absf(to.cross(ahead)) < DRAFT_LANE and absf(other.y - r.y) < 3.0 \
+					and other.finish == 0.0 and other.speed > 15.0 and other.mode != "dig":
+				sheltered = true
+				break
+	var before: float = r.draft
+	r.draft = minf(DRAFT_TIME + 0.4, r.draft + TICK) if sheltered else maxf(0.0, r.draft - 2.0 * TICK)
+	if before < DRAFT_TIME and r.draft >= DRAFT_TIME:
+		_event("draft", i)
+
+
+# Frenar girando con el acelerador puesto cruza al corredor. Al soltar, la carga
+# acumulada se convierte en un miniturbo. Devuelve si sigue derrapando.
+func _slide(i: int, r: Dictionary, order: Dictionary) -> bool:
+	var held: bool = order.get("dive", false) and order.throttle > 0.2 and r.mode == "" and not r.airborne and r.stun == 0.0 and r.speed > DRIFT_SPEED * 0.7
+	if held and r.drift == 0.0 and absf(order.steer) > 0.3 and r.speed > DRIFT_SPEED:
+		r.drift = signf(order.steer)
+		r.slide = 0.0
+		_event("drift", i)
+	if r.drift == 0.0:
+		return false
+	if held:
+		r.slide = minf(1.6, r.slide + TICK * (DRIFT_CHARGE[0] + DRIFT_CHARGE[1] * maxf(0.0, r.steer * r.drift)))
+		return true
+	var level := int(r.slide >= DRIFT_LEVELS[0]) + int(r.slide >= DRIFT_LEVELS[1])
+	if level > 0 and not r.airborne and r.stun == 0.0 and r.mode == "":
+		r.boost = maxf(r.boost, DRIFT_BOOST[level - 1])
+		_event("turbo", i, str(level))
+	r.drift = 0.0
+	r.slide = 0.0
+	return false
 
 
 func _surface(r: Dictionary) -> void:
@@ -206,19 +266,26 @@ func _ride(_i: int, r: Dictionary) -> void:
 	r.pos = next
 	r.y = move_toward(r.y, at.y, 46.0 * TICK)
 	r.breath = minf(1.0, r.breath + TICK / 7.0)
+	r.drift = 0.0
+	r.slide = 0.0
 	if r.along <= 0.0 or r.along >= total:
 		_leave_wire(r)
 
 
 func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
-	var here := Map.probe(r.pos)
+	var here := Map.probe(r.pos, false, r.y)
 	var medium: String = "leaf" if r.hop > 0 else (r.mode if r.mode != "" else Map.ZONE_ROUTE[int(here.x)])
 	var axis := float(order.get("rise", false)) - float(order.get("dive", false))
 	# Entre copas se corrige más el rumbo.
 	var turn := TURN * (1.3 if order.throttle < 0.3 or r.hop > 0 else 1.0) * (0.0 if r.stun > 0.0 else 1.0)
 	# A poca velocidad también se puede girar para salir de un rincón.
-	r.heading = wrapf(r.heading + r.steer * turn * TICK, -PI, PI)
+	var sliding := _slide(i, r, order)
+	r.heading = wrapf(r.heading + (r.drift * 0.6 + r.steer * 0.8 if sliding else r.steer) * turn * TICK, -PI, PI)
 	var goal: float = (22.0 + r.stage * 1.5) * PACE.get(medium, 1.0) * order.throttle
+	if sliding:
+		goal *= 0.95
+	if r.draft >= DRAFT_TIME:
+		goal += DRAFT_SPEED
 	if r.boost > 0.0:
 		goal += 7.0
 	if r.stun > 0.0:
@@ -228,7 +295,7 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 		goal = minf(goal, 11.0)
 	r.speed = move_toward(r.speed, goal, (33.0 if r.boost > 0.0 or r.stun > 0.0 else 17.0) * TICK)
 	_walk(i, r)
-	var spot := Map.probe(r.pos)
+	var spot := Map.probe(r.pos, false, r.y)
 	var ground := spot.y
 	match r.mode:
 		"dig":
@@ -261,12 +328,21 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 				r.vertical = maxf(-30.0, r.vertical - GRAVITY * TICK)
 				var before: float = r.y
 				r.y += r.vertical * TICK
-				if r.vertical < 0.0:
+				# También cuenta llegar arriba con el impulso casi agotado.
+				if r.vertical < 4.0:
 					_perch(i, r, before)
 				if r.y <= ground:
 					r.y = ground
+					r.impact = -r.vertical
 					r.vertical = 0.0
 					r.airborne = false
+					if r.impact > 7.0:
+						_event("land", i)
+					if r.trick:
+						r.trick = false
+						if allowed(r, int(spot.x)):
+							r.boost = maxf(r.boost, 0.7)
+							_event("stick", i)
 					if not allowed(r, int(spot.x)):
 						_rescue(i, r, int(spot.x))
 						return
@@ -274,6 +350,9 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 				# Un borde lanza al corredor en vez de pegarlo al suelo de abajo.
 				r.airborne = true
 				r.vertical = 0.0
+			elif ground - r.y > 1.2:
+				# Un escalón alto, como el estribo de un viaducto, se trepa en unos fotogramas.
+				r.y += minf(ground - r.y, 26.0 * TICK)
 			else:
 				r.y = ground
 	if r.mode != "" or not r.airborne:
@@ -301,7 +380,8 @@ func _perch(i: int, r: Dictionary, before: float) -> void:
 	for grove in Map.canopies():
 		for k in grove.spots.size():
 			var top: Vector3 = grove.spots[k]
-			if k == r.perch or before < top.y or r.y > top.y or Vector2(top.x, top.z).distance_to(r.pos) > Map.CANOPY_REACH:
+			var skims: bool = r.y >= top.y and r.y < top.y + 0.9
+			if k == r.perch or not skims and (before < top.y or r.y > top.y) or Vector2(top.x, top.z).distance_to(r.pos) > Map.CANOPY_REACH:
 				continue
 			r.y = top.y
 			r.hop += 1
@@ -326,7 +406,7 @@ func _walk(i: int, r: Dictionary) -> void:
 	for angle in [0.0, 0.3, -0.3, 0.65, -0.65, 1.05, -1.05, 1.5, -1.5]:
 		var next: Vector2 = r.pos + Map.direction(r.heading + angle) * step * cos(angle)
 		next = next.clamp(Map.BOUNDS.position, Map.BOUNDS.end)
-		var spot := Map.probe(next)
+		var spot := Map.probe(next, false, r.y)
 		var open: bool = allowed(r, int(spot.x))
 		if flying:
 			# En el aire solo estorba la roca que queda más alta que el corredor.
@@ -371,6 +451,9 @@ func _rescue(i: int, r: Dictionary, zone: int) -> void:
 	r.hop = 0
 	r.perch = -1
 	r.boost = 0.0
+	r.trick = false
+	r.drift = 0.0
+	r.slide = 0.0
 	r.breath = 1.0
 	r.stun = RESCUE
 	r.guard = RESCUE + 1.0

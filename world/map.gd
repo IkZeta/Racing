@@ -8,13 +8,15 @@ const Affinity = preload("res://affinities.gd")
 
 enum { LAND, WATER, LAVA, WIND, WALL }
 const START := Vector2(0, 20)
-const GOAL := Vector2(0, 880)
+const GOAL := Vector2(0, 1500)
+# Mirador del centro de la isla: fin de la primera mitad y nudo de todas las rutas.
+const MIRADOR := Vector2(0, 880)
 const GOAL_RADIUS := 15.0
-const BOUNDS := Rect2(-440, -120, 930, 1130)
+const BOUNDS := Rect2(-440, -120, 930, 1760)
 # Rejilla del terreno. Fuera solo hay mar.
 const CELL := 4.0
 const COLS := 212
-const ROWS := 268
+const ROWS := 424
 const ORIGIN := Vector2(-400, -88)
 const SEA_Y := -1.2
 const RIVER_HALF := 15.0
@@ -47,22 +49,28 @@ const RIVERS := [
 	[12.0, [Vector2(58, 776), Vector2(20, 764), Vector2(-60, 745), Vector2(-120, 728), Vector2(-180, 700)]],
 	[6.5, [Vector2(16, 318), Vector2(45, 323), Vector2(96, 328)]],
 	[6.5, [Vector2(-138, 318), Vector2(-165, 316), Vector2(-206, 308)]],
+	# Río del cabo norte: nace junto a la meta y desemboca en la bahía.
+	[12.0, [Vector2(6, 1462), Vector2(-30, 1448), Vector2(-66, 1412), Vector2(-92, 1345), Vector2(-70, 1278), Vector2(-74, 1196)]],
 ]
 # Coladas: del volcán al mar y hacia el río, y otra de la grieta del nordeste. Donde
 # tocan el agua queda una costra de basalto que cualquiera puede pisar.
 const LAVAS := [
 	[13.0, [Vector2(196, -80), Vector2(165, 50), Vector2(128, 145), Vector2(150, 225), Vector2(212, 272), Vector2(222, 312), Vector2(190, 385), Vector2(140, 440), Vector2(76, 438)]],
 	[12.0, [Vector2(282, 652), Vector2(228, 722), Vector2(150, 740), Vector2(60, 692), Vector2(-20, 672), Vector2(-92, 616)]],
+	# Grieta de la bahía: atajo de fuego por la orilla de levante.
+	[12.0, [Vector2(44, 1024), Vector2(60, 1090), Vector2(50, 1160), Vector2(38, 1212)]],
 ]
 const CANYONS := [
 	[Vector2(-10, 222), Vector2(-62, 282), Vector2(-38, 335), Vector2(-68, 398)],
 	[Vector2(98, 512), Vector2(130, 560), Vector2(92, 618), Vector2(120, 672)],
+	[Vector2(2, 1284), Vector2(-14, 1322), Vector2(24, 1362), Vector2(2, 1402), Vector2(16, 1436)],
 ]
 const CABLES := [
 	[Vector2(45, 70), Vector2(150, 130), Vector2(165, 270), Vector2(70, 380), Vector2(-20, 420)],
 	[Vector2(-60, 468), Vector2(12, 590), Vector2(-34, 720), Vector2(14, 815)],
 	[Vector2(175, 482), Vector2(262, 505), Vector2(278, 610), Vector2(240, 760), Vector2(95, 862)],
 	[Vector2(-50, 58), Vector2(-205, 88), Vector2(-298, 235), Vector2(-298, 395), Vector2(-152, 478)],
+	[Vector2(28, 996), Vector2(104, 1052), Vector2(126, 1146), Vector2(76, 1222), Vector2(14, 1258)],
 ]
 # Contorno de la isla, en sentido horario desde la playa de la salida.
 const COAST := [
@@ -70,7 +78,9 @@ const COAST := [
 	Vector2(-262, 122), Vector2(-296, 190), Vector2(-338, 240), Vector2(-376, 268), Vector2(-370, 318), Vector2(-326, 352), Vector2(-322, 430),
 	Vector2(-352, 505), Vector2(-388, 590), Vector2(-384, 700), Vector2(-346, 800), Vector2(-262, 846), Vector2(-176, 850),
 	# Ensenada de la cornisa: el mar llega al pie de la carretera antes de la meta.
-	Vector2(-104, 812), Vector2(-44, 800), Vector2(-19, 818), Vector2(-20, 846), Vector2(-52, 880), Vector2(-74, 920), Vector2(-28, 968), Vector2(66, 958), Vector2(140, 906), Vector2(236, 872), Vector2(300, 800), Vector2(372, 718), Vector2(366, 590),
+	Vector2(-104, 812), Vector2(-44, 800), Vector2(-19, 818), Vector2(-20, 846), Vector2(-52, 880), Vector2(-74, 920),
+	# Istmo, bahía de los Veleros (abierta al oeste) y cabo norte.
+	Vector2(-46, 975), Vector2(-12, 1012), Vector2(6, 1050), Vector2(4, 1110), Vector2(8, 1160), Vector2(-14, 1206), Vector2(-52, 1226), Vector2(-104, 1232), Vector2(-150, 1262), Vector2(-172, 1330), Vector2(-160, 1420), Vector2(-122, 1500), Vector2(-60, 1556), Vector2(20, 1570), Vector2(104, 1548), Vector2(172, 1480), Vector2(204, 1390), Vector2(222, 1290), Vector2(248, 1200), Vector2(240, 1100), Vector2(196, 1016), Vector2(136, 966), Vector2(108, 934), Vector2(140, 906), Vector2(236, 872), Vector2(300, 800), Vector2(372, 718), Vector2(366, 590),
 	Vector2(322, 512), Vector2(338, 420), Vector2(408, 356), Vector2(434, 250), Vector2(404, 140), Vector2(330, 92), Vector2(262, 44),
 	Vector2(212, 4), Vector2(150, -18), Vector2(74, -52),
 ]
@@ -89,6 +99,9 @@ const PEAKS := [
 	[Vector2(-120, 455), Vector2(12, 14), 15.0, [[Vector2(-120, 455), 5.0, 14.0]]],
 	[Vector2(-78, 491), Vector2(12, 14), 14.0, [[Vector2(-78, 491), 8.0, 14.0]]],
 	[Vector2(-292, 178), Vector2(17, 21), 8.0, [[Vector2(-292, 178), 8.0, 20.0]]],
+	# Cabo norte: el Colmillo, dentro de la última curva, y la sierra de levante.
+	[Vector2(8, 1360), Vector2(48, 60), 15.0, [[Vector2(-10, 1350), 48.0, 40.0], [Vector2(24, 1378), 62.0, 44.0]]],
+	[Vector2(180, 1330), Vector2(26, 62), 13.0, [[Vector2(182, 1318), 40.0, 40.0], [Vector2(176, 1362), 26.0, 32.0]]],
 ]
 # Puentes de piedra: cualquiera cruza por ellos el río o la lava.
 const CAUSEWAYS := [
@@ -102,14 +115,17 @@ const CAUSEWAYS := [
 ]
 
 # Carretera de todos: cruza el río, los torrentes y la colada por viaductos.
-const HIGHWAY := [Vector2(0, 20), Vector2(38, 120), Vector2(20, 225), Vector2(45, 300), Vector2(20, 400), Vector2(-70, 440), Vector2(-125, 505), Vector2(-70, 580), Vector2(0, 625), Vector2(45, 725), Vector2(10, 805), Vector2(0, 880)]
+const HIGHWAY := [Vector2(0, 20), Vector2(38, 120), Vector2(20, 225), Vector2(45, 300), Vector2(20, 400), Vector2(-70, 440), Vector2(-125, 505), Vector2(-70, 580), Vector2(0, 625), Vector2(45, 725), Vector2(10, 805), MIRADOR,
+	# Bajada al istmo, viaducto sobre la bahía y vuelta al Colmillo hasta la meta.
+	Vector2(20, 975), Vector2(-30, 1040), Vector2(-80, 1110), Vector2(-62, 1195), Vector2(0, 1250), Vector2(70, 1285), Vector2(105, 1355), Vector2(70, 1435), GOAL]
 const TRAILS := [
 	[Vector2(0, 20), Vector2(-68, 63), Vector2(-150, 105), Vector2(-246, 270), Vector2(-292, 400), Vector2(-282, 486), Vector2(-196, 494), Vector2(-125, 505)],
 	[Vector2(45, 300), Vector2(68, 305), Vector2(122, 325), Vector2(150, 345), Vector2(158, 392), Vector2(182, 440), Vector2(185, 475)],
-	[Vector2(185, 475), Vector2(232, 520), Vector2(222, 600), Vector2(214, 690), Vector2(182, 768), Vector2(105, 805), Vector2(0, 880)],
+	[Vector2(185, 475), Vector2(232, 520), Vector2(222, 600), Vector2(214, 690), Vector2(182, 768), Vector2(105, 805), MIRADOR],
 	[Vector2(20, 400), Vector2(14, 446), Vector2(94, 498), Vector2(185, 475)],
 	[Vector2(222, 600), Vector2(160, 672), Vector2(122, 696), Vector2(92, 758), Vector2(105, 805)],
 	[Vector2(94, 498), Vector2(52, 526), Vector2(26, 572), Vector2(0, 625)],
+	[Vector2(20, 975), Vector2(108, 1002), Vector2(172, 1090), Vector2(158, 1200), Vector2(70, 1285)],
 ]
 # Tramos de la isla: tipo y trazado. Los extremos son nudos. En cada nudo se puede
 # cambiar de elemento, y todos los de la carretera sirven a las doce especies.
@@ -127,16 +143,16 @@ const LEGS := [
 	["land", [Vector2(-70, 580), Vector2(0, 625)]],
 	["land", [Vector2(0, 625), Vector2(45, 725)]],
 	["land", [Vector2(45, 725), Vector2(10, 805)]],
-	["land", [Vector2(10, 805), Vector2(0, 880)]],
+	["land", [Vector2(10, 805), MIRADOR]],
 	["land", TRAILS[0]],
 	["land", TRAILS[1]],
 	["land", TRAILS[2]],
 	["land", TRAILS[3]],
 	["land", TRAILS[5]],
 	["land", [Vector2(150, 345), Vector2(158, 392), Vector2(182, 440), Vector2(185, 475)]],
-	["land", [Vector2(105, 805), Vector2(0, 880)]],
+	["land", [Vector2(105, 805), MIRADOR]],
 	["land", [Vector2(94, 498), Vector2(185, 475)]],
-	["land", [Vector2(120, 678), Vector2(122, 696), Vector2(92, 758), Vector2(105, 805), Vector2(0, 880)]],
+	["land", [Vector2(120, 678), Vector2(122, 696), Vector2(92, 758), Vector2(105, 805), MIRADOR]],
 	["water", [Vector2(0, 20), Vector2(-62, 124), Vector2(10, 182), Vector2(38, 214), Vector2(20, 225)]],
 	["water", [Vector2(20, 225), Vector2(62, 252), Vector2(84, 300), Vector2(97, 350), Vector2(82, 425), Vector2(20, 400)]],
 	["water", [Vector2(20, 225), Vector2(62, 252), Vector2(84, 300), Vector2(97, 350), Vector2(82, 425), Vector2(30, 500), Vector2(-40, 560), Vector2(-70, 580)]],
@@ -154,22 +170,38 @@ const LEGS := [
 	["leaf", [Vector2(-70, 440), Vector2(-55, 472), Vector2(-51, 494), Vector2(-50, 515), Vector2(-54, 534), Vector2(-62, 552), Vector2(-70, 580)]],
 	["leaf", [Vector2(0, 625), Vector2(13, 642), Vector2(21, 661), Vector2(27, 680), Vector2(32, 699), Vector2(37, 717), Vector2(40, 735), Vector2(35, 752), Vector2(26, 768), Vector2(17, 785), Vector2(10, 805)]],
 	["wire", [Vector2(0, 20), Vector2(45, 70), Vector2(-20, 420), Vector2(-70, 440)]],
-	["wire", [Vector2(-70, 440), Vector2(-60, 468), Vector2(14, 815), Vector2(0, 880)]],
-	["wire", [Vector2(185, 475), Vector2(175, 482), Vector2(95, 862), Vector2(0, 880)]],
+	["wire", [Vector2(-70, 440), Vector2(-60, 468), Vector2(14, 815), MIRADOR]],
+	["wire", [Vector2(185, 475), Vector2(175, 482), Vector2(95, 862), MIRADOR]],
 	["wire", [Vector2(0, 20), Vector2(-50, 58), Vector2(-152, 478), Vector2(-125, 505)]],
 	["air", [Vector2(0, 20), Vector2(-25, 190), Vector2(-60, 308), Vector2(-70, 440)]],
 	["air", [Vector2(20, 400), Vector2(60, 520), Vector2(72, 590), Vector2(45, 725)]],
 	["air", [Vector2(-70, 440), Vector2(-20, 560), Vector2(0, 625)]],
 	["dig", [Vector2(20, 225), Vector2(-28, 285), Vector2(-72, 390), Vector2(-70, 440)]],
 	["dig", [Vector2(94, 498), Vector2(112, 590), Vector2(120, 678)]],
+	# Segunda mitad: del mirador al istmo, la bahía y el Colmillo.
+	["land", [MIRADOR, Vector2(20, 975)]],
+	["land", [Vector2(20, 975), Vector2(-30, 1040), Vector2(-80, 1110), Vector2(-62, 1195), Vector2(0, 1250)]],
+	["land", [Vector2(0, 1250), Vector2(70, 1285)]],
+	["land", [Vector2(70, 1285), Vector2(105, 1355)]],
+	["land", [Vector2(105, 1355), Vector2(70, 1435), GOAL]],
+	["land", TRAILS[6]],
+	["water", [Vector2(20, 975), Vector2(-14, 1040), Vector2(-46, 1110), Vector2(-32, 1180), Vector2(0, 1250)]],
+	["water", [Vector2(0, 1250), Vector2(-66, 1272), Vector2(-91, 1345), Vector2(-66, 1412), Vector2(-28, 1449), GOAL]],
+	["lava", [Vector2(20, 975), Vector2(45, 1030), Vector2(59, 1092), Vector2(50, 1160), Vector2(36, 1212), Vector2(0, 1250)]],
+	["wind", [Vector2(0, 1250), Vector2(2, 1284), Vector2(-13, 1322), Vector2(22, 1362), Vector2(3, 1402), Vector2(16, 1436), GOAL]],
+	["wire", [Vector2(20, 975), Vector2(28, 996), Vector2(14, 1258), Vector2(0, 1250)]],
+	["air", [Vector2(0, 1250), Vector2(4, 1300), Vector2(10, 1366), GOAL]],
+	["air", [MIRADOR, Vector2(30, 960), Vector2(26, 1110), Vector2(0, 1250)]],
+	["dig", [Vector2(0, 1250), Vector2(-12, 1310), Vector2(26, 1425), GOAL]],
+	["leaf", [Vector2(105, 1355), Vector2(99, 1374), Vector2(92, 1393), Vector2(84, 1412), Vector2(74, 1429), Vector2(60, 1443), Vector2(46, 1456), Vector2(32, 1469), Vector2(18, 1482), GOAL]],
 ]
 
 static var _rivers := RIVERS.map(func(item): return smooth(item[1]))
 static var _lavas := LAVAS.map(func(item): return smooth(item[1]))
-static var _canyons := [smooth(CANYONS[0]), smooth(CANYONS[1])]
+static var _canyons := CANYONS.map(func(line): return smooth(line))
 static var _coast := smooth(COAST + [COAST[0]])
 # La explanación sigue detrás de la parrilla y más allá de la meta.
-static var _road := PackedVector2Array([Vector2(0, -8)]) + highway() + PackedVector2Array([Vector2(0, 910)])
+static var _road := PackedVector2Array([Vector2(0, -8)]) + highway() + PackedVector2Array([GOAL + Vector2(0, 30)])
 static var _trails := TRAILS.map(func(line): return PackedVector2Array(line))
 static var _spans := []
 static var _wires := []
@@ -217,7 +249,8 @@ static func spans() -> Array:
 		var open := false
 		for s in range(0, int(length_of(_road)), 2):
 			var p := along(_road, s)
-			var over := false
+			# También sobre el mar: el viaducto de la bahía.
+			var over := not Geometry2D.is_point_in_polygon(p, _coast) or line_distance(_coast, p) < 7.0
 			for k in RIVERS.size() + LAVAS.size():
 				var i := k - RIVERS.size()
 				var line: PackedVector2Array = _rivers[k] if i < 0 else _lavas[i]
@@ -294,19 +327,19 @@ static func deck(index: int) -> float:
 	return _decks[index]
 
 
-# De la playa a la meseta central y de allí al mirador de la meta.
+# De la playa a la meseta central y al mirador. Después baja a la bahía y sube a la meta.
 static func ramp(north: float) -> float:
-	return 2.0 + 13.0 * smoothstep(75.0, 405.0, north) + 12.0 * smoothstep(530.0, 830.0, north)
+	return 2.0 + 13.0 * smoothstep(75.0, 405.0, north) + 12.0 * smoothstep(530.0, 830.0, north) - 21.0 * smoothstep(893.0, 1035.0, north) + 25.0 * smoothstep(1225.0, 1455.0, north)
 
 
 # Superficie del río, el torrente y la lava. Baja hasta el mar en la desembocadura.
 static func level(north: float) -> float:
-	return lerpf(SEA_Y, ramp(north) - 0.6, smoothstep(-22.0, 100.0, north))
+	return lerpf(SEA_Y, ramp(north) - 0.6, smoothstep(-22.0, 100.0, north) * (1.0 - smoothstep(900.0, 960.0, north) + smoothstep(1222.0, 1300.0, north)))
 
 
 # Rasante de la carretera: cambios de pendiente y un lomo en cada viaducto.
 static func grade(s: float, north: float) -> float:
-	var free := smoothstep(35.0, 120.0, north) * (1.0 - smoothstep(780.0, 855.0, north))
+	var free := smoothstep(35.0, 120.0, north) * (1.0 - smoothstep(780.0, 855.0, north) + smoothstep(1240.0, 1300.0, north)) * (1.0 - smoothstep(GOAL.y - 110.0, GOAL.y - 35.0, north))
 	var hump := 0.0
 	for span in _spans:
 		hump = maxf(hump, 1.0 - smoothstep(0.0, 46.0, maxf(span[0] - s, s - span[1])))
@@ -314,13 +347,14 @@ static func grade(s: float, north: float) -> float:
 
 
 # Distancia a la orilla más próxima de una red y cota de su superficie.
-static func _flow(network: Array, lines: Array, p: Vector2) -> Vector2:
+static func _flow(network: Array, lines: Array, p: Vector2, molten := false) -> Vector2:
 	var best := Vector2(999.0, 0.0)
 	for i in lines.size():
 		var near := nearest(lines[i], p)
 		if near.x - network[i][0] < best.x:
 			best = Vector2(near.x - network[i][0], near.z)
-	return Vector2(best.x, level(best.y))
+	# La grieta de la bahía queda en alto. El agua del norte baja hasta el mar.
+	return Vector2(best.x, ramp(best.y) - 0.6 if molten and best.y > MIRADOR.y else level(best.y))
 
 
 # Cumbres del macizo i en p, con aristas y cárcavas. edge vale 0 en el pie.
@@ -355,19 +389,19 @@ static func _survey(p: Vector2) -> PackedFloat32Array:
 	# Las cascadas caen en una poza.
 	for i in [3, 4]:
 		water.x = minf(water.x, p.distance_to(RIVERS[i][1][0]) - 11.0)
-	var fire := _flow(LAVAS, _lavas, p)
+	var fire := _flow(LAVAS, _lavas, p, true)
 	# La colada se apaga antes del agua y deja un paso de basalto.
 	fire.x = maxf(fire.x, 7.0 - water.x)
 	var channel := minf(water.x, fire.x)
 	var fluid := water.y if water.x < fire.x else fire.y
 	var way := nearest(_road, p)
-	var gorge := minf(line_distance(_canyons[0], p), line_distance(_canyons[1], p)) - WIND_HALF
+	var gorge: float = _canyons.map(func(line): return line_distance(line, p)).min() - WIND_HALF
 
 	# Colinas, más suaves junto a las rutas de tierra y en las explanadas.
 	var trail := 999.0
 	for line in _trails:
 		trail = minf(trail, line_distance(line, p))
-	var calm := smoothstep(22.0, 75.0, p.distance_to(START)) * smoothstep(20.0, 70.0, p.distance_to(GOAL))
+	var calm := smoothstep(22.0, 75.0, p.distance_to(START)) * smoothstep(20.0, 70.0, minf(p.distance_to(GOAL), p.distance_to(MIRADOR)))
 	calm *= smoothstep(30.0, 90.0, p.distance_to(Vector2(-30, 470))) * smoothstep(0.0, 34.0, gorge)
 	calm *= lerpf(0.34, 1.0, smoothstep(6.0, 30.0, trail))
 	var ground := ramp(p.y) + calm * (9.5 * _hills.get_noise_2d(p.x, p.y) + 3.4 * _hills.get_noise_2d(p.x * 2.7 + 900.0, p.y * 2.7))
@@ -382,7 +416,7 @@ static func _survey(p: Vector2) -> PackedFloat32Array:
 		var r: float = ((p - peak[0]) / peak[1]).length()
 		if r > 1.6:
 			continue
-		r += 0.10 * maxf(0.0, _hills.get_noise_2d(p.x * 3.0, p.y * 3.0 + 400.0)) * float(i < 6)
+		r += 0.10 * maxf(0.0, _hills.get_noise_2d(p.x * 3.0, p.y * 3.0 + 400.0)) * float(i < 6 or i > 8)
 		rock = minf(rock, (r - 1.0) * minf(peak[1].x, peak[1].y))
 		if r < 1.0:
 			relief = maxf(relief, _massif(i, p, 1.0 - r))
@@ -464,8 +498,9 @@ static func _pick(field: PackedFloat32Array, i: int, u: float, v: float) -> floa
 	return field[b + 1] + (1.0 - u) * (field[b] - field[b + 1]) + (1.0 - v) * (field[i + 1] - field[b + 1])
 
 
-# Zona y altura del suelo. raw da el terreno sin agua, puentes ni calzada.
-static func probe(p: Vector2, raw := false) -> Vector2:
+# Zona y altura del suelo. raw da el terreno sin agua, puentes ni calzada. Con la
+# altura del corredor, quien nada bajo un viaducto sigue en el agua y no salta al tablero.
+static func probe(p: Vector2, raw := false, from := INF) -> Vector2:
 	if _floor.is_empty():
 		_survey_all()
 	var gx := (p.x - ORIGIN.x) / CELL
@@ -481,7 +516,9 @@ static func probe(p: Vector2, raw := false) -> Vector2:
 	var hot := _pick(_hot, i, u, v)
 	if not raw:
 		if _pick(_firm, i, u, v) < 0.0:
-			return Vector2(LAND, _pick(_roadway, i, u, v))
+			var road := _pick(_roadway, i, u, v)
+			if from > road - 3.0 or wet > 0.0 and hot > 0.0:
+				return Vector2(LAND, road)
 		if wet < 5.0 or hot < 5.0:
 			var bridge := bridge_at(p)
 			if bridge >= 0:
@@ -524,8 +561,8 @@ static func tunnel(p: Vector2) -> float:
 	return minf(ramp(p.y), probe(p).y) - 2.6
 
 
-static func zone(p: Vector2) -> int:
-	return int(probe(p).x)
+static func zone(p: Vector2, from := INF) -> int:
+	return int(probe(p, false, from).x)
 
 
 # El asfalto redondea 12 m alrededor de cada esquina de la carretera.

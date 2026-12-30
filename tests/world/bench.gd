@@ -55,7 +55,7 @@ func _races(level: int, count: int) -> void:
 	var ticks := 0
 	for n in count:
 		var sim := Sim.new(n, level, n + 1)
-		while sim.elapsed < 90.0 and sim.racers.any(func(r): return r.finish == 0.0):
+		while sim.elapsed < 150.0 and sim.racers.any(func(r): return r.finish == 0.0):
 			sim.step()
 			ticks += 1
 		var times := sim.racers.map(func(r): return r.finish)
@@ -101,7 +101,7 @@ func _paint(path: String) -> void:
 	for meter in ceili(Map.length_of(route)):
 		mark.call(Map.along(route, meter), 5, Color("2b3c58"))
 	for item in Map.items():
-		mark.call(item.at, 4, {"orb": Color.YELLOW, "pad": Color.CYAN, "rock": Color.BLACK, "ring": Color.MAGENTA}[item.kind])
+		mark.call(item.at, 4, {"orb": Color.YELLOW, "pad": Color.CYAN, "rock": Color.BLACK, "ring": Color.MAGENTA, "spring": Color.HOT_PINK}[item.kind])
 	for item in Map.solids():
 		mark.call(item.at, 8, {"house": Color("e8623f"), "mill": Color.WHITE, "lighthouse": Color("d9152b")}[item.kind])
 	image.save_png(path)
