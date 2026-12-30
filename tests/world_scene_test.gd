@@ -133,6 +133,15 @@ func run() -> void:
 		game.clock += 1.0 / 60
 		game.update_view(1.0 / 60)
 	await capture("evolucion")
+	check(game.surge.shell.visible and not game.surge.sparks.visible, "esfera al evolucionar")
+	for i in 24:
+		game.clock += 1.0 / 60
+		game.update_view(1.0 / 60)
+	check(game.surge.sparks.visible, "la esfera estalla")
+	await capture("estallido")
+	for i in 50:
+		game.update_view(1.0 / 60)
+	check(not game.surge.shell.visible and not game.surge.sparks.visible, "la evolución termina sola")
 	await view(3, "plaza", Vector2(-62, 436), -1.0, {})
 	check(not game.scenery._tunnel.visible, "sin galería fuera del túnel")
 	await view(9, "meta", Vector2(20, 800), -0.25, {"stage": 2})

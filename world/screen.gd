@@ -3,6 +3,7 @@ extends "res://hud.gd"
 const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
 const Combat = preload("res://world/combat.gd")
+const Surge = preload("res://world/surge.gd")
 const DETOUR := 130.0
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "leaf", "land"]
 
@@ -106,8 +107,10 @@ func world_dashboard():
 	var p: Dictionary = sim.racers[0]
 	if game.settings.values.lines and (game.rush_mix > 0.02 or game.impulse_age < 0.42):
 		wind_lines()
-	if game.evolution_age < 0.78 and game.settings.values.lines and p.incoming.is_empty():
-		evolution(p)
+	if game.evolution_age < Surge.SECONDS and game.settings.values.lines:
+		_gloom(Surge.gloom(game.evolution_age))
+	if game.evolution_age > Surge.BREAK and game.evolution_age < Surge.BREAK + 0.45 and game.settings.values.lines:
+		_burst((game.evolution_age - Surge.BREAK) / 0.45, p)
 	if game.phase == "racing":
 		_detour(p)
 	identity(p)
@@ -140,6 +143,36 @@ func world_dashboard():
 		center(640, 168, game.message, 27, WHITE, SPEED, 8)
 	elif wire:
 		center(640, 168, key_of("dash") + "   /   SUBIR AL CABLE", 22, SUN, SPEED, 7)
+
+
+# Noche violeta que se cierra desde los bordes mientras se evoluciona.
+func _gloom(power: float):
+	if power <= 0.01:
+		return
+	var middle := Vector2(640, 380)
+	var dark := Color("1c0a4a")
+	for k in 40:
+		var a := TAU * k / 40.0
+		var b := TAU * (k + 1) / 40.0
+		var ring := []
+		for reach in [120.0, 420.0, 860.0]:
+			ring.append([middle + Vector2.from_angle(a) * reach, middle + Vector2.from_angle(b) * reach])
+		for n in 2:
+			var inner := Color(dark, [0.12, 0.62][n] * power)
+			var outer := Color(dark, [0.62, 0.86][n] * power)
+			draw_polygon([ring[n][0], ring[n][1], ring[n + 1][1], ring[n + 1][0]], [inner, inner, outer, outer])
+
+
+# Onda que sale del corredor al romperse la esfera.
+func _burst(u: float, p):
+	var at: Vector2 = game.camera.unproject_position(hero_node().position + Vector3.UP)
+	var tint: Color = COLORS[p.character].lerp(WHITE, 0.35)
+	var radius := 90.0 + 560.0 * sqrt(u)
+	draw_arc(at, radius, 0.0, TAU, 80, Color(tint, 0.4 * (1.0 - u)), 34.0 * (1.0 - u) + 2.0, true)
+	draw_arc(at, radius, 0.0, TAU, 80, Color(WHITE, 0.85 * (1.0 - u)), 3.0, true)
+	for k in 26:
+		var ray := Vector2.from_angle(k * 2.4)
+		draw_line(at + ray * radius * 0.45, at + ray * radius * (0.75 + 0.12 * sin(k * 5.0)), Color(tint, 0.6 * (1.0 - u)), 3.0, true)
 
 
 # Rival al que apunta Ráfaga.

@@ -4,6 +4,7 @@ const Race = preload("res://race.gd")
 const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
 const Scenery = preload("res://world/scenery.gd")
+const Surge = preload("res://world/surge.gd")
 const Screen = preload("res://world/screen.gd")
 const Runner = preload("res://runner.gd")
 const Wake = preload("res://travel_wake.gd")
@@ -17,6 +18,8 @@ const VIEW := 190.0
 
 var race := Sim.new()
 var scenery := Scenery.new()
+var surge := Surge.new()
+var drifting := 0.0
 var ui = Screen.new()
 var effects = Effects.new()
 var controls = Controls.new()
@@ -76,6 +79,7 @@ func _ready() -> void:
 		add_child(wake)
 		wakes.append(wake)
 		shadows.append(_shadow())
+	add_child(surge)
 	add_child(effects)
 	# Solo los sonidos y destellos: los objetos los dibuja scenery.gd.
 	effects.build(null, {"items": []}, RUNNER_SCALE)
@@ -466,6 +470,14 @@ func update_view(dt: float) -> void:
 			_sounds(r, style, route, dt)
 	effects.sync({"items": []}, clock, dt, phase)
 	scenery.refresh(hero, clock, dt)
+	surge.evolve(evolution_age, actors[hero.character].position, colors[0])
+	# Hojas sueltas a gran velocidad, y más entre las copas o los cerezos.
+	var pink := Scenery.Landscape.blossom(hero.pos)
+	var leafy := 0.0
+	if settings.values.trails and phase == "racing" and hero.mode in ["", "air"] and hero.speed > 8.0:
+		leafy = maxf(1.0 if hero.hop > 0 else 0.0, maxf(pink * 0.8, rush_mix * 0.5))
+	drifting = move_toward(drifting, leafy, dt * 2.0) if dt > 0.0 else leafy
+	surge.drift(drifting, actors[hero.character].position, hero.heading, hero.speed, clock, pink > 0.3 or hero.pos.y > 430.0)
 
 
 # Animación y estela para cada forma de moverse.

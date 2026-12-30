@@ -1,0 +1,138 @@
+extends Node3D
+# Presentación del corredor en el mundo: esfera agrietada al evolucionar, chispas del
+# estallido y hojas o pétalos arrastrados por la velocidad. No cambia la carrera.
+const Map = preload("res://world/map.gd")
+const SECONDS := 1.3
+const BREAK := 0.62
+const SPARKS := 44
+const LEAVES := 46
+
+const SHELL := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color = vec3(0.6, 0.4, 1.0);
+uniform float heat = 0.0;
+uniform float fade = 1.0;
+varying vec3 spot;
+vec3 cell(vec3 p) {
+	p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)), dot(p, vec3(113.5, 271.9, 124.6)));
+	return fract(sin(p) * 43758.5453);
+}
+void vertex() { spot = normalize(VERTEX) * 2.3; }
+void fragment() {
+	vec3 base = floor(spot);
+	float a = 9.0;
+	float b = 9.0;
+	for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+		vec3 n = base + vec3(float(x), float(y), float(z));
+		float d = distance(spot, n + cell(n));
+		if (d < a) { b = a; a = d; } else if (d < b) { b = d; }
+	}
+	float crack = 1.0 - smoothstep(0.02, 0.05 + 0.16 * heat, b - a);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
+	vec3 rock = mix(vec3(0.10, 0.04, 0.24), tint * 0.45, rim);
+	ALBEDO = mix(rock, mix(tint, vec3(1.0, 0.97, 0.86), 0.55), clamp(crack * (0.55 + heat) + rim * 0.35, 0.0, 1.0));
+	ALPHA = fade * mix(0.86, 1.0, crack);
+}
+"""
+
+var shell := MeshInstance3D.new()
+var sparks := MultiMeshInstance3D.new()
+var leaves := MultiMeshInstance3D.new()
+var _skin := ShaderMaterial.new()
+var _ways := PackedVector3Array()
+var _spots := PackedVector3Array()
+var _turns := PackedFloat32Array()
+var _rng := RandomNumberGenerator.new()
+
+
+func _init() -> void:
+	_rng.seed = 90
+	var ball := SphereMesh.new()
+	ball.radial_segments = 32
+	ball.rings = 16
+	_skin.shader = Shader.new()
+	_skin.shader.code = SHELL
+	ball.material = _skin
+	shell.mesh = ball
+	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shell.hide()
+	add_child(shell)
+	var shard := PrismMesh.new()
+	shard.size = Vector3(0.16, 0.3, 0.05)
+	_cloud(sparks, shard, SPARKS)
+	var leaf := QuadMesh.new()
+	leaf.size = Vector2(0.17, 0.11)
+	_cloud(leaves, leaf, LEAVES)
+	for i in SPARKS:
+		_ways.append(Vector3(_rng.randfn(), _rng.randfn() + 0.35, _rng.randfn()).normalized() * _rng.randf_range(3.0, 8.5))
+	for i in LEAVES:
+		_spots.append(Vector3(_rng.randf_range(-1, 1), _rng.randf(), _rng.randf()))
+		_turns.append(_rng.randf_range(3.0, 9.0))
+
+
+func _cloud(node: MultiMeshInstance3D, mesh: PrimitiveMesh, count: int) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh.material = mat
+	node.multimesh = MultiMesh.new()
+	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	node.multimesh.use_colors = true
+	node.multimesh.mesh = mesh
+	node.multimesh.instance_count = count
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.custom_aabb = AABB(Vector3.ONE * -40.0, Vector3.ONE * 80.0)
+	node.hide()
+	add_child(node)
+
+
+# Oscuridad violeta alrededor del corredor, de 0 a 1. La dibuja screen.gd.
+static func gloom(age: float) -> float:
+	return smoothstep(0.0, 0.18, age) * (1.0 - smoothstep(BREAK, SECONDS, age))
+
+
+func evolve(age: float, at: Vector3, tint: Color) -> void:
+	shell.visible = age < BREAK + 0.16
+	sparks.visible = age >= BREAK and age < SECONDS
+	if shell.visible:
+		var grown := smoothstep(0.0, 0.16, age)
+		var burst := smoothstep(BREAK, BREAK + 0.16, age)
+		shell.position = at + Vector3.UP * 1.0
+		# Late al ritmo de las grietas hasta romperse.
+		shell.scale = Vector3.ONE * (3.5 * grown * (1.0 + 0.05 * sin(age * 38.0) * age) + 1.5 * burst)
+		shell.rotation = Vector3(0.2, age * 1.6, 0.0)
+		_skin.set_shader_parameter("tint", tint)
+		_skin.set_shader_parameter("heat", smoothstep(0.08, BREAK, age))
+		_skin.set_shader_parameter("fade", 1.0 - burst)
+	if sparks.visible:
+		var t := age - BREAK
+		var gone := t / (SECONDS - BREAK)
+		sparks.position = at + Vector3.UP
+		for i in SPARKS:
+			var where := _ways[i] * t * (1.35 - 0.5 * gone) + Vector3.DOWN * 4.0 * t * t
+			var basis := Basis(_ways[i].normalized(), i + t * 9.0).scaled(Vector3.ONE * (1.25 - gone))
+			sparks.multimesh.set_instance_transform(i, Transform3D(basis, where))
+			sparks.multimesh.set_instance_color(i, [tint, Color("fff1b0"), Color("c79bff")][i % 3])
+
+
+# amount: fracción de hojas a la vista. Vienen de delante y pasan junto al corredor.
+func drift(amount: float, at: Vector3, heading: float, speed: float, clock: float, pink: bool) -> void:
+	leaves.visible = amount > 0.02
+	if not leaves.visible:
+		return
+	leaves.position = at
+	leaves.rotation = Vector3(0, -heading, 0)
+	for i in LEAVES:
+		var p := _spots[i]
+		var t := fposmod(p.z + clock * (0.25 + speed * 0.022), 1.0)
+		var away := Vector3(p.x * 5.5 + 0.5 * sin(clock * 2.0 + i), 0.3 + p.y * 4.2 + 0.3 * sin(clock * 3.0 + i * 1.7), lerpf(-20.0, 5.0, t))
+		# Deja libre el cuerpo del corredor.
+		away.x += signf(p.x) * 1.0
+		var size := (1.0 if i < amount * LEAVES else 0.0) * sin(PI * t)
+		var basis := Basis(Vector3(p.x, 1.0, p.z).normalized(), clock * _turns[i] + i).scaled(Vector3.ONE * maxf(size, 0.001))
+		leaves.multimesh.set_instance_transform(i, Transform3D(basis, away))
+		var tone := 0.5 + 0.5 * sin(i * 2.3)
+		leaves.multimesh.set_instance_color(i, Color("ff9cc4").lerp(Color("ffe3ee"), tone) if pink else Color("6fbf3f").lerp(Color("d8e85a"), tone))
