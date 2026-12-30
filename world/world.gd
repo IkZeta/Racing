@@ -9,7 +9,10 @@ const Runner = preload("res://runner.gd")
 const Wake = preload("res://travel_wake.gd")
 const Effects = preload("res://effects.gd")
 const Controls = preload("res://controls.gd")
+const Combat = preload("res://world/combat.gd")
 const RUNNER_SCALE := 0.9
+# Cámara por medio: distancia, altura y punto de mira.
+const SHOTS := {"": [0.0, 0.0, 0.0], "water": [0.5, -0.45, 0.1], "air": [1.5, 0.35, -0.5], "wire": [1.0, 0.2, -0.3], "dig": [0.0, 0.1, 0.55]}
 const VIEW := 190.0
 
 var race := Sim.new()
@@ -39,6 +42,13 @@ var message := ""
 var message_left := 0.0
 var denied_left := 0.0
 var focused := true
+# Estado visual que leen las piezas compartidas de hud.gd.
+var rush_mix := 0.0
+var impulse_age := 1.0
+var evolution_age := 9.0
+var camera_bank := 0.0
+var shot := Vector3.ZERO
+var shake := 0.0
 var show_pad := false
 var stick_latched := false
 var presses := {}
@@ -134,6 +144,11 @@ func restart(state: String) -> void:
 	pending = 3.0
 	message_left = 0.0
 	follow = 0.0
+	rush_mix = 0.0
+	impulse_age = 1.0
+	evolution_age = 9.0
+	camera_bank = 0.0
+	shake = 0.0
 	_clear_controls()
 	effects.stop_audio()
 	effects.clear_fx()
@@ -143,7 +158,7 @@ func restart(state: String) -> void:
 
 
 func leave() -> void:
-	get_tree().change_scene_to_file("res://main.tscn")
+	get_tree().quit()
 
 
 func choose(direction: int) -> void:
@@ -192,7 +207,7 @@ func _notification(what: int) -> void:
 
 
 func _queue_action(action: String) -> void:
-	if phase == "racing" and action in ["jump", "dash", "evolve"]:
+	if phase == "racing" and action in ["jump", "dash", "evolve", "attack", "block"]:
 		presses[action] = true
 
 
@@ -340,13 +355,24 @@ func _physics_process(dt: float) -> void:
 func advance(orders: Dictionary) -> void:
 	var hero: Dictionary = race.racers[0]
 	var energy: float = hero.energy
+	var pushed: float = hero.boost
+	if orders.has(0) and orders[0].get("attack", false) and hero.attack_cd == 0.0 and Combat.target(race.racers, 0) < 0:
+		notify("Sin rival a tiro")
 	race.step(orders)
 	if energy < 100.0 and hero.energy >= 100.0:
 		notify("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
+	if hero.boost > pushed + 0.2:
+		impulse_age = 0.0
 	for event in race.events:
 		var mine: bool = event.source == 0
-		if mine or (event.kind in ["dash", "evolve"] and actors[race.racers[event.source].character].visible):
-			effects.event(event, race.racers.map(func(r): return actors[r.character]), colors)
+		if mine or event.target == 0 or (event.kind in ["dash", "evolve", "attack", "strike", "block", "dodge"] \
+				and actors[race.racers[event.source].character].visible and actors[race.racers[event.target].character].visible):
+			var shown: Dictionary = event.duplicate()
+			shown.kind = "hit" if event.kind == "strike" else event.kind
+			effects.event(shown, race.racers.map(func(r): return actors[r.character]), colors)
+		if event.kind in ["attack", "strike", "block", "dodge"]:
+			_fight(event)
+			continue
 		if not mine:
 			continue
 		match event.kind:
@@ -363,14 +389,40 @@ func advance(orders: Dictionary) -> void:
 				var opened := Sim.routes(hero).filter(func(key): return key not in before)
 				notify("¡Evolución!" + ("   Nueva ruta: " + Map.ROUTES[opened[0]].name if opened else ""))
 				effects.sound("evolve")
+				evolution_age = 0.0
 			"finish":
 				phase = "results"
 				effects.sound("finish")
 			_: effects.sound(event.kind)
 
 
+func _fight(event: Dictionary) -> void:
+	if event.source != 0 and event.target != 0:
+		return
+	var rival: String = Screen.NAMES[race.racers[event.target if event.source == 0 else event.source].character]
+	match event.kind:
+		"attack":
+			effects.sound("alert" if event.target == 0 else "attack")
+		"strike":
+			notify("¡%s te alcanza!" % rival if event.target == 0 else "¡Alcanzas a %s!" % rival)
+			effects.sound("hit")
+			if event.target == 0:
+				shake = 1.0
+		"block":
+			notify("¡Bloqueado!" if event.target == 0 else rival + " bloquea")
+			effects.sound("block")
+		"dodge":
+			notify("¡Esquivado!" if event.target == 0 else rival + " esquiva")
+			effects.sound("dodge")
+
+
 func update_view(dt: float) -> void:
 	var hero: Dictionary = race.racers[0]
+	impulse_age += dt
+	evolution_age += dt
+	shake = maxf(0.0, shake - dt * 3.0)
+	var rush: float = clampf(hero.boost * 2.0, 0.0, 1.0) if phase == "racing" else 0.0
+	rush_mix = lerpf(rush_mix, rush, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else rush
 	_follow(hero, dt)
 	scenery.landscape.follow(camera,hero,clock)
 	for i in 12:
@@ -437,15 +489,24 @@ func _follow(hero: Dictionary, dt: float) -> void:
 		camera.look_at(at + Vector3(2.48, 0.76, 0))
 		return
 	follow = lerp_angle(follow, hero.heading, 1.0 - exp(-7.0 * dt)) if dt > 0.0 else hero.heading
-	var ahead := Map.direction(follow)
 	var near: bool = hero.mode == "dig"
-	var back: float = 5.6 + (settings.values.distance - 1) * 0.8
+	var style := travel_style(hero, Sim.route(hero))
+	var pose: Array = SHOTS["" if style not in SHOTS else style]
+	var wanted := Vector3(pose[0], pose[1], pose[2])
+	shot = shot.lerp(wanted, 1.0 - exp(-3.5 * dt)) if dt > 0.0 else wanted
+	# Al evolucionar, la cámara rodea a la criatura y vuelve detrás.
+	var orbit: float = sin(PI * clampf(evolution_age / 1.3, 0.0, 1.0)) * settings.values.zoom
+	var ahead := Map.direction(follow + 0.75 * orbit)
+	var back: float = 5.6 + (settings.values.distance - 1) * 0.8 + shot.x - 1.3 * orbit
 	var from: Vector2 = hero.pos - ahead * back
-	var y: float = hero.y + (2.3 if near else 2.2)
+	var y: float = hero.y + 2.2 + shot.y - 0.5 * orbit
 	if not near:
 		y += (1.0-smoothstep(0.0,12.0,hero.speed))*0.72
 		y = maxf(y, Map.probe(from).y + 1.2)
 	camera.position = Map.world(from, y)
-	camera.look_at(Map.world(hero.pos + ahead * 7.0, hero.y + (1.2 if near else 0.65)))
+	camera.look_at(Map.world(hero.pos + ahead * 7.0, hero.y + 0.65 + shot.z + 0.5 * orbit))
+	var bank: float = -hero.steer * (0.075 if style in ["air", "water"] else 0.03) * smoothstep(4.0, 20.0, hero.speed) * settings.values.roll
+	camera_bank = lerpf(camera_bank, bank, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else bank
+	camera.rotate_object_local(Vector3.BACK, camera_bank + 0.03 * shake * sin(clock * 60.0) * settings.values.roll)
 	var target: float = 66.0 + minf(hero.speed * 0.25, 8.0) + (6.0 if hero.boost > 0.0 else 0.0) * settings.values.zoom + 5.0 * (settings.values.fov - 1)
 	camera.fov = lerpf(camera.fov, target, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else target

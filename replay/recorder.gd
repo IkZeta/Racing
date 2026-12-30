@@ -8,16 +8,6 @@ var saved_path := ""
 var _taped
 
 
-# El escaparate privado pertenece solo a la carrera normal. Los modos derivados
-# conservan su propio estado de cámara, jugador y simulación.
-func _ready() -> void:
-	super()
-	if roster[1]._adult != null:
-		selected = 1
-		preview_stage = 2
-		restart("title")
-
-
 func restart(state) -> void:
 	saved_path = ""
 	tape = null

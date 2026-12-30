@@ -4,6 +4,7 @@ extends RefCounted
 const Map = preload("res://world/map.gd")
 const Race = preload("res://race.gd")
 const Pilot = preload("res://world/pilot.gd")
+const Combat = preload("res://world/combat.gd")
 
 const TICK := 1.0 / 60.0
 const TURN := 1.9
@@ -33,6 +34,7 @@ func _init(selected := 0, level := 1, race_seed := 0) -> void:
 			"character": posmod(selected + i, 12), "stage": 1, "pos": at, "y": Map.probe(at).y,
 			"heading": 0.0, "speed": 0.0, "vertical": 0.0, "steer": 0.0, "boost": 0.0,
 			"stun": 0.0, "guard": 0.0, "energy": 0.0, "dash_cd": 0.0, "breath": 1.0,
+			"attack_cd": 0.0, "block_cd": 0.0, "incoming": {},
 			# mode: "" en la superficie, "air", "dig" o "wire".
 			"mode": "", "airborne": false, "wire": -1, "along": 0.0, "way": 1.0,
 			"safe": at, "safe_heading": 0.0, "finish": 0.0, "taken": {}, "used": {},
@@ -50,11 +52,12 @@ func step(orders: Dictionary = {}) -> void:
 			continue
 		var order: Dictionary = Race.clean_order(orders[i]) if orders.has(i) else Pilot.decide(self, r)
 		_advance(i, r, order)
+		Combat.resolve(self, i, order.get("block", false))
 	elapsed += TICK
 
 
-func _event(kind: String, i: int, note := "") -> void:
-	events.append({"kind": kind, "source": i, "target": i, "note": note})
+func _event(kind: String, i: int, note := "", target := -1) -> void:
+	events.append({"kind": kind, "source": i, "target": i if target < 0 else target, "note": note})
 
 
 func remaining(r: Dictionary) -> float:
@@ -102,13 +105,15 @@ static func can_wire(r: Dictionary) -> bool:
 
 
 func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
-	for key in ["boost", "stun", "guard", "dash_cd"]:
+	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd"]:
 		r[key] = maxf(0.0, r[key] - TICK)
 	r.steer = move_toward(r.steer, order.steer, 10.0 * TICK)
 	if r.stage < 2:
 		r.energy = minf(100.0, r.energy + (2.4 * TICK if r.speed > 2.0 else 0.0))
 	if r.stun == 0.0:
 		_act(i, r, order)
+		if order.get("attack", false):
+			Combat.attack(self, i)
 	if r.mode == "wire":
 		_ride(i, r)
 	else:
@@ -164,7 +169,9 @@ func _act(i: int, r: Dictionary, order: Dictionary) -> void:
 				return
 		if r.dash_cd == 0.0:
 			r.boost = maxf(1.0, r.boost)
-			r.dash_cd = DASH_COOLDOWN
+			r.dash_cd = 3.2 if r.character == 4 else DASH_COOLDOWN
+			if r.character == 1:
+				r.guard = maxf(r.guard, 1.0)
 			_event("dash", i)
 	if order.get("jump", false) and r.mode == "" and not r.airborne:
 		r.vertical = 11.0

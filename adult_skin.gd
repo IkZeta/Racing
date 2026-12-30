@@ -186,7 +186,7 @@ func gait(time: float, phase: float, run: float, rush: float, steer: float,
 	var sway := 0.34 * run * (1.0 - 0.7 * air) * sin(phase - 0.72) + 0.12 * (1.0 - run) * sin(2.4 * time)
 	bend("Rudder", 0.08 * breath + 0.12 * rush + 0.10 * contact * contact * run * (1.0 - air) - 0.04 * _landing.y,
 		sway + 0.26 * _turn.x)
-	var drop: float = [0.75, 0.42, 0.34][form]
+	var drop: float = lerpf([0.95, 0.80, 0.55][form], [0.75, 0.42, 0.34][form], run)
 	for tag in ["L", "R"]:
 		var side := -1.0 if tag == "L" else 1.0
 		var step := stride * side
@@ -225,7 +225,7 @@ func _blend_travel(mode: String, time: float, weight: float) -> void:
 	rotation = rotation.lerp(body, weight)
 	# Tumbar el cuerpo alrededor de la cadera, no de los pies.
 	var pivot := Vector3.UP * _hip * SIZES[form] * scale.y
-	var lift: float = {"air": -0.35, "water": -0.55, "dig": -0.45}[mode]
+	var lift: float = {"air": -0.35, "water": -0.55, "dig": -0.1}[mode]
 	var at := pivot - Basis.from_euler(rotation) * pivot + Vector3.UP * (lift - 0.05 * wave * float(mode == "air"))
 	position = position.lerp(at, weight)
 	_mix("Skull", weight, 0.78 * body.x, -0.2 * _steer, 0.35 * body.z)

@@ -429,9 +429,12 @@ func tutorial_results():
 
 
 # Espirales del elemento. El centro sigue al corredor durante el cambio de forma.
+func hero_node():
+	return game.actors[0]
+
 func evolution(p):
 	var elapsed: float = game.evolution_age
-	var pivot: Vector2 = game.camera.unproject_position(game.actors[0].position + Vector3.UP * 0.83)
+	var pivot: Vector2 = game.camera.unproject_position(hero_node().position + Vector3.UP * 0.83)
 	var tint: Color = COLORS[p.character].lerp(WHITE,0.25)
 	var gather := smoothstep(0.0,0.37,elapsed)
 	var burst := smoothstep(0.32,0.78,elapsed)

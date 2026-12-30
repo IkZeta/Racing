@@ -38,13 +38,10 @@ func view(id: int, label: String, at: Vector2, heading: float, state: Dictionary
 
 
 func run() -> void:
-	change_scene_to_file("res://main.tscn")
+	var first: String = ProjectSettings.get_setting("application/run/main_scene")
+	check(first == "res://world/world.tscn", "el juego abre en la isla")
+	change_scene_to_file(first)
 	await scene_changed
-	current_scene.set_physics_process(false)
-	await process_frame
-	key(KEY_K)
-	await scene_changed
-	check(current_scene.scene_file_path == "res://world/world.tscn", "K abre el mundo abierto")
 	var game = current_scene
 	game.set_physics_process(false)
 	game.effects.set_muted(true)
@@ -118,6 +115,20 @@ func run() -> void:
 	await view(7, "cielo", Vector2(15, 300), 0.0, {"mode": "air", "y": 62.0})
 	await view(8, "tunel", Vector2(-95, 322), 0.0, {"mode": "dig", "y": game.Map.tunnel(Vector2(-95, 322))})
 	check(game.scenery._tunnel.visible, "galería al excavar")
+	# Aviso de ataque, impulso con desvío delante y evolución a mitad de giro.
+	var near: Vector2 = game.Map.along(game.Map.highway(), 60.0)
+	var way: float = game.Map.bearing(near, game.Map.along(game.Map.highway(), 70.0))
+	await view(1, "ataque", near, way, {"incoming": {"source": 3, "remaining": 0.5, "y": 0.0, "at": near}})
+	game.impulse_age = 0.12
+	game.rush_mix = 1.0
+	await view(2, "impulso", near, way, {"boost": 1.0})
+	for i in 24:
+		if i == 0:
+			game.evolution_age = 0.0
+			game.race.racers[0].stage = 2
+		game.clock += 1.0 / 60
+		game.update_view(1.0 / 60)
+	await capture("evolucion")
 	await view(3, "plaza", Vector2(-62, 436), -1.0, {})
 	check(not game.scenery._tunnel.visible, "sin galería fuera del túnel")
 	await view(9, "meta", Vector2(20, 800), -0.25, {"stage": 2})
@@ -136,8 +147,5 @@ func run() -> void:
 	await capture("resultados")
 	key(KEY_ESCAPE)
 	check(game.phase == "title", "Esc vuelve a elegir corredor")
-	key(KEY_ESCAPE)
-	await scene_changed
-	check(current_scene.scene_file_path == "res://main.tscn", "Esc vuelve al título del juego")
 	unload_current_scene()
 	await create_timer(0.35).timeout

@@ -2,7 +2,14 @@ extends "res://hud.gd"
 # HUD y menú del mundo abierto. Reutiliza las piezas de dibujo de hud.gd.
 const Map = preload("res://world/map.gd")
 const Sim = preload("res://world/sim.gd")
+const Combat = preload("res://world/combat.gd")
+const DETOUR := 130.0
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "land"]
+
+
+# En el mundo los corredores se guardan por especie.
+func hero_node():
+	return game.actors[game.race.racers[0].character]
 
 
 func _draw():
@@ -80,7 +87,7 @@ func world_title():
 	text_at(520, 516, "CORRER", 31, INK, SPEED)
 	center(785, 514, "A  ›" if game.show_pad else "ENTER  ›", 20, INK)
 	text_at(494, 572, ("LB / RB" if game.show_pad else "Q / E") + "   Dificultad: " + LEVELS[game.difficulty], 18, SUN)
-	text_at(494, 602, ("B" if game.show_pad else "ESC") + "   Volver a la Costa del Faro", 18)
+	text_at(494, 602, ("B" if game.show_pad else "ESC") + "   Salir", 18)
 	var help := "%s  especialidad      %s  subir      %s  bajar" % [key_of("dash"), key_of("jump"), key_of("brake")]
 	text_at(494, 632, help, fit(help, 16, 380), AQUA)
 	plate(890, 588, 346, 90)
@@ -97,6 +104,12 @@ func world_title():
 func world_dashboard():
 	var sim = game.race
 	var p: Dictionary = sim.racers[0]
+	if game.settings.values.lines and (game.rush_mix > 0.02 or game.impulse_age < 0.42):
+		wind_lines()
+	if game.evolution_age < 0.78 and game.settings.values.lines and p.incoming.is_empty():
+		evolution(p)
+	if game.phase == "racing":
+		_detour(p)
 	identity(p)
 	speedometer(p)
 	plate(922, 26, 144, 82)
@@ -112,15 +125,96 @@ func world_dashboard():
 	var travel: String = game.Race.travel_kind(p.character)
 	var wire: bool = Sim.can_wire(p)
 	var label: String = "CABLE" if wire or p.mode == "wire" else ("BAJAR" if p.mode == "air" else ("SALIR" if p.mode == "dig" else (TRAVEL[travel] if travel in ["air", "dig"] else "IMPULSO")))
+	ability(936, "block", "BLOQUEO", p.block_cd, Combat.BLOCK_COOLDOWN, AQUA)
+	ability(1202, "attack", "RÁFAGA", p.attack_cd, Combat.cooldown(p), Color("ff885b"))
 	ability(1102, "dash", label, 0.0 if wire or p.mode != "" or travel in ["air", "dig"] else p.dash_cd, Sim.DASH_COOLDOWN, SUN)
-	ability(1202, "jump", "SUBIR" if p.mode == "air" else "SALTO", 0, 1, WHITE)
+	ability(1014, "jump", "SUBIR" if p.mode == "air" else "SALTO", 0, 1, WHITE)
+	if game.phase == "racing":
+		_aim(p)
 	if game.phase == "count":
 		center(640, 258, str(ceili(game.pending)), 114, SUN, SPEED, 18)
 		center(640, 526, "Elige tu ruta. Mantén %s para correr" % key_of("run"), 25, WHITE, BOLD, 7)
+	elif not p.incoming.is_empty():
+		_warning(p)
 	elif game.message_left > 0.0:
 		center(640, 168, game.message, 27, WHITE, SPEED, 8)
 	elif wire:
 		center(640, 168, key_of("dash") + "   /   SUBIR AL CABLE", 22, SUN, SPEED, 7)
+
+
+# Rival al que apunta Ráfaga.
+func _aim(p):
+	var index := Combat.target(game.race.racers, 0) if p.attack_cd == 0.0 and p.stun == 0.0 else -1
+	if index < 0:
+		return
+	var rival: Dictionary = game.race.racers[index]
+	var actor = game.actors[rival.character]
+	var point: Vector3 = actor.position + Vector3.UP * 2.6
+	if not actor.visible or not game.camera.is_position_in_frustum(point):
+		return
+	var tip: Vector2 = game.camera.unproject_position(point)
+	if tip.y < 150 or tip.y > 560:
+		return
+	var chevron := PackedVector2Array([tip + Vector2(-9, -6), tip, tip + Vector2(9, -6)])
+	draw_polyline(chevron, INK, 8, true)
+	draw_polyline(chevron, Color("ff885b"), 4, true)
+	center(tip.x, tip.y - 14, "%s  %s" % [key_of("attack"), NAMES[rival.character]], 15, WHITE, BOLD, 5)
+
+
+func _warning(p):
+	var shot: Dictionary = p.incoming
+	var clear := Combat.miss(p) >= Combat.DODGE
+	var tint := AQUA if clear else Color("ff715b")
+	var tip: String = "Sigue así" if clear else game.controls.steer_label(game.show_pad) + "    Esquivar"
+	if not clear and p.block_cd <= 0.0:
+		tip += "       " + key_of("block") + "    Bloquear"
+	plate(441, 142, 398, 77, GLASS, 13)
+	plate(441, 142, 19, 77, tint, 13)
+	center(640, 173, "FUERA DE ALCANCE" if clear else "ATAQUE DE " + NAMES[game.race.racers[shot.source].character].to_upper(), 23, tint)
+	center(640, 201, tip, fit(tip, 17, 370), WHITE, BOLD)
+	draw_rect(Rect2(465, 215, 350.0 * clampf(shot.remaining / Combat.DELAY, 0.0, 1.0), 4), tint)
+
+
+# Desvíos que salen de los nudos de delante: metros, y qué hace falta para entrar.
+static func detours(p: Dictionary, heading: float) -> Array:
+	var found := {}
+	var open := Sim.routes(p)
+	var later := Map.routes_for(p.character, 2)
+	for leg in Map.LEGS:
+		var kind: String = leg[0]
+		if kind == "land" or kind == Sim.route(p):
+			continue
+		var gap: float = p.pos.distance_to(leg[1][0])
+		if gap > DETOUR or gap < 4.0 or absf(wrapf(Map.bearing(p.pos, leg[1][0]) - heading, -PI, PI)) > 0.9:
+			continue
+		var state := "open" if kind in open else ("grow" if kind in later else "shut")
+		if state != "shut" and (not found.has(kind) or gap < found[kind].gap):
+			found[kind] = {"kind": kind, "gap": gap, "at": leg[1][0], "state": state}
+	var list := found.values()
+	list.sort_custom(func(a, b): return a.gap < b.gap)
+	return list.slice(0, 2)
+
+
+func _detour(p):
+	var used := []
+	for sign in detours(p, game.follow):
+		var ground: float = Map.probe(sign.at).y
+		var point: Vector3 = Map.world(sign.at, ground + 5.5)
+		if not game.camera.is_position_in_frustum(point):
+			continue
+		var tip: Vector2 = game.camera.unproject_position(point)
+		tip = tip.clamp(Vector2(350, 262), Vector2(930, 470))
+		if used.any(func(y): return absf(y - tip.y) < 56.0):
+			tip.y = used[-1] + (58.0 if used[-1] < 400.0 else -58.0)
+		used.append(tip.y)
+		var info: Dictionary = Map.ROUTES[sign.kind]
+		var close: bool = sign.gap < 45.0 and sign.state == "open"
+		var note := "%d m" % roundi(sign.gap) if sign.state == "open" else "%s  Evoluciona" % key_of("evolve")
+		draw_line(tip + Vector2(0, 14), tip + Vector2(0, 30), Color(info.color, 0.9), 3.0, true)
+		plate(tip.x - 84, tip.y - 26, 168, 42, SUN if close else GLASS, 9)
+		plate(tip.x - 84, tip.y - 26, 11, 42, info.color, 5)
+		center(tip.x + 4, tip.y - 8, info.name.to_upper(), 16, INK if close else WHITE, SPEED)
+		center(tip.x + 4, tip.y + 10, note, 14, INK if close else AQUA, BOLD)
 
 
 # Flecha hacia la meta respecto al rumbo del corredor.

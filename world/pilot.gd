@@ -2,10 +2,15 @@ extends RefCounted
 # Rivales del mundo abierto. En cada nudo eligen el siguiente tramo según lo que
 # falta hasta la meta. Usan las mismas órdenes que una persona.
 const Map = preload("res://world/map.gd")
+const Combat = preload("res://world/combat.gd")
 
 # Error al estimar el tiempo de cada ruta y acelerador, por dificultad.
 const DOUBT := [0.35, 0.16, 0.05]
 const EFFORT := [0.88, 0.95, 1.0]
+# Por segundo con un rival a tiro, probabilidad de defenderse y segundos de reacción.
+const ATTACK := [0.10, 0.25, 0.5]
+const DEFEND := [0.2, 0.4, 0.6]
+const REACT := [0.4, 0.3, 0.2]
 const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 23.0, "dig": 22.0}
 
 
@@ -64,6 +69,7 @@ static func choose(r: Dictionary, brain: Dictionary) -> void:
 static func decide(sim, r: Dictionary) -> Dictionary:
 	var brain: Dictionary = r.brain
 	var order := {"steer": 0.0, "throttle": EFFORT[brain.level], "evolve": r.stage < 2 and r.energy >= 100.0}
+	_fight(sim, r, brain, order)
 	if r.mode == "wire":
 		return order
 	var line: Array = brain.line
@@ -97,7 +103,32 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 	if brain.route != "air" and r.mode == "":
 		_leap(sim, r, order, ahead)
 	_unstick(r, brain, order)
+	if order.has("evade"):
+		order.steer = order.evade
+		order.erase("evade")
 	return order
+
+
+# Misma tirada durante todo el intervalo, para que no dependa de los pasos.
+static func _luck(brain: Dictionary, window: int, salt: int) -> float:
+	return float(hash([brain.seed, window, salt]) % 1000) / 1000.0
+
+
+static func _fight(sim, r: Dictionary, brain: Dictionary, order: Dictionary) -> void:
+	if r.stun > 0.0:
+		return
+	if not r.incoming.is_empty():
+		var shot: int = roundi((sim.elapsed + r.incoming.remaining) * 60.0)
+		if r.incoming.remaining > Combat.DELAY - REACT[brain.level] or _luck(brain, shot, 1) >= DEFEND[brain.level]:
+			return
+		if r.block_cd == 0.0:
+			order.block = true
+		elif r.mode == "" and not r.airborne:
+			# Sin bloqueo, apartarse un momento de la trayectoria.
+			order.evade = 1.0 if _luck(brain, shot, 2) < 0.5 else -1.0
+		return
+	if r.attack_cd == 0.0 and _luck(brain, int(sim.elapsed), 3) < ATTACK[brain.level]:
+		order.attack = Combat.target(sim.racers, sim.racers.find(r)) >= 0
 
 
 static func _fly(r: Dictionary, order: Dictionary, ahead: Vector2) -> void:
