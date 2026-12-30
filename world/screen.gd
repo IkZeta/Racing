@@ -71,7 +71,7 @@ func world_title():
 	world_map(area, open, true)
 	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "META", 19, SUN, SPEED, 6)
 	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA", 17, AQUA, SPEED, 6)
-	text_at(492, 88, "MUNDO ABIERTO", 46, WHITE, SPEED, 8)
+	text_at(492, 88, "ISLA DEL ALBA", 46, WHITE, SPEED, 8)
 	text_at(494, 122, "Una salida, una meta y el camino que elijas", 19)
 	for i in ORDER.size():
 		var key: String = ORDER[i]
@@ -120,7 +120,7 @@ func world_dashboard():
 	text_at(1017, 84, "/12", 17)
 	plate(1065, 26, 186, 82)
 	center(1158, 58, timer(sim.elapsed), 21, AQUA)
-	center(1158, 92, "META  %d m" % ceili(sim.remaining(p)), 19, SUN)
+	center(1158, 92, "%d/3   META %d m" % [game.sheet.current(), ceili(sim.remaining(p))], 18, SUN)
 	_compass(p)
 	_minimap(sim, p)
 	_paths(p)
@@ -305,23 +305,58 @@ func _meter(p):
 
 
 func world_results():
-	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
-	plate(332, 80, 616, 556, GLASS, 40)
+	for y in range(0, 720, 6):
+		draw_rect(Rect2(0, y, 1280, 6), Color(0.02, 0.09, 0.22, 0.62 + 0.26 * y / 720.0))
 	var sim = game.race
-	center(640, 163, "¡META!", 64, SUN, SPEED)
-	center(640, 205, "MUNDO ABIERTO    /    " + LEVELS[game.difficulty], 17)
+	var hero: Dictionary = sim.racers[0]
+	var sheet = game.sheet
+	var rank: int = sim.rank_of(0)
+	text_at(92, 82, "ISLA DEL ALBA", 30, WHITE, SPEED, 6)
+	text_at(1010, 78, LEVELS[game.difficulty] + "   /   3 SECTORES", 17, AQUA)
+	# Ficha propia: puesto, tiempo, sectores y cifras de la carrera.
+	plate(76, 104, 520, 470, GLASS, 26)
+	portrait(hero, Vector2(516, 184), 1.15)
+	text_at(120, 196, "%d.º" % rank, 82, SUN, SPEED, 8)
+	text_at(262, 160, "¡VICTORIA!" if rank == 1 else ("¡PODIO!" if rank <= 3 else "¡META!"), 32, SUN if rank <= 3 else WHITE, SPEED)
+	text_at(264, 192, "de 12   •   " + NAMES[hero.character], 18)
+	text_at(110, 268, timer(hero.finish), 54, WHITE, SPEED, 6)
+	var best: int = sheet.fastest()
+	for i in sheet.sectors.size():
+		var split: Dictionary = sheet.sectors[i]
+		var info: Dictionary = Map.ROUTES[split.route]
+		var y: int = 294 + i * 52
+		plate(100, y, 466, 44, Color("235172") if i == best else Color("14294d"), 8)
+		plate(100, y, 12, 44, info.color, 4)
+		text_at(130, y + 30, str(i + 1), 24, info.color, SPEED)
+		text_at(166, y + 29, info.name, 20, WHITE, SPEED)
+		if i == best and sheet.sectors.size() == sheet.SECTORS:
+			text_at(330, y + 29, "MEJOR", 15, SUN)
+		text_at(462, y + 30, "%.2f s" % split.time, 21, SUN if i == best else WHITE)
+	var facts := [["%d" % roundi(sheet.top * 3.6), "km/h máx."], [str(sheet.orbs), "orbes"], [str(sheet.chain), "copas seguidas"], [str(sheet.passes), "adelantamientos"]]
+	for i in facts.size():
+		center(148 + i * 122, 500, facts[i][0], 32, AQUA, SPEED)
+		center(148 + i * 122, 528, facts[i][1], fit(facts[i][1], 15, 116), WHITE, BOLD)
+	# Clasificación en directo: los rivales siguen corriendo.
+	plate(628, 104, 576, 470, GLASS, 26)
+	text_at(664, 142, "CLASIFICACIÓN", 22, WHITE, SPEED)
+	text_at(1030, 141, "Tiempo o distancia", 15, AQUA)
 	for i in 12:
 		var r: Dictionary = sim.racers[i]
-		var rank: int = sim.rank_of(i)
-		var y := 219 + rank * 28
+		var place: int = sim.rank_of(i)
+		var y: int = 120 + place * 34
 		if i == 0:
-			plate(390, y - 21, 505, 27, Color("235172"))
-		text_at(412, y, str(rank) + ".º", 19, game.colors[i], SPEED)
-		text_at(470, y, NAMES[r.character], 18)
-		var x := 580.0
+			plate(646, y, 536, 32, SUN, 9)
+		var ink := INK if i == 0 else WHITE
+		center(676, y + 24, str(place), 21, ink)
+		portrait(r, Vector2(716, y + 17), 0.31)
+		text_at(744, y + 23, NAMES[r.character], 18, ink)
+		var x := 850.0
 		for key in ORDER:
 			if r.used.has(key):
-				plate(x, y - 13, 22, 13, Map.ROUTES[key].color, 4)
-				x += 25
-		text_at(785, y, timer(r.finish) if r.finish > 0 else "En camino", 18)
-	center(640, 605, "A   Repetir       B   Elegir corredor" if game.show_pad else "ENTER   Repetir       ESC   Elegir corredor", 21, AQUA, BOLD)
+				plate(x, y + 10, 20, 13, Map.ROUTES[key].color, 4)
+				x += 23
+		text_at(1080, y + 23, timer(r.finish) if r.finish > 0 else "%d m" % ceili(sim.remaining(r)), 18, ink)
+	plate(76, 604, 360, 62, INK, 14)
+	center(256, 643, ("B" if game.show_pad else "ESC") + "    ELEGIR CORREDOR", 20)
+	plate(844, 604, 360, 62, SUN, 14)
+	center(1024, 644, ("A" if game.show_pad else "ENTER") + "    REPETIR  ›", 23, INK)

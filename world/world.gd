@@ -17,6 +17,7 @@ const SHOTS := {"": [0.0, 0.0, 0.0], "water": [0.5, -0.45, 0.1], "air": [1.5, 0.
 const VIEW := 190.0
 
 var race := Sim.new()
+var sheet := preload("res://world/sheet.gd").new()
 var scenery := Scenery.new()
 var surge := Surge.new()
 var drifting := 0.0
@@ -152,6 +153,7 @@ func restart(state: String) -> void:
 	message_left = 0.0
 	follow = 0.0
 	rush_mix = 0.0
+	sheet.start(race)
 	impulse_age = 1.0
 	evolution_age = 9.0
 	camera_bank = 0.0
@@ -235,6 +237,12 @@ func _input(ev: InputEvent) -> void:
 			restart("count")
 		elif Rect2(890, 588, 346, 90).has_point(ev.position):
 			choose(-1 if ev.position.x < 1063 else 1)
+	elif ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and phase == "results":
+		show_pad = false
+		if Rect2(844, 604, 360, 62).has_point(ev.position):
+			restart("count")
+		elif Rect2(76, 604, 360, 62).has_point(ev.position):
+			restart("title")
 
 
 func _pad(ev: InputEventJoypadButton) -> void:
@@ -366,6 +374,9 @@ func advance(orders: Dictionary) -> void:
 	if orders.has(0) and orders[0].get("attack", false) and hero.attack_cd == 0.0 and Combat.target(race.racers, 0) < 0:
 		notify("Sin rival a tiro")
 	race.step(orders)
+	var split: Dictionary = sheet.follow(race)
+	if split and hero.finish == 0.0:
+		notify("Sector %d    %.2f s    %s" % [sheet.sectors.size(), split.time, Map.ROUTES[split.route].name])
 	if energy < 100.0 and hero.energy >= 100.0:
 		notify("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
 	if hero.boost > pushed + 0.2:

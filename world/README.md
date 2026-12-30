@@ -70,6 +70,7 @@ La carretera mide 1.019 m. Puedes salir al campo y reincorporarte cuando quieras
 - `sim.gd`: reglas a 60 pasos por segundo, sin nodos. `pilot.gd`: rivales, con las mismas órdenes que una persona. Calculan lo que falta hasta la meta desde cada nudo y eligen el siguiente tramo. La dificultad cambia cuánto se equivocan.
 - `scenery.gd`: terreno, agua, lava, carretera y objetos. `landscape.gd`: materiales, cielo y grupos repetidos. `props.gd`: vegetación, volcán, cascadas, puentes, pueblos y barcos.
 - `screen.gd` y `world.gd`: HUD y escena.
+- `sheet.gd`: ficha del jugador. Divide la distancia a la meta en tres sectores y guarda su tiempo y su ruta principal, la velocidad máxima, los orbes, las copas seguidas y los adelantamientos mantenidos medio segundo.
 
 No modifica `race.gd`, ni las carreras, récords o repeticiones de la Costa del Faro.
 

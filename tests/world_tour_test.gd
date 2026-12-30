@@ -1,7 +1,7 @@
 extends "res://tests/harness.gd"
 # Carreras completas vistas desde la cámara del juego, con la IA al mando del jugador.
 # Comprueba que la cámara no pierde al corredor. Con --captures guarda un fotograma cada 1,6 s.
-const PICKS := [6, 1]
+const PICKS := [3, 8]
 
 
 func run() -> void:
@@ -37,6 +37,16 @@ func run() -> void:
 					shot.resize(640, 360, Image.INTERPOLATE_BILINEAR)
 					shot.save_png("res://build/viaje_%d_%02d.png" % [id, ticks / 96])
 		check(hero.finish > 0.0, "corredor %d llega" % id)
+		var total := 0.0
+		for split in game.sheet.sectors:
+			total += split.time
+		check(game.sheet.sectors.size() == 3 and is_equal_approx(total, hero.finish), "los sectores suman el tiempo final")
+		check(game.sheet.top >= 20.0 and game.sheet.orbs > 0, "la ficha recoge velocidad y orbes")
+		if drawn:
+			game.ui.queue_redraw()
+			await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://build/ficha_%d.png" % id)
 		check(lost < 20, "corredor %d fuera de cámara %d pasos" % [id, lost])
 		check(buried < 20, "corredor %d: cámara bajo el suelo %d pasos" % [id, buried])
 		print("viaje %d: %.1f s, fuera %d, enterrada %d" % [id, hero.finish, lost, buried])

@@ -160,6 +160,7 @@ func run() -> void:
 	for i in 30:
 		game._physics_process(1.0 / 60)
 	check(game.phase == "results" and game.race.rank_of(0) == 1, "llegar a la meta termina la carrera")
+	check(game.sheet.sectors.size() == 3, "los tres sectores quedan cerrados en la meta")
 	await capture("resultados")
 	key(KEY_ESCAPE)
 	check(game.phase == "title", "Esc vuelve a elegir corredor")

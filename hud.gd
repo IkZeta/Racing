@@ -160,13 +160,13 @@ func timer(t):
 func disc(pos, radius, tint):
 	draw_circle(pos, radius, tint, true, -1, true)
 
-func portrait(p):
+func portrait(p, at := Vector2(68, 66), size := 1.0):
 	var palette = game.Runner.PALETTES[p.character]
 	var fur = Color(palette[0])
 	var dark = Color(palette[1])
 	var light = Color(palette[2])
 	var accent = Color(palette[3])
-	draw_set_transform(Vector2(68, 66))
+	draw_set_transform(at, 0.0, Vector2.ONE * size)
 	disc(Vector2.ZERO, 48, INK)
 	disc(Vector2.ZERO, 45, WHITE)
 	disc(Vector2.ZERO, 42, dark)
