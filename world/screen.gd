@@ -435,7 +435,7 @@ func world_results():
 	center(256, 643, ("B" if game.show_pad else "ESC") + "    ELEGIR CORREDOR", 20)
 	plate(844, 604, 360, 62, SUN, 14)
 	center(1024, 644, ("A" if game.show_pad else "ENTER") + "    REPETIR  ›", 23, INK)
-	if game.tape:
+	if game.saved_path:
 		plate(REPLAY.position.x, REPLAY.position.y, REPLAY.size.x, REPLAY.size.y, INK, 14)
 		center(640, 643, ("Y" if game.show_pad else "V") + "    VER REPETICIÓN", 20)
 
@@ -448,7 +448,9 @@ func trial_results():
 	center(640, 146, "¡NUEVO RÉCORD!" if trial.new_record else "CONTRARRELOJ", 40, SUN, SPEED, 6)
 	center(640, 182, NAMES[hero.character], 20, COLORS[hero.character])
 	center(640, 262, timer(hero.finish), 64, WHITE, SPEED, 7)
-	if trial.previous > 0.0:
+	if trial.unsaved:
+		center(640, 302, "No se ha podido guardar la marca en el disco.", 18, Color("ff8f7a"), BOLD)
+	elif trial.previous > 0.0:
 		var gap: float = hero.finish - trial.previous
 		center(640, 302, "%+.2f s sobre tu marca de %s" % [gap, timer(trial.previous)], 19, AQUA if gap < 0.0 else Color("ff8f7a"), BOLD)
 	else:

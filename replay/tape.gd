@@ -5,6 +5,8 @@ extends RefCounted
 const Sim = preload("res://world/sim.gd")
 const Species = preload("res://species.gd")
 # Las pruebas usan otra carpeta.
+# Repetición que debe abrir el reproductor. Vacío para la más reciente.
+static var asked := ""
 static var folder := "user://repeticiones-isla"
 const EXTENSION := "rafaga"
 const VERSION := 1

@@ -22,9 +22,10 @@ static func decode_choice(bytes: PackedByteArray) -> Dictionary:
 	return {"character": bytes[1], "ready": bytes[2] == 1}
 
 
-# orders: órdenes ya codificadas de ticks consecutivos a partir de first.
-static func encode_orders(first: int, orders: Array) -> PackedByteArray:
-	var bytes := PackedByteArray([ORDERS, 0, 0, 0, 0, orders.size()])
+# orders: órdenes ya codificadas de ticks consecutivos a partir de first. heat: número de
+# la carrera en la sala, para no mezclar mensajes atrasados con la revancha.
+static func encode_orders(heat: int, first: int, orders: Array) -> PackedByteArray:
+	var bytes := PackedByteArray([ORDERS, 0, 0, 0, 0, orders.size(), heat & 255])
 	bytes.encode_u32(1, first)
 	for order in orders:
 		bytes.append_array(order)
@@ -34,14 +35,55 @@ static func encode_orders(first: int, orders: Array) -> PackedByteArray:
 # Diccionario tick -> orden. Vacío si el mensaje no es válido.
 static func decode_orders(bytes: PackedByteArray) -> Dictionary:
 	var orders := {}
-	if bytes.size() < 9 or bytes[0] != ORDERS or bytes[5] > MAX_ORDERS or bytes.size() != 6 + bytes[5] * 3:
+	if bytes.size() < 10 or bytes[0] != ORDERS or bytes[5] > MAX_ORDERS or bytes.size() != 7 + bytes[5] * 3:
 		return orders
 	var first := bytes.decode_u32(1)
 	for i in bytes[5]:
-		if bytes[6 + i * 3 + 2] >= 1 << Species.ACTIONS.size():
+		if bytes[7 + i * 3 + 2] >= 1 << Species.ACTIONS.size():
 			return {}
-		orders[first + i] = Species.decode_order(bytes, 6 + i * 3)
+		orders[first + i] = Species.decode_order(bytes, 7 + i * 3)
 	return orders
+
+
+# Sala válida: el puesto propio está ocupado y cada jugador tiene corredor y estado.
+static func valid_room(data: Dictionary) -> bool:
+	if not data.get("seats") is Array or data.seats.size() != 2 or not data.get("seat") is int \
+			or data.seat < 0 or data.seat > 1 or data.seats[data.seat] == null \
+			or not data.get("difficulty") is int or data.difficulty < 0 or data.difficulty > 2 or not data.get("racing") is bool:
+		return false
+	return data.seats.all(func(s): return s == null or _valid_seat(s))
+
+
+static func _valid_seat(seat: Variant) -> bool:
+	return seat is Dictionary and seat.get("ready") is bool and _in_dozen(seat.get("character"))
+
+
+static func _in_dozen(value: Variant) -> bool:
+	return value is int and value >= 0 and value < 12
+
+
+# Los avisos que se pueden mostrar. Los demás se descartan.
+static func valid_events(raw: Variant) -> Array:
+	return raw.filter(_valid_event) if raw is Array else []
+
+
+static func _valid_event(event: Variant) -> bool:
+	return event is Dictionary and event.get("kind") is String and event.get("note") is String \
+		and _in_dozen(event.get("source")) and _in_dozen(event.get("target"))
+
+
+# Puestos y órdenes que mantiene cada jugador. Vacía hasta que llega la primera.
+static func valid_held(raw: Variant) -> bool:
+	return raw is Dictionary and raw.keys().all(func(slot): return _in_dozen(slot) and (raw[slot] == {} or Species.valid_order(raw[slot])))
+
+
+static func valid_result(raw: Variant) -> bool:
+	return raw is Array and raw.size() == 12 and raw.all(_valid_row)
+
+
+static func _valid_row(row: Variant) -> bool:
+	return row is Dictionary and _in_dozen(row.get("slot")) and _in_dozen(row.get("character")) \
+		and row.get("rank") is int and row.get("time") is float
 
 
 # Quita los nombres de los campos y guarda cada uno como una columna, con decimales de

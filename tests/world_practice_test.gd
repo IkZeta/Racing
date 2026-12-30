@@ -64,7 +64,7 @@ func run() -> void:
 		check(game.passed.size() == Practice.LESSONS.size(), "volver a la lista conserva las marcas")
 	game.queue_free()
 	# El hilo de sonido suelta las pistas después de liberar la escena.
-	await create_timer(0.25).timeout
+	await create_timer(0.6).timeout
 	Practice.save_path = previous_path
 
 

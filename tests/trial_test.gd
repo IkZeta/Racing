@@ -57,5 +57,24 @@ func records() -> void:
 	check(Trial.new().start(2) != null and Trial.new().best(2).is_empty(), "un archivo alterado no se usa")
 
 
+# Si el disco falla no se pierde la marca buena ni se anuncia otra que no existe.
+func unwritable() -> void:
+	var folder := Trial.folder
+	Trial.folder = "user://prueba_marca_bloqueada"
+	DirAccess.make_dir_recursive_absolute(Trial.folder)
+	# Una carpeta con el nombre del archivo temporal impide escribirlo.
+	DirAccess.make_dir_recursive_absolute(Trial.folder.path_join("4.bin.tmp"))
+	var trial := Trial.new()
+	var race = trial.start(4)
+	var mind: Dictionary = race.racers[0].brain.duplicate(true)
+	while race.racers[0].finish == 0.0 and race.tick < 9000:
+		race.step({0: trial.take(pilot(race, mind))})
+		trial.follow(race)
+	check(trial.new_record and trial.unsaved, "se avisa de que no se ha guardado")
+	check(trial.best(4).is_empty() and trial.peek(4) == 0.0, "la marca sin guardar no cuenta")
+	Trial.folder = folder
+
+
 func run() -> void:
 	records()
+	unwritable()

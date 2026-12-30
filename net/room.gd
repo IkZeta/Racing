@@ -127,6 +127,7 @@ func _begin() -> void:
 	for member in members.values():
 		race.racers[GRID[member.seat]].character = member.character
 	authority = Authority.new(race)
+	heat += 1
 	stats = {}
 	result = []
 	running = false
@@ -141,7 +142,7 @@ func _seat(id: int, resumed: bool) -> void:
 	var slot: int = GRID[members[id].seat]
 	authority.join(id, slot)
 	stats[id] = {"slot": slot, "newest": authority.race.tick - 1 if resumed else -1, "margin": Authority.MAX_AHEAD, "missed": 0}
-	_send(id, Protocol.encode_data(Protocol.START, {"version": Protocol.VERSION, "slot": slot,
+	_send(id, Protocol.encode_data(Protocol.START, {"version": Protocol.VERSION, "heat": heat, "slot": slot,
 		"state": authority.race.snapshot(), "resumed": resumed}), true)
 
 

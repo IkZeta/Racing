@@ -23,6 +23,12 @@ static func unpack(sim, data: Variant) -> bool:
 	for r in data.racers:
 		if not _valid(r, model.racers[0], sim):
 			return false
+	# Cada corredor tiene un solo modelo: no puede haber dos iguales.
+	var cast := {}
+	for r in data.racers:
+		cast[r.character] = true
+	if cast.size() != data.racers.size():
+		return false
 	sim.tick = data.tick
 	sim.elapsed = data.elapsed
 	sim.difficulty = data.difficulty

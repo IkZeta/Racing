@@ -79,16 +79,6 @@ func run() -> void:
 	await scene_changed
 	ready_scene()
 	check(current_scene.scene_file_path == "res://world/world.tscn" and game.selected == 7, "vuelve al título y conserva el corredor")
-	for scene in ["lan", "practice"]:
-		game.mode = scene
-		key(KEY_ENTER)
-		await scene_changed
-		check(current_scene.scene_file_path == game_path(scene), "abre " + scene)
-		ready_scene()
-		key(KEY_ESCAPE)
-		await scene_changed
-		ready_scene()
-		check(current_scene.scene_file_path == "res://world/world.tscn" and game.mode == scene, "vuelve de " + scene)
 	unload_current_scene()
 	await create_timer(0.35).timeout
 

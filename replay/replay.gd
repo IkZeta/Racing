@@ -31,7 +31,8 @@ func _ready() -> void:
 	super()
 	phase = "paused"
 	get_window().files_dropped.connect(func(paths): open_file(paths[0]))
-	var asked := ""
+	var asked: String = Tape.asked
+	Tape.asked = ""
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--repeticion="):
 			asked = argument.trim_prefix("--repeticion=")

@@ -39,7 +39,7 @@ La prueba `tests/island_road_test.gd` comprueba el ancho y la continuidad del as
 
 ## Modos de la isla
 
-`world_state_test.gd` restaura carreras a medias y rechaza estados imposibles. `trial_test.gd` cubre marcas, fantasma y archivos dañados. `tape_test.gd` y `replay_scene_test.gd` cubren las repeticiones. `world_practice_test.gd` supera las once lecciones con órdenes y comprueba que acelerar sin más no basta. `lan_test.gd` y `lan_leave_test.gd` abren dos copias del juego en un proceso, solo por 127.0.0.1, con retraso y pérdidas simuladas. `modes_test.gd` y `mode_scenes_test.gd` recorren los modos desde el título.
+`world_state_test.gd` restaura carreras a medias y rechaza estados imposibles. `trial_test.gd` cubre marcas, fantasma y archivos dañados. `tape_test.gd` y `replay_scene_test.gd` cubren las repeticiones. `world_practice_test.gd` supera las once lecciones con órdenes y comprueba que acelerar sin más no basta. `lan_test.gd` y `lan_leave_test.gd` abren dos copias del juego en un proceso, solo por 127.0.0.1, con retraso y pérdidas simuladas. `lan_guard_test.gd` envía datos rotos y atrasados. `modes_test.gd`, `mode_scenes_test.gd` y `mode_switch_test.gd` recorren los modos desde el título.
 
 Lanza las capturas de una en una. Dos procesos con la misma caché de sombreadores pueden dejar el suelo en gris.
 

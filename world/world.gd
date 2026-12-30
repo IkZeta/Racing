@@ -55,6 +55,8 @@ var mode: String = kept.mode
 var trial := Trial.new()
 # Grabación de la carrera en curso. Se guarda al llegar a la meta.
 var tape = null
+# Archivo de la última carrera. Vacío si no se ha podido guardar.
+var saved_path := ""
 var ghost_actor: Node3D
 var _ghost_kind := -1
 var _ghost_skin := StandardMaterial3D.new()
@@ -215,6 +217,7 @@ func restart(state: String) -> void:
 func _new_race(state: String):
 	trial.stop()
 	tape = null
+	saved_path = ""
 	if state != "count":
 		return Sim.new(selected, difficulty, 1)
 	if mode == "trial":
@@ -245,7 +248,8 @@ func set_mode(step: int) -> void:
 
 
 func watch_replay() -> void:
-	if tape and tape.ticks > 0:
+	if saved_path:
+		Tape.asked = saved_path
 		mode = "race"
 		open_scene(SCENES.replay)
 
@@ -632,7 +636,7 @@ func advance(orders: Dictionary) -> void:
 				phase = "results"
 				effects.sound("finish")
 				if tape:
-					tape.save(Tape.folder)
+					saved_path = tape.save(Tape.folder)
 			_: effects.sound(event.kind)
 
 

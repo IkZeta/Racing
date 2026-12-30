@@ -17,6 +17,8 @@ var new_record := false
 var previous := 0.0
 var _cache := {}
 var _shown := {}
+# La marca es la mejor, pero no se ha podido escribir.
+var unsaved := false
 var _orders := PackedByteArray()
 var _character := 0
 var _reach := 0.0
@@ -46,6 +48,7 @@ func start(character: int) -> RefCounted:
 	_orders.clear()
 	_reach = 0.0
 	new_record = false
+	unsaved = false
 	record = best(character)
 	previous = record.get("time", 0.0)
 	ghost = Sim.solo(character) if not record.is_empty() else null
@@ -94,23 +97,27 @@ func _finish(time: float) -> void:
 	if checked.is_empty():
 		push_warning("La contrarreloj no se puede repetir y no se guarda")
 		return
-	_cache[_character] = checked
-	_shown[_character] = time
-	_save(data)
+	# Si no se puede escribir, sigue valiendo la marca del disco.
+	unsaved = not _save(data)
+	if not unsaved:
+		_cache[_character] = checked
+		_shown[_character] = time
 
 
 # Escribe aparte y renombra para no perder el récord anterior si algo falla.
-func _save(data: Dictionary) -> void:
+func _save(data: Dictionary) -> bool:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var target := path(data.character)
 	var file := FileAccess.open(target + ".tmp", FileAccess.WRITE)
 	if file == null:
 		push_warning("No se puede guardar el récord en %s" % folder)
-		return
+		return false
 	var stored := file.store_buffer(var_to_bytes(data))
 	file.close()
 	if not stored or DirAccess.rename_absolute(target + ".tmp", target) != OK:
 		push_warning("No se puede guardar el récord en %s" % target)
+		return false
+	return true
 
 
 func _load(character: int) -> Dictionary:

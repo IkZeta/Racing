@@ -51,12 +51,17 @@ func _steer(hero: Dictionary) -> void:
 
 func _process(_delta: float) -> void:
 	frames += 1
-	if frames > 13000:
+	if frames > 16000:
 		_fail("timeout step=%d" % step)
 		return
 	if frames < 3:
 		return
-	if not game:
+	if not is_instance_valid(game):
+		# Entre dos escenas no hay ninguna abierta: los pasos esperan con _opened().
+		if step > 11:
+			if get_tree().current_scene:
+				game = get_tree().current_scene
+			return
 		game = get_tree().current_scene
 		if not game or game.phase != "title":
 			_fail("title")

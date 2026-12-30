@@ -190,6 +190,11 @@ func _physics_process(dt: float) -> void:
 		clampf(hero.speed / 30.0, 0.1, 1.0) if racing and hero.drift != 0.0 else 0.0, effects.muted, dt)
 	if racing:
 		advance({0: {} if leaving else command()})
+		# El servidor cierra la carrera aunque este jugador no llegue a meta.
+		if client and phase == "racing" and not client.result.is_empty():
+			leaving = false
+			_clear_controls()
+			phase = "results"
 	elif client:
 		_pump()
 		if phase in ["count", "results"]:
