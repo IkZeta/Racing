@@ -450,7 +450,7 @@ func update_view(dt: float) -> void:
 			var nearest := Geometry3D.get_closest_point_to_segment(body,camera.position,focus)
 			var gap := nearest.distance_to(body)
 			if (body-focus).dot(camera.position-focus) > 0.0:
-				shown = gap > 1.43 and body.distance_to(camera.position)>2.35
+				shown = gap > 1.7 and body.distance_to(camera.position) > 4.0
 		actor.set_opacity(1.0 if shown else 0.0)
 		var spot := Map.probe(r.pos)
 		shadows[i].visible = shown and r.mode != "dig" and r.y - spot.y < 30.0

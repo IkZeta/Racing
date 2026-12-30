@@ -44,7 +44,7 @@ func run() -> void:
 		for id in [0, 4, 6, 8, 11]:
 			var log := hop(id, grove, line)
 			check(log.hops == grove.spots.size() and log.rescues == 0 and log.landed, "arboleda %d completa con %d: %s" % [n, id, log])
-			check(log.end.distance_to(grove.exit) < 20.0 and Map.zone(log.end) == Map.LAND, "cae junto al nudo: %s" % log.end)
+			check(log.end.distance_to(grove.exit) < 24.0 and Map.zone(log.end) == Map.LAND, "cae junto al nudo: %s" % log.end)
 			check(log.note == "%d / %d" % [grove.spots.size(), grove.spots.size()], "cuenta de copas")
 			if id == 0:
 				print("arboleda %d: %.1f s, %.0f m, altura %.1f" % [n, log.time, Map.length_of(line), log.high])

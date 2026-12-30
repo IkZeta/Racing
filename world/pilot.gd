@@ -8,7 +8,7 @@ const Combat = preload("res://world/combat.gd")
 const DOUBT := [0.35, 0.16, 0.05]
 const EFFORT := [0.88, 0.95, 1.0]
 # Por segundo con un rival a tiro, probabilidad de defenderse y segundos de reacción.
-const ATTACK := [0.10, 0.25, 0.5]
+const ATTACK := [0.05, 0.1, 0.18]
 const DEFEND := [0.2, 0.4, 0.6]
 const REACT := [0.4, 0.3, 0.2]
 const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 23.0, "dig": 22.0, "leaf": 22.8}

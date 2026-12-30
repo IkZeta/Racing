@@ -191,7 +191,7 @@ func _aim(p):
 	var chevron := PackedVector2Array([tip + Vector2(-9, -6), tip, tip + Vector2(9, -6)])
 	draw_polyline(chevron, INK, 8, true)
 	draw_polyline(chevron, Color("ff885b"), 4, true)
-	center(tip.x, tip.y - 14, "%s  %s" % [key_of("attack"), NAMES[rival.character]], 15, WHITE, BOLD, 5)
+	center(tip.x, tip.y - 14, key_of("attack"), 15, WHITE, BOLD, 5)
 
 
 func _warning(p):
@@ -237,9 +237,9 @@ func _detour(p):
 		if not game.camera.is_position_in_frustum(point):
 			continue
 		var tip: Vector2 = game.camera.unproject_position(point)
-		tip = tip.clamp(Vector2(350, 262), Vector2(930, 470))
-		if used.any(func(y): return absf(y - tip.y) < 56.0):
-			tip.y = used[-1] + (58.0 if used[-1] < 400.0 else -58.0)
+		tip = tip.clamp(Vector2(330, 250), Vector2(950, 322))
+		if used.any(func(y): return absf(y - tip.y) < 48.0):
+			tip.y = used[-1] + (50.0 if used[-1] < 290.0 else -50.0)
 		used.append(tip.y)
 		var info: Dictionary = Map.ROUTES[sign.kind]
 		var close: bool = sign.gap < 45.0 and sign.state == "open"

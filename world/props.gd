@@ -83,23 +83,28 @@ func stamp(places: Array, reflect := true, near := 0.0, far := 0.0, shadow := tr
 
 # Modelo local de private_art/escena, si está. Descarta la malla pendiente y ocupa su sitio.
 # Sin el archivo devuelve false y se usa la malla dibujada por código.
-func swap(name: String, places: Array, far := 0.0, shadow := true) -> bool:
+static func local_mesh(name: String) -> Mesh:
 	var file := "res://private_art/escena/%s.glb" % name
 	if not ResourceLoader.exists(file):
-		return false
+		return null
 	var scene: Node = load(file).instantiate()
 	var found := scene.find_children("*", "MeshInstance3D", true, false)
-	if found.is_empty():
-		scene.free()
+	var mesh: Mesh = null if found.is_empty() else found[0].mesh
+	scene.free()
+	return mesh
+
+
+func swap(name: String, places: Array, far := 0.0, shadow := true) -> bool:
+	var shape := local_mesh(name)
+	if shape == null:
 		return false
 	model._finish("Prop").free()
 	var mesh := MeshInstance3D.new()
-	mesh.mesh = found[0].mesh
+	mesh.mesh = shape
 	if not shadow:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	land.batch(mesh, places, true, 0.0, far)
 	mesh.free()
-	scene.free()
 	return true
 
 
@@ -184,6 +189,12 @@ func _woods() -> void:
 		model._groves()
 		var trunk := model.get_child(-1) as MeshInstance3D
 		var leaves: MeshInstance3D = model._foliage.bake()
+		leaves.material_override.set_shader_parameter("clear_near", 7.0)
+		var bark: StandardMaterial3D = model._material.duplicate()
+		bark.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		bark.distance_fade_min_distance = 3.0
+		bark.distance_fade_max_distance = 7.0
+		trunk.material_override = bark
 		land.batch(trunk, sets[kind], true, 0.0, DETAIL)
 		land.batch(leaves, sets[kind], false, 0.0, DETAIL * 0.8)
 		leaves.free()
@@ -273,12 +284,18 @@ func _canopies(sets: Dictionary) -> void:
 			var top: Vector3 = grove.spots[k]
 			var p := Vector2(top.x, top.z)
 			var foot := p
-			# El tronco nace fuera de la calzada y en suelo firme.
-			for ray in 24:
-				var out := p + Vector2.from_angle(TAU * ray / 24.0) * 6.0
-				if Map.zone(out) == Map.LAND and not Map.on_track(out) and (foot == p or Map.line_distance(land.road, out) > Map.line_distance(land.road, foot)):
-					foot = out
-			var base := Map.world(foot, Map.probe(foot).y - 0.3)
+			var best := INF
+			# El tronco nace fuera de la calzada, en firme si puede ser y si no junto al puente.
+			for ray in 32:
+				for reach in [3.0, 5.0, 7.0, 9.0, 12.0, 15.0]:
+					var out: Vector2 = p + Vector2.from_angle(TAU * ray / 32.0) * reach
+					if Map.line_distance(land.road, out) < 9.6 or Map.on_track(out):
+						continue
+					var cost: float = reach + (0.0 if Map.zone(out) == Map.LAND else 8.0)
+					if cost < best:
+						best = cost
+						foot = out
+			var base := Map.world(foot, Map.probe(foot, true).y - 0.3)
 			var tip := Map.world(p, top.y)
 			# La malla del árbol mide 9,8 m. Se inclina sin torcer la copa.
 			var basis := Basis(Vector3.RIGHT * 1.35, (tip - base) / 9.3, Vector3.BACK * 1.35)
@@ -867,9 +884,22 @@ func _balloons() -> void:
 	land.add_child(balloons)
 	var tints := [CORAL, Color("18c8c0"), Color("ffad21"), Color("8a63d8")]
 	var spots := [Vector2(-62, 210), Vector2(58, 150), Vector2(-250, 380), Vector2(-20, 520), Vector2(210, 560), Vector2(96, 700), Vector2(-150, 790), Vector2(60, 905), Vector2(-90, 940), Vector2(260, 60)]
+	var shape := local_mesh("Globo")
 	for i in spots.size():
 		var p: Vector2 = spots[i]
+		if shape:
+			var node := MeshInstance3D.new()
+			node.mesh = shape
+			node.position = Map.world(p, Map.probe(p).y + 26.0 + 17.0 * absf(sin(i * 2.0)))
+			node.rotation.y = i * 1.9
+			node.scale = Vector3.ONE * (5.6 + 1.6 * sin(i * 1.7))
+			node.layers |= land.Mirror.SCENERY
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			balloons.add_child(node)
+			continue
 		model._balloon(Map.world(p, Map.probe(p).y + 36.0 + 17.0 * absf(sin(i * 2.0))), 5.0 + 1.6 * sin(i * 1.7), tints[i % 4])
+	if shape:
+		return
 	var mesh: MeshInstance3D = model._finish("Balloons")
 	mesh.reparent(balloons, false)
 	mesh.layers |= land.Mirror.SCENERY

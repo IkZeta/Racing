@@ -214,14 +214,16 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 	var here := Map.probe(r.pos)
 	var medium: String = "leaf" if r.hop > 0 else (r.mode if r.mode != "" else Map.ZONE_ROUTE[int(here.x)])
 	var axis := float(order.get("rise", false)) - float(order.get("dive", false))
-	var turn := TURN * (1.3 if order.throttle < 0.3 else 1.0) * (0.0 if r.stun > 0.0 else 1.0)
+	# Entre copas se corrige más el rumbo.
+	var turn := TURN * (1.3 if order.throttle < 0.3 or r.hop > 0 else 1.0) * (0.0 if r.stun > 0.0 else 1.0)
 	# A poca velocidad también se puede girar para salir de un rincón.
 	r.heading = wrapf(r.heading + r.steer * turn * TICK, -PI, PI)
 	var goal: float = (22.0 + r.stage * 1.5) * PACE.get(medium, 1.0) * order.throttle
 	if r.boost > 0.0:
 		goal += 7.0
 	if r.stun > 0.0:
-		goal = 0.0
+		# Un golpe frena, pero no planta al corredor en seco. El rescate sí.
+		goal *= 0.4 if r.stun <= 0.8 else 0.0
 	if r.mode == "dig" and r.breath <= 0.0:
 		goal = minf(goal, 11.0)
 	r.speed = move_toward(r.speed, goal, (33.0 if r.boost > 0.0 or r.stun > 0.0 else 17.0) * TICK)
@@ -287,7 +289,7 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 # Salto que llega a un punto a la velocidad que se lleva. El rumbo lo pone cada cual.
 static func _spring(r: Dictionary, to: Vector2, height: float) -> void:
 	# Entre copas se acelera nada más rebotar.
-	var pace: float = maxf(r.speed, (22.0 + r.stage * 1.5) * PACE.leaf) if r.hop > 0 else maxf(r.speed, 14.0)
+	var pace: float = maxf(r.speed, (22.0 + r.stage * 1.5) * PACE.leaf + (5.0 if r.boost > 0.5 else 0.0)) if r.hop > 0 else maxf(r.speed, 14.0)
 	var time := clampf(r.pos.distance_to(to) / pace, 0.5, 1.6)
 	# Un poco de margen para caer sobre la copa y no rozarla.
 	r.vertical = clampf((height + 0.3 - r.y + 0.5 * GRAVITY * time * time) / time, 5.0, 26.0)
@@ -308,8 +310,8 @@ func _perch(i: int, r: Dictionary, before: float) -> void:
 				var next: Vector3 = grove.spots[k + 1]
 				_spring(r, Vector2(next.x, next.z), next.y)
 			else:
-				_spring(r, grove.exit, Map.probe(grove.exit).y)
 				r.boost = maxf(r.boost, 1.5)
+				_spring(r, grove.exit, Map.probe(grove.exit).y)
 			_event("canopy", i, "%d / %d" % [k + 1, grove.spots.size()])
 			return
 

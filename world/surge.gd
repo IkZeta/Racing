@@ -55,7 +55,7 @@ void fragment() {
 	float arm = 0.07 + 0.80 * back;
 	float width = 0.07 + 0.13 * back;
 	float crest = 1.0 - smoothstep(0.0, width, abs(side - arm + (grain - 0.5) * 0.10));
-	float churn = (1.0 - smoothstep(0.0, 0.16 + 0.12 * back, side)) * (1.0 - smoothstep(0.2, 0.95, back));
+	float churn = (1.0 - smoothstep(0.0, 0.11 + 0.07 * back, side)) * (1.0 - smoothstep(0.05, 0.6, back));
 	float veil = (1.0 - smoothstep(arm - 0.1, arm, side)) * 0.35;
 	float foam = max(crest * 1.25, max(churn, veil * grain)) * (1.0 - smoothstep(0.45, 1.0, back));
 	foam = smoothstep(0.26, 0.6, foam * (0.12 + 1.45 * grain));

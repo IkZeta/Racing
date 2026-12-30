@@ -114,8 +114,8 @@ const TRAILS := [
 # Tramos de la isla: tipo y trazado. Los extremos son nudos. En cada nudo se puede
 # cambiar de elemento, y todos los de la carretera sirven a las doce especies.
 # Altura de las copas sobre el suelo y radio en el que rebotan.
-const CANOPY_TOP := 7.5
-const CANOPY_REACH := 5.0
+const CANOPY_TOP := 9.6
+const CANOPY_REACH := 6.0
 const LEGS := [
 	["land", [Vector2(0, 20), Vector2(38, 120)]],
 	["land", [Vector2(38, 120), Vector2(20, 225)]],
@@ -150,7 +150,7 @@ const LEGS := [
 	["wind", [Vector2(20, 225), Vector2(-10, 222), Vector2(-60, 284), Vector2(-40, 335), Vector2(-68, 398), Vector2(-70, 440)]],
 	["wind", [Vector2(94, 498), Vector2(127, 560), Vector2(95, 618), Vector2(120, 678)]],
 	# Copas: seta de impulso, un árbol por punto y caída en el nudo final.
-	["leaf", [Vector2(20, 225), Vector2(32, 246), Vector2(38, 266), Vector2(44, 284), Vector2(39, 304), Vector2(35, 321), Vector2(39, 342), Vector2(35, 360), Vector2(21, 377), Vector2(20, 400)]],
+	["leaf", [Vector2(20, 225), Vector2(32, 246), Vector2(37, 266), Vector2(41, 284), Vector2(40, 304), Vector2(37, 322), Vector2(36, 342), Vector2(31, 360), Vector2(23, 378), Vector2(20, 400)]],
 	["leaf", [Vector2(-70, 440), Vector2(-55, 472), Vector2(-51, 494), Vector2(-50, 515), Vector2(-54, 534), Vector2(-62, 552), Vector2(-70, 580)]],
 	["leaf", [Vector2(0, 625), Vector2(13, 642), Vector2(21, 661), Vector2(27, 680), Vector2(32, 699), Vector2(37, 717), Vector2(40, 735), Vector2(35, 752), Vector2(26, 768), Vector2(17, 785), Vector2(10, 805)]],
 	["wire", [Vector2(0, 20), Vector2(45, 70), Vector2(-20, 420), Vector2(-70, 440)]],
