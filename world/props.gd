@@ -83,7 +83,7 @@ func stamp(places: Array, reflect := true, near := 0.0, far := 0.0, shadow := tr
 
 # Modelo local de private_art/escena, si está. Descarta la malla pendiente y ocupa su sitio.
 # Sin el archivo devuelve false y se usa la malla dibujada por código.
-func swap(name: String, places: Array, far := 0.0) -> bool:
+func swap(name: String, places: Array, far := 0.0, shadow := true) -> bool:
 	var file := "res://private_art/escena/%s.glb" % name
 	if not ResourceLoader.exists(file):
 		return false
@@ -95,6 +95,8 @@ func swap(name: String, places: Array, far := 0.0) -> bool:
 	model._finish("Prop").free()
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = found[0].mesh
+	if not shadow:
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	land.batch(mesh, places, true, 0.0, far)
 	mesh.free()
 	scene.free()
@@ -195,11 +197,14 @@ func _woods() -> void:
 			var step := 3 if far else 5
 			var tint := Color("1f5f4a").lerp(Color("4f9a55"), float(k) / step)
 			model._pole(UP * (1.6 + 8.4 * k / step), UP * (5.6 + 8.4 * k / step - k * 0.35), 3.0 * (1.0 - 0.72 * k / step), 0.0, tint, 6 if far else 9)
+		if not far and swap("Pino", sets.pine, DETAIL, false):
+			continue
 		stamp(sets.pine, true, DETAIL if far else 0.0, 0.0 if far else DETAIL, not far)
 	Coast._palm(model, -UP * 0.3, 7.6, 0.7)
 	for k in 3:
 		model._puff(Vector3(1.55 + 0.3 * k, 6.6, 0.9 - 0.4 * k), Vector3.ONE * 0.26, Color("7b4a2c"), 5)
-	stamp(sets.palm, true, 0.0, 420.0)
+	if not swap("Palmera", sets.palm, 420.0):
+		stamp(sets.palm, true, 0.0, 420.0)
 	model._pole(-UP, Vector3(0.3, 4.2, 0), 0.42, 0.24, Color("3b2a30"), 6)
 	for k in 6:
 		var root := Vector3(0.05 * k, 1.6 + 0.5 * k, 0)
@@ -216,7 +221,8 @@ func _woods() -> void:
 	model._puff(UP * 0.5, Vector3(1.7, 1.3, 1.4), Color("9a938e"), 7)
 	model._puff(Vector3(1.3, 0.25, 0.7), Vector3(0.9, 0.7, 0.8), Color("867f82"), 6)
 	model._puff(Vector3(-0.2, 1.35, 0), Vector3(1.0, 0.25, 0.8), Color("77a94b"), 6)
-	stamp(sets.boulder, false, 0.0, 260.0)
+	if not swap("Roca", sets.boulder, 260.0):
+		stamp(sets.boulder, false, 0.0, 260.0)
 	for k in 9:
 		var at := Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * sqrt(k) * 0.72
 		model._pole(at - UP * 0.5, at + UP * (3.6 - 0.34 * k + 0.6 * sin(k * 5.0)), 0.48, 0.44, Color("38303a").lerp(Color("5a4a50"), 0.1 * k), 6)
@@ -503,7 +509,8 @@ func _sea_stacks() -> void:
 			model._pole(out - UP * 0.5, out + UP * high * 0.55, 0.72 - 0.05 * k, 0.5 - 0.04 * k, Color("7f8a90"), 8)
 			model._pole(out + UP * high * 0.55, out + UP * high, 0.54 - 0.04 * k, 0.36 - 0.03 * k, Color("a39a90"), 8)
 			model._puff(out + UP * high, Vector3(0.42 - 0.03 * k, 0.12, 0.42 - 0.03 * k), Color("7dbb4c"), 8)
-		stamp(far if wide else stacks, true, 0.0, 0.0, not wide, land.paint(land.ROCK))
+		if wide or not swap("Farallon", stacks):
+			stamp(far if wide else stacks, true, 0.0, 0.0, not wide, land.paint(land.ROCK))
 	# Espuma alrededor de cada farallón y de los escollos.
 	for k in 16:
 		var a := Vector3(cos(TAU * k / 16.0), 0, sin(TAU * k / 16.0))
@@ -753,7 +760,8 @@ func _cherry_road() -> void:
 	model._pole(Vector3(-10.2, 10.15, 0), Vector3(10.2, 10.15, 0), 0.3, 0.3, ink, 6)
 	model._pole(Vector3(-8.4, 7.9, 0), Vector3(8.4, 7.9, 0), 0.27, 0.27, red, 6)
 	box(Vector3(0, 8.8, 0), Vector3(1.5, 1.6, 0.4), SAND)
-	stamp(gates)
+	if not swap("Portico", gates):
+		stamp(gates)
 	model._pole(-UP * 0.3, UP * 2.2, 0.17, 0.13, ink, 5)
 	model._puff(UP * 2.65, Vector3(0.42, 0.52, 0.42), Color("ff8a4a"), 8)
 	model._pole(UP * 3.0, UP * 3.4, 0.66, 0.06, ink, 6)

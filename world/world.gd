@@ -32,6 +32,7 @@ var _clouds := Node3D.new()
 var speed_mix := Node.new()
 var actors := []
 var wakes := []
+var foams := []
 var shadows := []
 var colors := []
 var selected := 0
@@ -78,6 +79,8 @@ func _ready() -> void:
 		var wake = Wake.new()
 		add_child(wake)
 		wakes.append(wake)
+		foams.append(Surge.wake())
+		add_child(foams[i])
 		shadows.append(_shadow())
 	add_child(surge)
 	add_child(effects)
@@ -454,6 +457,7 @@ func update_view(dt: float) -> void:
 		shadows[i].position = Map.world(r.pos, spot.y + 0.115)
 		if not shown:
 			wakes[i].hide()
+			foams[i].hide()
 			continue
 		actor.position = Map.world(r.pos, r.y + 0.03)
 		actor.rotation = Vector3(0, -r.heading - r.steer * 0.26, 0)
@@ -465,7 +469,13 @@ func update_view(dt: float) -> void:
 		actor.pose_travel("air" if style == "wire" else style, clock)
 		wakes[i].transform = actor.transform
 		var wake := "lava" if route == "lava" and not r.airborne else style
-		wakes[i].draw_travel(wake if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
+		# Sobre el agua, la espuma es una lámina a ras de la superficie.
+		foams[i].visible = style == "water" and wake == "water" and settings.values.trails and r.speed > 2.0
+		if foams[i].visible:
+			foams[i].position = actor.position
+			foams[i].rotation.y = -r.heading
+			foams[i].mesh.material.set_shader_parameter("flow", clock * 9.0)
+		wakes[i].draw_travel("" if foams[i].visible else wake if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
 		if i == 0:
 			_sounds(r, style, route, dt)
 	effects.sync({"items": []}, clock, dt, phase)

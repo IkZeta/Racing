@@ -36,6 +36,34 @@ void fragment() {
 }
 """
 
+# Estela en V sobre el agua: dos brazos de espuma rota y el surco del centro.
+const WAKE := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float flow = 0.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = smoothstep(0.0, 1.0, fract(p));
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment() {
+	float back = UV.y;
+	float side = abs(UV.x * 2.0 - 1.0);
+	vec2 p = vec2(UV.x * 9.0, back * 11.0 - flow);
+	float grain = noise(p) * 0.6 + noise(p * 2.7) * 0.4;
+	float arm = 0.07 + 0.80 * back;
+	float width = 0.07 + 0.13 * back;
+	float crest = 1.0 - smoothstep(0.0, width, abs(side - arm + (grain - 0.5) * 0.10));
+	float churn = (1.0 - smoothstep(0.0, 0.16 + 0.12 * back, side)) * (1.0 - smoothstep(0.2, 0.95, back));
+	float veil = (1.0 - smoothstep(arm - 0.1, arm, side)) * 0.35;
+	float foam = max(crest * 1.25, max(churn, veil * grain)) * (1.0 - smoothstep(0.45, 1.0, back));
+	foam = smoothstep(0.26, 0.6, foam * (0.12 + 1.45 * grain));
+	ALBEDO = mix(vec3(0.42, 0.88, 0.98), vec3(0.97, 1.0, 1.0), foam);
+	ALPHA = foam * 0.94;
+}
+"""
+
 var shell := MeshInstance3D.new()
 var sparks := MultiMeshInstance3D.new()
 var leaves := MultiMeshInstance3D.new()
@@ -87,6 +115,21 @@ func _cloud(node: MultiMeshInstance3D, mesh: PrimitiveMesh, count: int) -> void:
 	node.custom_aabb = AABB(Vector3.ONE * -40.0, Vector3.ONE * 80.0)
 	node.hide()
 	add_child(node)
+
+
+static func wake() -> MeshInstance3D:
+	var sheet := PlaneMesh.new()
+	sheet.size = Vector2(6.4, 9.5)
+	sheet.center_offset = Vector3(0, 0.1, 4.1)
+	var mat := ShaderMaterial.new()
+	mat.shader = Shader.new()
+	mat.shader.code = WAKE
+	sheet.material = mat
+	var node := MeshInstance3D.new()
+	node.mesh = sheet
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.hide()
+	return node
 
 
 # Oscuridad violeta alrededor del corredor, de 0 a 1. La dibuja screen.gd.
