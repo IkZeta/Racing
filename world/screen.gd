@@ -229,26 +229,28 @@ static func detours(p: Dictionary, heading: float) -> Array:
 	return list.slice(0, 2)
 
 
+# Tarjetas bajo el minimapa y una marca pequeña sobre la entrada.
 func _detour(p):
-	var used := []
+	var y := 366.0
 	for sign in detours(p, game.follow):
-		var ground: float = Map.probe(sign.at).y
-		var point: Vector3 = Map.world(sign.at, ground + 5.5)
+		var info: Dictionary = Map.ROUTES[sign.kind]
+		var ready: bool = sign.state == "open"
+		var close: bool = sign.gap < 45.0 and ready
+		plate(1072, y, 180, 50, SUN if close else GLASS, 9)
+		plate(1072, y, 12, 50, info.color, 5)
+		text_at(1096, y + 22, info.name.to_upper(), 17, INK if close else WHITE, SPEED)
+		text_at(1096, y + 41, "%d m" % roundi(sign.gap) if ready else "%s  Evoluciona" % key_of("evolve"), 15, INK if close else AQUA, BOLD)
+		y += 58.0
+		var point: Vector3 = Map.world(sign.at, Map.probe(sign.at).y + 5.5)
 		if not game.camera.is_position_in_frustum(point):
 			continue
 		var tip: Vector2 = game.camera.unproject_position(point)
-		tip = tip.clamp(Vector2(330, 250), Vector2(950, 322))
-		if used.any(func(y): return absf(y - tip.y) < 48.0):
-			tip.y = used[-1] + (50.0 if used[-1] < 290.0 else -50.0)
-		used.append(tip.y)
-		var info: Dictionary = Map.ROUTES[sign.kind]
-		var close: bool = sign.gap < 45.0 and sign.state == "open"
-		var note := "%d m" % roundi(sign.gap) if sign.state == "open" else "%s  Evoluciona" % key_of("evolve")
-		draw_line(tip + Vector2(0, 14), tip + Vector2(0, 30), Color(info.color, 0.9), 3.0, true)
-		plate(tip.x - 84, tip.y - 26, 168, 42, SUN if close else GLASS, 9)
-		plate(tip.x - 84, tip.y - 26, 11, 42, info.color, 5)
-		center(tip.x + 4, tip.y - 8, info.name.to_upper(), 16, INK if close else WHITE, SPEED)
-		center(tip.x + 4, tip.y + 10, note, 14, INK if close else AQUA, BOLD)
+		if not Rect2(250, 130, 800, 420).has_point(tip):
+			continue
+		var size := lerpf(13.0, 8.0, clampf(sign.gap / DETOUR, 0.0, 1.0))
+		for k in 2:
+			var r := size + 3.0 - 3.0 * k
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-r, -r), tip + Vector2(r, -r), tip + Vector2(0, r)]), INK if k == 0 else info.color)
 
 
 # Flecha hacia la meta respecto al rumbo del corredor.
