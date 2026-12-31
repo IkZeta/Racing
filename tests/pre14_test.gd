@@ -49,5 +49,44 @@ func _init() -> void:
 	if fields < 3:
 		quit(6)
 		return
+	var hero: Dictionary = sim.racers[0]
+	sim._event("turbo", 0)
+	hero.chain_left = 0.0
+	sim._event("stick", 0)
+	if hero.chain != 1:
+		quit(7)
+		return
+	# Todas las formas disponibles, también las privadas durante la integración.
+	hero.mode = ""
+	hero.speed = 22.0
+	hero.boost = 0.0
+	var tested := 0
+	for kind in 12:
+		var actor := preload("res://runner.gd").new()
+		root.add_child(actor)
+		actor.build(kind)
+		if actor._adult:
+			hero.character = kind
+			for stage in 3:
+				hero.stage = stage
+				for frame in 96:
+					var t := frame / 60.0
+					hero.drift = 1.0 if frame < 20 else 0.0
+					hero.airborne = frame >= 24 and frame < 75
+					hero.vertical = 10.0 - 23.0 * (frame - 24) / 60.0 if hero.airborne else 0.0
+					hero.impact = 11.0 if frame >= 75 else 0.0
+					actor.pose(t, hero.speed, hero.airborne, hero.drift, stage, false, false)
+					actor.pose_travel("", t)
+					actor.action(hero, t)
+					var skin = actor._adult
+					var foot: float = skin.position.y + skin._lowest_sole()
+					if not is_finite(foot) or foot < -0.15 or not skin.transform.is_finite():
+						print("Apoyo ", kind, " ", stage, " ", frame, " ", foot)
+						actor.free()
+						quit(8)
+						return
+				tested += 1
+		actor.free()
+	print("Formas privadas probadas ", tested)
 	print("Pre14 PASS")
 	quit()
