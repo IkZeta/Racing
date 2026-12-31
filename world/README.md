@@ -111,7 +111,7 @@ Comparte con la raíz las especies (`species.gd`, `affinities.gd`), las criatura
 - Las repeticiones y las marcas guardan órdenes, no posiciones. Un cambio en la simulación puede invalidarlas. El reproductor avisa y no se sobrescribe ninguna.
 - En LAN, el servidor manda. Entre estados, cada equipo solo simula a los jugadores. Los rivales siguen su rumbo y se corrigen con suavidad.
 - La sala LAN no tiene contrarreloj, práctica ni grabación.
-- Falta revisar la isla con GPU: materiales, espuma, humo, reflejos y fluidez. En las vistas de prueba hay de 49.000 a 360.000 triángulos y de 67 a 440 grupos, sin contar las hojas ni la pasada del reflejo.
+- Se revisaron capturas con GPU de la salida, los cables, el combate y la playa al atardecer. Falta medir los FPS del ejecutable durante una carrera completa.
 - La escena tarda unos 3 s en construirse sin ventana en el equipo de desarrollo, con 2,1 millones de triángulos en total. La rejilla descarta por bloques los segmentos lejanos y pasó de 5,4 a 1,2 s.
 - La música y los efectos solo se han medido (picos y nivel medio). Falta escucharlos.
 - El decorado se ha guiado por las notas de `roadmap/referencia.md`. El vídeo privado no estaba accesible en esta sesión.

@@ -43,3 +43,13 @@ Paquete privado y local, exportado del código de `8d202ec`. No se publica porqu
 ```
 
 `verify.py` ejecutó el EXE en Windows 11 sin ventana. Cubre ajustes, salida, pausa, reinicio, una carrera completa, los 36 modelos, la repetición de esa carrera, la contrarreloj, la práctica y la apertura de una sala en 127.0.0.1. No cubre dos equipos, un mando físico, la escucha por altavoces ni los FPS del EXE.
+
+## Pre12 · Copa de seis
+
+Paquete privado local `Rafaga-Pre12-Isla-Windows-x64.zip` para Windows x64 del código de `77c1dfa`. Incluye los modelos privados y queda fuera de Git.
+
+```text
+3b6221114041e27064e33e2af1a38d5457d5fab6b2b2f5ecd00e1fe33fc211e2  Rafaga-Pre12-Isla-Windows-x64.zip
+```
+
+El ejecutable extraído completó las tres vueltas en 607,57 s con entradas simuladas, seis corredores y evolución hasta adulta. Se verificaron los 36 modelos, la repetición, ajustes, pausa, reinicio, contrarreloj, práctica y sala local. La prueba usa audio Dummy y muestrea la vista cada diez pasos durante la carrera. Los tiempos son de simulación. El mando físico y la LAN entre equipos distintos siguen pendientes.
