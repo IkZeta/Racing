@@ -1,7 +1,7 @@
 extends RefCounted
 # Avanza y salta por una grabación. prepare() la recorre una vez para guardar una
 # instantánea cada KEY_EVERY ticks, medir su duración y comprobar las huellas.
-const Race = preload("res://race.gd")
+const Sim = preload("res://world/sim.gd")
 const KEY_EVERY := 120
 # Tras la última orden grabada, la IA termina la carrera durante un tiempo limitado.
 const TAIL := 12000
@@ -18,7 +18,7 @@ var _keys := []
 
 func _init(source) -> void:
 	tape = source
-	race = Race.new()
+	race = Sim.new()
 	race.restore(tape.first)
 	_keys.append(race.snapshot())
 
@@ -79,4 +79,4 @@ func seek(target: int) -> void:
 
 
 func _step() -> void:
-	race.advance_tick(orders())
+	race.step(orders())

@@ -1,7 +1,8 @@
 extends "res://tests/harness.gd"
 
 const Runner = preload("res://runner.gd")
-const Main = preload("res://main.gd")
+# Escala con la que se midieron las alturas de referencia.
+const SCALE := 0.7
 # Alturas en metros de las crías a tiempo cero en e38e196, incluida la escala de carrera.
 const BASE := [1.597, 1.569, 1.441, 1.590, 1.548, 1.582, 1.410, 1.410, 1.410, 1.509, 1.510, 1.533]
 
@@ -27,7 +28,12 @@ func run() -> void:
 		var actor := Runner.new()
 		root.add_child(actor)
 		actor.build(kind)
-		actor.scale = Vector3.ONE * Main.RUNNER_SCALE
+		if actor._adult:
+			# Con los GLB locales, medir también aquí el modelo procedural.
+			actor._adult.free()
+			actor._adult = null
+			actor._rig.show()
+		actor.scale = Vector3.ONE * SCALE
 		var parts := actor.find_children("*", "", true, false)
 		var initial := Vector2.ZERO
 		var previous := 0.0

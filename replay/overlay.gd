@@ -1,4 +1,4 @@
-extends "res://hud.gd"
+extends "res://world/screen.gd"
 # Panel del reproductor. Usa solo el estilo y las funciones de dibujo de hud.gd.
 const BAR := Rect2(150, 672, 800, 8)
 const BAR_AREA := Rect2(140, 658, 820, 36)
@@ -23,6 +23,9 @@ func standings() -> Array:
 
 
 func _draw():
+	if _part.is_valid():
+		_part.call()
+		return
 	if game.playback == null:
 		return
 	if not game.playback.ready:
@@ -47,8 +50,9 @@ func _draw():
 	plate(960, 24, 296, 108)
 	text_at(982, 56, NAMES[p.character].to_upper(), 25, COLORS[p.character], SPEED)
 	text_at(1130, 56, "%d km/h" % roundi(p.speed * 3.6), 21, WHITE, SPEED)
-	text_at(982, 84, "Vuelta %d / %d     %s" % [mini(sim.LAPS, 1 + floori(p.distance / sim.LENGTH)), sim.LAPS, FORMS[p.stage]], 17)
+	text_at(982, 84, "Meta a %d m     %s" % [ceili(sim.remaining(p)), FORMS[p.stage]], 17)
 	text_at(982, 114, state(p), 17, AQUA)
+	_island(sim)
 	if game.message_left > 0:
 		center(640, 147, game.message, 28, WHITE, SPEED, 8)
 	if game.notice:
@@ -63,12 +67,26 @@ func state(p) -> String:
 		return "En meta"
 	if p.stun > 0.0:
 		return "Aturdido"
-	var mode: String = game.Race.travel_mode(p)
-	if mode:
-		return TRAVEL[mode]
+	var route := Sim.route(p)
+	if route != "land":
+		return Map.ROUTES[route].name
 	if not p.incoming.is_empty():
 		return "Le atacan"
 	return "Turbo" if p.boost > 0.0 else "Energía %d %%" % int(p.energy) if p.stage < 2 else "Corriendo"
+
+
+# Los doce en la isla. El elegido, más grande y con borde blanco.
+func _island(sim):
+	var area := Rect2(1132, 156, 110, 220)
+	world_map(area, Map.ROUTES.keys())
+	for slot in sim.racers.size():
+		var r: Dictionary = sim.racers[slot]
+		if slot != game.hero:
+			disc(spot(area, r.pos), 4, INK)
+			disc(spot(area, r.pos), 3, COLORS[r.character])
+	var me := spot(area, sim.racers[game.hero].pos)
+	disc(me, 7, WHITE)
+	disc(me, 5, COLORS[sim.racers[game.hero].character])
 
 
 func _timeline():
@@ -88,7 +106,7 @@ func _timeline():
 		var x: float = BAR.position.x + BAR.size.x * playback.finishes[slot] / playback.total
 		draw_rect(Rect2(x - 1, BAR.position.y - 5, 2, 18), COLORS[playback.race.racers[slot].character])
 	draw_circle(BAR.position + Vector2(BAR.size.x * share, BAR.size.y * 0.5), 9, WHITE)
-	text_at(150, 662, "%s  /  %s" % [timer(playback.position() * game.Race.TICK), timer(playback.total * game.Race.TICK)], 14)
+	text_at(150, 662, "%s  /  %s" % [timer(playback.position() * Sim.TICK), timer(playback.total * Sim.TICK)], 14)
 	var help := "A  Pausa     Cruceta  ±5 s y corredor     LB / RB  Velocidad     B  Inicio" if game.show_pad \
 		else "ESPACIO  Pausa     ← →  ±5 s     , .  Paso     A / D  Corredor     1 2 3  Velocidad     ESC  Inicio"
 	text_at(330, 662, help, 13, Color("b4c6d9"))

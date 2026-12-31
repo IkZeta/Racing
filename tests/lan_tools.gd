@@ -5,6 +5,7 @@ const Room = preload("res://net/room.gd")
 const Client = preload("res://net/client.gd")
 const Protocol = preload("res://net/protocol.gd")
 const Pilot = preload("res://net/pilot.gd")
+const Sim = preload("res://world/sim.gd")
 const DT := 1.0 / 60.0
 var port := 0
 var a
@@ -63,10 +64,18 @@ func meet() -> void:
 	check(until([a, b], func(): return a.screen == a.ROOM and b.screen == b.ROOM), "los dos en la sala")
 
 
-# Lleva a todos cerca de la meta para no simular las tres vueltas.
+# Lleva a todos cerca de la meta para no simular la carrera entera.
 func near_finish() -> void:
 	for racer in a.server.authority.race.racers:
-		racer.distance = minf(racer.distance + 1900.0, 2250.0)
+		racer.pos = Sim.Map.along(Sim.Map.HIGHWAY.slice(-3), 6.0 * (absi(racer.character) % 4))
+		racer.y = Sim.Map.probe(racer.pos).y
+		racer.heading = Sim.Map.bearing(racer.pos, Sim.Map.HIGHWAY[-2])
+		racer.mode = ""
+		racer.wire = -1
+		racer.airborne = false
+		racer.vertical = 0.0
+		racer.safe = racer.pos
+		Sim.Pilot._rejoin(racer, racer.brain)
 
 
 func ready_up() -> void:

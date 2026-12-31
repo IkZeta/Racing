@@ -1,6 +1,6 @@
 extends "res://net/endpoint.gd"
 # Servidor autoritativo. Es el único que decide el estado y la clasificación.
-const Authority = preload("res://authority.gd")
+const Authority = preload("res://net/authority.gd")
 const STATE_EVERY := 6
 const MAX_TICKS := 12000
 
@@ -12,6 +12,8 @@ var result := []
 # Por cliente: puesto, último tick recibido, margen mínimo y ticks sin orden a tiempo.
 var stats := {}
 var rejected := 0
+# Número de la carrera. Sube con cada revancha.
+var heat := 0
 
 
 # free_slots: puestos de los clientes, por orden de conexión. El resto los lleva la IA.
@@ -33,7 +35,7 @@ func _joined(id: int) -> void:
 	var slot: int = slots.pop_front()
 	authority.join(id, slot)
 	stats[id] = {"slot": slot, "newest": -1, "margin": Authority.MAX_AHEAD, "missed": 0}
-	_send(id, Protocol.encode_data(Protocol.START, {"version": Protocol.VERSION, "slot": slot,
+	_send(id, Protocol.encode_data(Protocol.START, {"version": Protocol.VERSION, "heat": heat, "slot": slot,
 		"state": authority.race.snapshot()}), true)
 
 
@@ -81,6 +83,9 @@ func _orders(id: int, bytes: PackedByteArray) -> void:
 	if orders.is_empty() or not authority.peers.has(id):
 		rejected += 1
 		return
+	# Una orden atrasada de la carrera anterior no cuenta como mensaje roto.
+	if bytes[6] != heat & 255:
+		return
 	for at in orders:
 		# Los repetidos y atrasados son normales: cada mensaje repite los últimos ticks.
 		if authority.submit(id, at, orders[at]) == Authority.ACCEPTED:
@@ -95,5 +100,5 @@ func _publish() -> void:
 	var state := Protocol.compact(authority.race.snapshot())
 	for id in authority.peers:
 		_send(id, Protocol.encode_data(Protocol.STATE,
-			{"state": state, "held": held, "margin": stats[id].margin}))
+			{"heat": heat, "state": state, "held": held, "margin": stats[id].margin}))
 		stats[id].margin = Authority.MAX_AHEAD

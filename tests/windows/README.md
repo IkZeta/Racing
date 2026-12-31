@@ -33,3 +33,13 @@ Revisión `3aef5c1`. [Validación y descarga en Windows](https://github.com/IkZe
 ```text
 22e65294fe0fa3409b8938f8abac3d6137fbd75a7ac973e2fb9f9fd6ea46a2f5
 ```
+
+## Pre11 · isla con todos los modos
+
+Paquete privado y local, exportado del código de `8d202ec`. No se publica porque incluye los modelos de `private_art/`.
+
+```text
+9c55c78382fefbb4a2aadb4a93e2bbe08e1993529bdbc53062cf37d211693000  Rafaga-Windows-x64.zip
+```
+
+`verify.py` ejecutó el EXE en Windows 11 sin ventana. Cubre ajustes, salida, pausa, reinicio, una carrera completa, los 36 modelos, la repetición de esa carrera, la contrarreloj, la práctica y la apertura de una sala en 127.0.0.1. No cubre dos equipos, un mando físico, la escucha por altavoces ni los FPS del EXE.

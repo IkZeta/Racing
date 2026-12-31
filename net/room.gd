@@ -2,8 +2,8 @@ extends "res://net/server.gd"
 # Sala para dos en red local: elección de corredor, carrera, revancha y relevos.
 const Lan = preload("res://net/lan.gd")
 const SEATS := 2
-# Misma fila de la parrilla, un carril a cada lado.
-const GRID := [4, 5]
+# Centro de la primera fila, uno al lado del otro.
+const GRID := [1, 2]
 # Milisegundos sin noticias antes de dar por perdido a un jugador. Mover la ventana en
 # Windows detiene el juego un momento, así que el margen no puede ser muy corto.
 const TIMEOUT_MIN := 3000
@@ -70,6 +70,10 @@ func _message(id: int, bytes: PackedByteArray) -> void:
 	if not choice.is_empty():
 		if state == LOBBY:
 			members[id].merge(choice, true)
+			# Cada corredor es único en la isla: no se puede estar listo con el del otro.
+			for other in members:
+				if other != id and members[other].character == choice.character:
+					members[id].ready = false
 			_announce()
 		return
 	var before := rejected
@@ -113,7 +117,7 @@ func tick() -> void:
 
 
 func _begin() -> void:
-	var race := Race.new(0, difficulty, randi())
+	var race := Sim.new(0, difficulty, randi())
 	var chosen := members.values().map(func(m): return m.character)
 	# Los rivales son los demás personajes, sin repetir los elegidos.
 	var others := range(12).filter(func(c): return c not in chosen)
@@ -123,6 +127,7 @@ func _begin() -> void:
 	for member in members.values():
 		race.racers[GRID[member.seat]].character = member.character
 	authority = Authority.new(race)
+	heat += 1
 	stats = {}
 	result = []
 	running = false
@@ -137,7 +142,7 @@ func _seat(id: int, resumed: bool) -> void:
 	var slot: int = GRID[members[id].seat]
 	authority.join(id, slot)
 	stats[id] = {"slot": slot, "newest": authority.race.tick - 1 if resumed else -1, "margin": Authority.MAX_AHEAD, "missed": 0}
-	_send(id, Protocol.encode_data(Protocol.START, {"version": Protocol.VERSION, "slot": slot,
+	_send(id, Protocol.encode_data(Protocol.START, {"version": Protocol.VERSION, "heat": heat, "slot": slot,
 		"state": authority.race.snapshot(), "resumed": resumed}), true)
 
 

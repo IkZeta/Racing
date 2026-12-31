@@ -91,18 +91,3 @@ func draw_travel(mode: String, clock: float, tint: Color):
 				part(i,Vector3(s*(0.1+arc*0.39),0.14+sin(i+clock*32)*0.18,t*3),Vector3(0.13,0.12,0.62)*fade,spark)
 			"air":
 				part(i,Vector3(s*(1.12+0.44*t),0.88+0.16*sin(clock*10-t*4),t*3.8),Vector3(0.073,0.073,1.12)*fade,Color.WHITE if i%4<2 else tint)
-
-
-# Al tocar el agua se abre una corona. Las dos ramas de la estela siguen detrás.
-func splash(t: float) -> void:
-	visible = true
-	var arc := 4.0 * t * (1.0 - t)
-	for j in 8:
-		var side := 1.0 if j%2 else -1.0
-		var distance := 0.38 + 2.25 * t + 0.12 * sin(j * 7.3)
-		var height := arc * (0.52 + 0.18 * (j%4))
-		var pos := Vector3(side * distance, height, 0.35 * j + t * 1.5)
-		var size := Vector3(0.42, 0.72 + height, 0.54) * (1.0 - t)
-		var basis := Basis(Vector3.BACK, -side * 0.64) * Basis.from_scale(size)
-		multimesh.set_instance_transform(16+j, Transform3D(basis, pos))
-		multimesh.set_instance_color(16+j, Color("abf7ff") if j%3 == 0 else Color.WHITE)

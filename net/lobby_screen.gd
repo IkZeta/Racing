@@ -1,6 +1,7 @@
-extends "res://hud.gd"
+extends "res://world/screen.gd"
 # Menú, sala, carrera y resultado de la partida LAN con el estilo del juego.
 const MAIN := Rect2(63, 520, 300, 64)
+const RUNNER_RECT := Rect2(790, 555, 446, 93)
 const SECOND := Rect2(383, 520, 240, 64)
 
 
@@ -18,11 +19,11 @@ func runner_picker():
 	center(836, 615, "‹", 44, SUN)
 	center(1189, 615, "›", 44, SUN)
 	center(1013, 592, NAMES[id].to_upper(), 25, COLORS[id])
-	center(1013, 618, game.Race.SKILLS[id] + "  •  " + TRAVEL[game.Race.travel_kind(id)], 15, WHITE, BOLD)
+	center(1013, 618, type_label(id, 1) + "  •  " + TRAVEL[game.Species.travel_kind(id)], 15, WHITE, BOLD)
 	center(1013, 640, "Cruceta   Corredor" if game.show_pad else "A / D   Corredor", 15, WHITE, BOLD)
 
 
-func title():
+func lobby_title():
 	for x in range(0, 780, 4):
 		var a = 0.84 * (1.0 - smoothstep(310.0, 775.0, float(x)))
 		draw_rect(Rect2(x, 0, 4, 720), Color(0.018, 0.06, 0.19, a))
@@ -84,7 +85,7 @@ func room(enter):
 	button(SECOND, "SALIR", "B" if game.show_pad else "ESC", false)
 
 
-func results():
+func lobby_results():
 	draw_rect(Rect2(0, 0, 1280, 720), Color("0c18396b"))
 	plate(332, 60, 616, 590, GLASS, 40)
 	var done: bool = not game.client.result.is_empty()
@@ -101,24 +102,24 @@ func results():
 		text_at(490, y, NAMES[r.character], 18)
 		if slot in players:
 			text_at(620, y, "Tú" if slot == game.client.slot else "Rival", 16, AQUA)
-		text_at(740, y, timer(r.finish) if r.finish > 0 else "En pista", 18)
+		text_at(740, y, timer(r.finish) if r.finish > 0 else "%d m" % ceili(sim.remaining(r)), 18)
 	var wait := "Esperando a los demás corredores       %s   Salir" % ("B" if game.show_pad else "ESC")
 	center(640, 618, wait if not done else "A   Volver a la sala       B   Salir" if game.show_pad else "ENTER   Volver a la sala       ESC   Salir", 20, AQUA, BOLD)
 
 
 func _draw():
+	if _part.is_valid():
+		_part.call()
+		return
 	match game.phase:
 		"title":
-			title()
+			lobby_title()
 		"results":
-			results()
+			lobby_results()
 		"count":
-			identity(game.race.racers[0])
-			speedometer(game.race.racers[0])
-			center(640, 329, str(ceili(game.pending)), 114, SUN, SPEED, 18)
-			center(640, 400, "Mantén %s para acelerar" % key_of("run"), 25, WHITE, BOLD, 7)
+			world_dashboard()
 		_:
-			dashboard()
+			world_dashboard()
 	if game.leaving:
 		draw_rect(Rect2(0, 0, 1280, 720), Color("0c183997"))
 		center(640, 300, "¿SALIR DE LA PARTIDA?", 50, SUN, SPEED, 9)

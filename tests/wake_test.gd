@@ -7,7 +7,7 @@ func samples(game) -> int:
 
 func run() -> void:
 	for attempt in 2:
-		var game = load("res://main.tscn").instantiate()
+		var game = load("res://world/world.tscn").instantiate()
 		root.add_child(game)
 		game.set_physics_process(false)
 		game.effects.set_muted(true)

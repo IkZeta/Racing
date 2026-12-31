@@ -2,7 +2,8 @@ extends RefCounted
 # Extremo ENet con una red simulada: retrasa y descarta lo que recibe. Se mide en ticks
 # para que las pruebas puedan ir más deprisa que el reloj.
 const Protocol = preload("res://net/protocol.gd")
-const Race = preload("res://race.gd")
+const Sim = preload("res://world/sim.gd")
+const Species = preload("res://species.gd")
 # Por defecto no se aceptan ni crean conexiones fuera de este equipo.
 const HOST := "127.0.0.1"
 const PORT := 24542

@@ -1,29 +1,13 @@
 extends RefCounted
-# Mensajes del prototipo. Las órdenes usan un formato fijo de 3 bytes por tick para que
+# Mensajes de la sala LAN. Las órdenes usan un formato fijo de 3 bytes por tick para que
 # el servidor no tenga que interpretar datos arbitrarios de un cliente.
-const VERSION := 5
-const ACTIONS := ["jump", "dash", "attack", "evolve", "block", "rise", "dive"]
+const Species = preload("res://species.gd")
+# 6: carreras de la isla. No se mezcla con las versiones del circuito.
+const VERSION := 6
 const MAX_ORDERS := 10
 const MAX_STATE := 65536
 
 enum { START = 1, STATE, RESULT, ORDERS, CHOICE, ROOM, EVENTS, REFUSED }
-
-
-static func encode_order(order: Dictionary) -> PackedByteArray:
-	var bytes := PackedByteArray([0, 0, 0])
-	bytes.encode_s8(0, roundi(clampf(order.get("steer", 0.0), -1.0, 1.0) * 127.0))
-	bytes[1] = roundi(clampf(order.get("throttle", 0.0), 0.0, 1.0) * 255.0)
-	for i in ACTIONS.size():
-		if order.get(ACTIONS[i], false):
-			bytes[2] |= 1 << i
-	return bytes
-
-
-static func decode_order(bytes: PackedByteArray, at := 0) -> Dictionary:
-	var order := {"steer": maxf(bytes.decode_s8(at) / 127.0, -1.0), "throttle": bytes[at + 1] / 255.0}
-	for i in ACTIONS.size():
-		order[ACTIONS[i]] = bool(bytes[at + 2] & (1 << i))
-	return order
 
 
 # Personaje y si está listo, en 3 bytes.
@@ -38,9 +22,10 @@ static func decode_choice(bytes: PackedByteArray) -> Dictionary:
 	return {"character": bytes[1], "ready": bytes[2] == 1}
 
 
-# orders: órdenes ya codificadas de ticks consecutivos a partir de first.
-static func encode_orders(first: int, orders: Array) -> PackedByteArray:
-	var bytes := PackedByteArray([ORDERS, 0, 0, 0, 0, orders.size()])
+# orders: órdenes ya codificadas de ticks consecutivos a partir de first. heat: número de
+# la carrera en la sala, para no mezclar mensajes atrasados con la revancha.
+static func encode_orders(heat: int, first: int, orders: Array) -> PackedByteArray:
+	var bytes := PackedByteArray([ORDERS, 0, 0, 0, 0, orders.size(), heat & 255])
 	bytes.encode_u32(1, first)
 	for order in orders:
 		bytes.append_array(order)
@@ -50,35 +35,110 @@ static func encode_orders(first: int, orders: Array) -> PackedByteArray:
 # Diccionario tick -> orden. Vacío si el mensaje no es válido.
 static func decode_orders(bytes: PackedByteArray) -> Dictionary:
 	var orders := {}
-	if bytes.size() < 9 or bytes[0] != ORDERS or bytes[5] > MAX_ORDERS or bytes.size() != 6 + bytes[5] * 3:
+	if bytes.size() < 10 or bytes[0] != ORDERS or bytes[5] > MAX_ORDERS or bytes.size() != 7 + bytes[5] * 3:
 		return orders
 	var first := bytes.decode_u32(1)
 	for i in bytes[5]:
-		if bytes[6 + i * 3 + 2] >= 1 << ACTIONS.size():
+		if bytes[7 + i * 3 + 2] >= 1 << Species.ACTIONS.size():
 			return {}
-		orders[first + i] = decode_order(bytes, 6 + i * 3)
+		orders[first + i] = Species.decode_order(bytes, 7 + i * 3)
 	return orders
 
 
-# Quita los nombres de los campos de cada corredor para que el estado quepa en un paquete.
-# expand los repone con los de otra carrera. race.restore() valida después el resultado.
+# Sala válida: el puesto propio está ocupado y cada jugador tiene corredor y estado.
+static func valid_room(data: Dictionary) -> bool:
+	if not data.get("seats") is Array or data.seats.size() != 2 or not data.get("seat") is int \
+			or data.seat < 0 or data.seat > 1 or data.seats[data.seat] == null \
+			or not data.get("difficulty") is int or data.difficulty < 0 or data.difficulty > 2 or not data.get("racing") is bool:
+		return false
+	return data.seats.all(func(s): return s == null or _valid_seat(s))
+
+
+static func _valid_seat(seat: Variant) -> bool:
+	return seat is Dictionary and seat.get("ready") is bool and _in_dozen(seat.get("character"))
+
+
+static func _in_dozen(value: Variant) -> bool:
+	return value is int and value >= 0 and value < 12
+
+
+# Los avisos que se pueden mostrar. Los demás se descartan.
+static func valid_events(raw: Variant) -> Array:
+	return raw.filter(_valid_event) if raw is Array else []
+
+
+static func _valid_event(event: Variant) -> bool:
+	return event is Dictionary and event.get("kind") is String and event.get("note") is String \
+		and _in_dozen(event.get("source")) and _in_dozen(event.get("target"))
+
+
+# Puestos y órdenes que mantiene cada jugador. Vacía hasta que llega la primera.
+static func valid_held(raw: Variant) -> bool:
+	return raw is Dictionary and raw.keys().all(func(slot): return _in_dozen(slot) and (raw[slot] == {} or Species.valid_order(raw[slot])))
+
+
+static func valid_result(raw: Variant) -> bool:
+	return raw is Array and raw.size() == 12 and raw.all(_valid_row)
+
+
+static func _valid_row(row: Variant) -> bool:
+	return row is Dictionary and _in_dozen(row.get("slot")) and _in_dozen(row.get("character")) \
+		and row.get("rank") is int and row.get("time") is float
+
+
+# Quita los nombres de los campos y guarda cada uno como una columna, con decimales de
+# 32 bits, para que el estado quepa en un paquete. expand los repone con los de otra
+# carrera y race.restore() valida después el resultado. El resultado final va entero.
 static func compact(state: Dictionary) -> Dictionary:
-	var rows := []
-	for i in state.racers[0].size():
-		rows.append(state.racers.map(func(r): return r.values()[i]))
-	state.racers = rows
+	state.minds = _columns(state.racers.map(func(r): return r.brain))
+	for r in state.racers:
+		r.erase("brain")
+	state.racers = _columns(state.racers)
 	return state
 
 
-static func expand(state: Dictionary, race) -> void:
-	var keys: Array = race.racers[0].keys()
-	var racers := []
-	for i in race.racers.size():
-		var racer := {}
-		for k in mini(keys.size(), state.racers.size()):
-			racer[keys[k]] = state.racers[k][i]
-		racers.append(racer)
-	state.racers = racers
+static func _columns(rows: Array) -> Array:
+	var columns := []
+	for key in rows[0]:
+		var column: Array = rows.map(func(r): return r[key])
+		if column[0] is float:
+			columns.append(PackedFloat32Array(column))
+		elif column[0] is Vector2:
+			columns.append(PackedVector2Array(column))
+		else:
+			columns.append(column)
+	return columns
+
+
+# Devuelve null si faltan columnas.
+static func expand(state: Variant, race) -> Variant:
+	if not state is Dictionary or not state.get("racers") is Array or not state.get("minds") is Array:
+		return null
+	var model: Dictionary = race.snapshot().racers[0]
+	var minds: Variant = _rows(state.minds, model.brain.keys(), race.racers.size())
+	model.erase("brain")
+	var racers: Variant = _rows(state.racers, model.keys(), race.racers.size())
+	if minds == null or racers == null:
+		return null
+	for i in racers.size():
+		racers[i].brain = minds[i]
+	var full: Dictionary = state.duplicate()
+	full.erase("minds")
+	full.racers = racers
+	return full
+
+
+static func _rows(columns: Array, keys: Array, count: int) -> Variant:
+	if columns.size() != keys.size():
+		return null
+	var rows := range(count).map(func(_i): return {})
+	for k in keys.size():
+		var column: Variant = columns[k]
+		if not (column is Array or column is PackedFloat32Array or column is PackedVector2Array) or column.size() != count:
+			return null
+		for i in count:
+			rows[i][keys[k]] = column[i]
+	return rows
 
 
 # Mensajes del servidor, comprimidos porque las claves del estado se repiten.

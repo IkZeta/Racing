@@ -1,8 +1,8 @@
 extends Node3D
-const Race = preload("res://race.gd")
+# Destellos, avisos, pisadas y sonidos de cada modalidad.
+# hero: mode es la modalidad activa y wet indica que pisa agua.
 var muted: = false
 var chest_height: = 1.0
-var markers: = []
 var shots: = []
 var sfx: = {}
 
@@ -24,40 +24,9 @@ func box(parent, size, color, loc):
 	mesh.size = size
 	return model(parent, mesh, color, loc)
 
-func build(track, race, scale_factor):
-	chest_height = scale_factor
-	for item in race.items:
-		var root: = Node3D.new()
-		add_child(root)
-		markers.append(root)
-		root.position = track.floor_pos(item.s, item.lane) + Vector3.UP * 0.04
-		root.look_at(track.floor_pos(item.s + 1, item.lane) + Vector3.UP * 0.04)
-		match item.kind:
-			"orb":
-				var ring: = TorusMesh.new()
-				ring.inner_radius = 0.48
-				ring.outer_radius = 0.55
-				ring.rings = 20
-				ring.ring_segments = 6
-				model(root, ring, Color("ffff9a"), Vector3.ZERO).rotation.x = PI / 2
-				var star = box(root, Vector3.ONE * 0.42, Color("ffb91e"), Vector3.ZERO)
-				star.rotation = Vector3(0.55, 0, 0.78)
-				box(root, Vector3.ONE * 0.24, Color.WHITE, Vector3(0, 0, 0.16)).rotation.z = 0.78
-			"rock":
-				var stone: = SphereMesh.new()
-				stone.rings = 4
-				stone.radial_segments = 7
-				var rock = model(root, stone, Color("60546d"), Vector3(0, 0.1, 0), true)
-				rock.scale = Vector3(2.35, 0.97, 1.65)
-				for k in [-1, 1]:
-					box(root, Vector3(0.71, 0.12, 0.14), Color("ff6548"), Vector3(0.29 * k, 0.48, 0.78)).rotation.z = - k * 0.53
-			"pad":
-				box(root, Vector3(3.2, 0.04, 4.0), Color("0c546d"), Vector3.ZERO)
-				for k in [-1, 1]:
-					box(root, Vector3(0.13, 0.06, 4.0), Color("00ffdb"), Vector3(1.48 * k, 0, 0))
-					for j in 3:
-						box(root, Vector3(1.4, 0.04, 0.36), Color("63ffea"), Vector3(k * 0.58, 0.04, 1.27 - j * 1.2)).rotation.y = - k * 0.46
 
+func build(scale_factor):
+	chest_height = scale_factor
 	var presets = {"tick": [550, 470, 0.12], "go": [760, 1160, 0.34], "pickup": [740, 1550, 0.15], "jump": [200, 590, 0.14], "attack": [1040, 145, 0.23], "hit": [148, 42, 0.31], "evolve": [380, 1670, 0.75], "dash": [108, 430, 0.28], "finish": [310, 1140, 0.6]}
 	presets.merge({"cast0": [330, 1750, 0.22], "cast1": [245, 42, 0.36], "cast2": [870, 240, 0.32]})
 	presets.merge({"alert": [1150, 620, 0.19], "block": [280, 1370, 0.24], "dodge": [580, 110, 0.13]})
@@ -109,21 +78,7 @@ func event(e, actors, colors):
 			shock.rotate_object_local(Vector3.RIGHT, PI / 2)
 		shots.append({"node": shock, "remaining": 0.38, "beam": false})
 
-func clear_fx():
-	for fx in shots:
-		fx.node.queue_free()
-	shots.clear()
-
-func sync(race, clock, dt, phase):
-	for i in markers.size():
-		var marker = markers[i]
-		var item = race.items[i]
-		var gap = fposmod(item.s - race.racers[0].distance + 8, 800) - 8
-		marker.visible = phase != "title" and gap < 130 and not (item.taken & 1)
-		if marker.visible and item.kind == "orb":
-			marker.get_child(1).rotation.y = clock * 2
-			for c in marker.get_children():
-				c.position.y = 0.93 + sin(clock * 3 + i) * 0.15
+func sync(dt):
 	for j in range(shots.size() - 1, -1, -1):
 		var fx = shots[j]
 		fx.remaining -= dt
@@ -135,11 +90,17 @@ func sync(race, clock, dt, phase):
 		else:
 			fx.node.scale = Vector3.ONE * (0.6 + (0.38 - fx.remaining) * 6)
 
+func clear_fx():
+	for fx in shots:
+		fx.node.queue_free()
+	shots.clear()
+
+
 var wind := AudioStreamPlayer.new()
 var stride := 0.0
 var step_side := false
 
-# Una pisada por zona de Track.zone_at. tone: golpe de frecuencia inicial a final.
+# Una pisada por superficie. tone: golpe de frecuencia inicial a final.
 # band: corte grave y agudo del ruido. grit: granos sueltos. echo: rebote en la cueva.
 const STEP_RATE := 22050
 const STEP_LOUDNESS := 0.018
@@ -157,7 +118,7 @@ const SURFACES := {
 	"lagoon": {"length": 0.19, "decay": 5.0, "tone": [520.0, 210.0, 0.35], "band": [700.0, 3000.0, 1.0], "grit": 0.5, "echo": 0.0},
 }
 
-# Sonido continuo de cada modalidad, según Race.travel_mode. Todo se repite un número
+# Sonido continuo de cada modalidad, según hero.mode. Todo se repite un número
 # entero de veces en el bucle para que no haya salto al volver a empezar.
 # band: ruido filtrado. pulses: golpes por bucle y profundidad. hum: tono y armónicos.
 # drops: burbujas o chispas sueltas, con cantidad, frecuencia y nivel.
@@ -235,7 +196,7 @@ func travel_wave(recipe: Dictionary) -> PackedByteArray:
 
 # Entra y sale con un fundido breve. El viento baja bajo tierra.
 func travel_sound(hero, dt):
-	var active := Race.travel_mode(hero)
+	var active: String = hero.mode
 	for mode in travel_loops:
 		var player: AudioStreamPlayer = travel_loops[mode]
 		travel_levels[mode] = move_toward(travel_levels[mode], float(mode == active), dt / LOOP_FADE)
@@ -359,12 +320,12 @@ func ambience(zone, hero, dt, phase):
 	wind.pitch_scale = lerpf(wind.pitch_scale, pitch, minf(dt * 3, 1))
 	wind.volume_db = -16 + minf(hero.speed * 0.3, 10)
 	travel_sound(hero, dt)
-	if hero.height > 0 or hero.stun > 0 or Race.travel_mode(hero):
+	if hero.height > 0 or hero.stun > 0 or hero.mode != "":
 		return
 	stride += dt * hero.speed
 	if stride >= 4.2:
 		stride = fmod(stride, 4.2)
 		step_side = not step_side
-		var key = "step_" + ("lagoon" if Race.lagoon(hero) else zone)
+		var key = "step_" + ("lagoon" if hero.wet else zone)
 		sfx[key].pitch_scale = (1.07 if step_side else 0.96) * (1.0 - hero.stage * 0.08)
 		sound(key)

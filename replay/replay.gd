@@ -1,8 +1,7 @@
-extends "res://main.gd"
-# Reproductor de carreras. Hereda de main.gd el mundo, la cámara y los efectos, y le
+extends "res://world/world.gd"
+# Reproductor de carreras. Hereda de world.gd el mundo, la cámara y los efectos, y le
 # da como carrera una vista de la grabación desde el corredor elegido.
 # Uso e integración: replay/README.md
-const Tape = preload("res://replay/tape.gd")
 const Playback = preload("res://replay/playback.gd")
 const Perspective = preload("res://replay/perspective.gd")
 const Overlay = preload("res://replay/overlay.gd")
@@ -14,7 +13,8 @@ const BUDGET_MS := 12
 var playback
 var speed := 1.0
 var hero := 0
-var folder := Tape.FOLDER
+var folder: String = Tape.folder
+var view := Perspective.new()
 var file := ""
 var notice := ""
 var _debt := 0.0
@@ -23,15 +23,16 @@ var _debt := 0.0
 func _init() -> void:
 	ui.free()
 	ui = Overlay.new()
+	mode = "replay"
 
 
 func _ready() -> void:
-	race = Perspective.new()
-	race.pull = _pull
-	phase = "paused"
+	view.pull = _pull
 	super()
+	phase = "paused"
 	get_window().files_dropped.connect(func(paths): open_file(paths[0]))
-	var asked := ""
+	var asked: String = Tape.asked
+	Tape.asked = ""
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--repeticion="):
 			asked = argument.trim_prefix("--repeticion=")
@@ -46,7 +47,7 @@ func _ready() -> void:
 
 
 func open_file(path: String) -> bool:
-	var tape = Tape.open(path)
+	var tape = Tape.read(path)
 	if tape == null:
 		notice = "No se puede leer %s" % path.get_file()
 		ui.queue_redraw()
@@ -58,8 +59,8 @@ func open_file(path: String) -> bool:
 
 # Carrera solo con IA para probar el reproductor sin haber grabado nada.
 func exhibition() -> void:
-	var tape = Tape.begin(Race.new(randi() % 12, Race.Ai.NORMAL, randi()))
-	tape.add(Race.new(), {})
+	var tape = Tape.begin(Sim.new(randi() % 12, 1, randi()))
+	tape.add(Sim.new(), {})
 	file = ""
 	play(tape)
 
@@ -69,7 +70,6 @@ func play(tape) -> void:
 	notice = ""
 	phase = "paused"
 	speed = 1.0
-	_seat()
 	watch(0)
 
 
@@ -77,34 +77,22 @@ func ready_to_play() -> bool:
 	return playback != null and playback.ready
 
 
-# Un modelo por puesto. Los personajes repetidos usan una copia.
-var _seats := []
-func _seat() -> void:
-	for twin in twins:
-		twin.hide()
-		twin.queue_free()
-	twins.clear()
-	for actor in roster:
-		actor.hide()
-	_seats.clear()
-	for r in playback.race.racers:
-		var actor = roster[r.character]
-		if actor in _seats:
-			actor = Runner.new()
-			add_child(actor)
-			actor.build(r.character)
-			actor.scale = Vector3.ONE * RUNNER_SCALE
-			twins.append(actor)
-		_seats.append(actor)
+func _new_race(_state: String):
+	return view
+
+
+func _mute() -> void:
+	effects.set_muted(not effects.muted)
+
+
+func _exit() -> void:
+	open_scene("res://world/world.tscn")
 
 
 func watch(slot: int) -> void:
-	hero = posmod(slot, _seats.size())
-	race.hero = hero
-	for i in _seats.size():
-		var from: int = race.original(i)
-		actors[i] = _seats[from]
-		colors[i] = Hud.COLORS[playback.race.racers[from].character]
+	hero = posmod(slot, 12)
+	view.hero = hero
+	colors = range(12).map(func(i): return Screen.COLORS[playback.race.racers[view.original(i)].character])
 	message_left = 0.0
 	_refresh()
 
@@ -136,28 +124,38 @@ func set_speed(index: int) -> void:
 
 # Salto: sin puntos intermedios, efectos ni sonidos del momento anterior.
 func _refresh() -> void:
-	clock = playback.position() * Race.TICK
+	clock = playback.position() * Sim.TICK
 	_debt = 0.0
-	race.forget()
-	_stop_audio()
+	view.forget()
+	speed_mix.stop()
+	effects.stop_audio()
 	effects.clear_fx()
-	race.copy(playback.race)
+	view.copy(playback.race)
+	# Los avisos de sector y los adelantamientos son del jugador que corrió, no de la vista.
+	sheet.start(view)
+	sheet.sectors = [{}, {}, {}]
+	evolution_age = 9.0
+	impulse_age = 1.0
+	hold = 0.0
 	update_view(0.0)
 
 
-func _pull(_dt: float, _command: Dictionary) -> void:
-	race.remember(playback.race)
+func _pull(_command: Dictionary) -> void:
+	view.remember(playback.race)
 	playback.advance()
-	race.copy(playback.race)
+	view.copy(playback.race)
 
 
 func _physics_process(dt: float) -> void:
+	ui.queue_redraw()
+	var heat := 0.5 if phase == "racing" else 0.0
+	score.update(phase, heat, false, 0.0, effects.muted, dt)
 	if playback == null:
 		return
 	if not playback.ready:
 		if playback.prepare(BUDGET_MS):
 			if playback.mismatch >= 0:
-				notice = "Grabada con otras reglas: puede no coincidir desde %s" % ui.timer(playback.mismatch * Race.TICK)
+				notice = "Grabada con otras reglas: puede no coincidir desde %s" % ui.timer(playback.mismatch * Sim.TICK)
 			watch(hero)
 			set_playing(focused)
 		ui.queue_redraw()
@@ -172,13 +170,13 @@ func _physics_process(dt: float) -> void:
 		if playback.position() >= playback.total:
 			_pause()
 			break
-		# advance() de main.gd avanza un tick y lanza sus avisos, sonidos y efectos.
-		advance(Race.TICK, playback.orders().get(hero, {}))
+		# advance() de world.gd avanza un tick y lanza sus avisos, sonidos y efectos.
+		advance({0: playback.orders().get(hero, {})})
 		if phase == "results":
 			phase = "racing"
 	if speed < 1.0:
 		# Se muestra con un tick de retraso para tener siempre dos puntos entre los que mezclar.
-		race.copy(playback.race, _debt)
+		view.copy(playback.race, _debt)
 	update_view(dt * speed)
 
 
@@ -216,15 +214,15 @@ func _unhandled_key_input(ev) -> void:
 		KEY_PAGEUP: _next_file(-1)
 		KEY_PAGEDOWN: _next_file(1)
 		KEY_N: exhibition()
-		KEY_M: _toggle_mute()
-		KEY_ESCAPE: get_tree().change_scene_to_file("res://main.tscn")
+		KEY_M: _mute()
+		KEY_ESCAPE: _exit()
 
 
 func _input(ev) -> void:
 	if not focused:
 		return
 	if ev is InputEventJoypadButton and ev.pressed and ev.button_index == JOY_BUTTON_B:
-		get_tree().change_scene_to_file("res://main.tscn")
+		_exit()
 		return
 	if not ready_to_play():
 		return
@@ -249,6 +247,6 @@ func _input(ev) -> void:
 			for i in SPEEDS.size():
 				if Overlay.speed_rect(i).has_point(ev.position):
 					set_speed(i)
-			for row in _seats.size():
+			for row in 12:
 				if Overlay.row_rect(row).has_point(ev.position):
 					watch(ui.standings()[row])

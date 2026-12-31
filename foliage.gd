@@ -71,12 +71,21 @@ func bake() -> MeshInstance3D:
 	mat.shader.code = """
 shader_type spatial;
 render_mode cull_disabled, unshaded;
+uniform float clear_near = 0.0;
 uniform sampler2D sprig : filter_linear_mipmap, repeat_disable;
 void vertex() {
 	float gust = sin(VERTEX.x*0.54 + VERTEX.z*0.43 + TIME*1.7);
 	VERTEX.xz += vec2(0.058,0.032)*gust*UV.y;
 }
 void fragment() {
+	// Las hojas pegadas a la cámara se abren para no tapar al corredor.
+	if (clear_near > 0.0) {
+		// Lo que cuelga por encima de la cámara se abre desde más lejos.
+		float over = smoothstep(0.0, 2.0, (INV_VIEW_MATRIX * vec4(VERTEX, 0.0)).y);
+		float reach = clear_near * (1.0 + 0.9 * over);
+		float veil = smoothstep(reach * 0.45, reach, length(VERTEX));
+		if (veil < 0.98 && fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715)))) > veil) discard;
+	}
 	vec4 leaf = texture(sprig, UV);
 	ALPHA = leaf.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.49;

@@ -63,7 +63,7 @@ func run() -> void:
 	check_maps()
 	check_files()
 	clean()
-	game = load("res://main.tscn").instantiate()
+	game = load("res://world/world.tscn").instantiate()
 	root.add_child(game)
 	game.set_physics_process(false)
 	game.effects.set_muted(true)

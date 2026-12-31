@@ -5,11 +5,13 @@ const MIN_MARGIN := 1
 const MAX_MARGIN := 5
 const TARGET_MARGIN := 3
 const MAX_LEAD := 60
+# Lo que puede retrasarse de verdad una orden. Un margen mayor no es creíble.
+const MARGIN_LIMIT := 12000
 const SMOOTH := 0.86
 # Una corrección mayor se muestra de golpe: no es un error de predicción.
 const MAX_OFFSET := 8.0
 
-var race = Race.new()
+var race = Sim.new()
 var slot := -1
 # Callable(race, puesto) que devuelve la orden del jugador en cada tick.
 var pilot: Callable
@@ -17,7 +19,6 @@ var connected := false
 var failed := false
 var result := []
 var states := 0
-var laps := 0
 # Metros entre la posición propia predicha y la del servidor, por cada estado.
 var errors := []
 # Avisos del servidor pendientes de mostrar: kind, source y target.
@@ -38,6 +39,7 @@ var _orders := {}
 var _positions := {}
 var _held := {}
 var _server_tick := 0
+var _heat := 0
 var _settled := 0
 var _pending := 1
 
@@ -66,15 +68,14 @@ func tick() -> void:
 			Protocol.STATE: _state(Protocol.decode_data(message[1]))
 			Protocol.RESULT: _result(Protocol.decode_data(message[1]))
 			Protocol.ROOM: _room(Protocol.decode_data(message[1]))
-			Protocol.EVENTS: events.append_array(Protocol.decode_data(message[1]).get("events", []))
+			Protocol.EVENTS: events.append_array(Protocol.valid_events(Protocol.decode_data(message[1]).get("events")))
 			Protocol.REFUSED: refused = str(Protocol.decode_data(message[1]).get("reason", ""))
 	if slot < 0 or failed or hold or not result.is_empty():
 		return
-	for offset in offsets:
-		offset[0] *= SMOOTH
-		offset[1] *= SMOOTH
+	for i in offsets.size():
+		offsets[i] *= SMOOTH
 	# _pending ajusta el ritmo: 1 normal, más para adelantarse y 0 o menos para esperar.
-	for i in _pending:
+	for i in clampi(_pending, 0, MAX_LEAD):
 		if race.tick - _server_tick < MAX_LEAD:
 			_step()
 	_pending = mini(_pending + 1, 1)
@@ -82,22 +83,27 @@ func tick() -> void:
 
 func _step() -> void:
 	# Se predice con la orden tal como la leerá el servidor.
-	var order := Protocol.encode_order(pilot.call(race, slot))
+	var order := Species.encode_order(pilot.call(race, slot))
 	_orders[race.tick] = order
 	var first := race.tick as int
 	while _orders.has(first - 1) and race.tick - first + 1 < Protocol.MAX_ORDERS:
 		first -= 1
-	_send(1, Protocol.encode_orders(first, range(first, race.tick + 1).map(func(at): return _orders[at])))
+	_send(1, Protocol.encode_orders(_heat, first, range(first, race.tick + 1).map(func(at): return _orders[at])))
 	_simulate()
 	# Solo cuenta la primera predicción, que es la que habría visto el jugador.
 	var me: Dictionary = race.racers[slot]
-	_positions[race.tick] = Vector2(me.distance, me.lane)
+	_positions[race.tick] = me.pos
 
 
-func _simulate() -> void:
+# Al recalcular tras un estado solo cuentan los jugadores: los demás siguen su rumbo.
+# Simular a los doce cada vez costaría más de un fotograma.
+func _simulate(again := false) -> void:
 	var orders := _held.duplicate()
-	orders[slot] = Protocol.decode_order(_orders[race.tick]) if _orders.has(race.tick) else {}
-	race.advance_tick(orders)
+	orders[slot] = Species.decode_order(_orders[race.tick]) if _orders.has(race.tick) else {}
+	if again:
+		race.coast(orders, orders.keys())
+	else:
+		race.step(orders)
 
 
 func choose(character: int, ready: bool) -> void:
@@ -109,21 +115,24 @@ func _room(data: Dictionary) -> void:
 		failed = true
 		refused = "El otro equipo tiene otra versión del juego"
 		return
+	if not Protocol.valid_room(data):
+		failed = true
+		return
 	room = data
 
 
 func _start(data: Dictionary) -> void:
-	if data.get("version") != Protocol.VERSION or not race.restore(data.get("state")) \
-			or not data.get("slot") is int or data.slot < 0 or data.slot >= race.racers.size():
+	if data.get("version") != Protocol.VERSION or not data.get("heat") is int \
+			or not race.restore(data.get("state")) or not data.get("slot") is int or data.slot < 0 or data.slot >= race.racers.size():
 		failed = true
 		return
 	slot = data.slot
+	_heat = data.heat
 	# Cada carrera empieza sin nada de la anterior.
-	resumed = data.get("resumed", false)
+	resumed = data.get("resumed") == true
 	hold = countdown and not resumed
 	result = []
 	states = 0
-	laps = 0
 	errors.clear()
 	events.clear()
 	_orders.clear()
@@ -132,33 +141,35 @@ func _start(data: Dictionary) -> void:
 	_server_tick = race.tick
 	_settled = 0
 	_pending = 1
-	offsets = race.racers.map(func(_r): return [0.0, 0.0])
+	offsets = race.racers.map(func(_r): return Vector3.ZERO)
 	starts += 1
 
 
 func _state(data: Dictionary) -> void:
-	if slot < 0 or not result.is_empty() or not data.has_all(["state", "held", "margin"]):
+	if slot < 0 or not result.is_empty() or not data.has_all(["state", "held", "margin"]) \
+			or data.get("heat") != _heat or not data.margin is int or absi(data.margin) > MARGIN_LIMIT or not Protocol.valid_held(data.held):
 		return
-	Protocol.expand(data.state, race)
+	var state: Variant = Protocol.expand(data.state, race)
+	if state == null or not state.get("tick") is int:
+		return
 	var predicted: int = race.tick
-	var seen: Array = race.racers.map(func(r): return [r.distance, r.lane])
+	var seen: Array = race.racers.map(func(r): return Vector3(r.pos.x, r.y, r.pos.y))
 	# Los estados pueden llegar desordenados.
-	if data.state.tick <= _server_tick or not race.restore(data.state):
+	if state.tick <= _server_tick or not race.restore(state):
 		return
 	_server_tick = race.tick
 	_held = data.held
 	states += 1
 	var me: Dictionary = race.racers[slot]
-	laps = maxi(laps, floori(me.distance / Race.LENGTH))
 	if _positions.has(race.tick):
-		errors.append(_positions[race.tick].distance_to(Vector2(me.distance, me.lane)))
+		errors.append(_positions[race.tick].distance_to(me.pos))
 	while race.tick < predicted:
-		_simulate()
+		_simulate(true)
 	if race.tick == predicted:
 		for i in race.racers.size():
 			var r: Dictionary = race.racers[i]
-			var gap := Vector2(offsets[i][0] + seen[i][0] - r.distance, offsets[i][1] + seen[i][1] - r.lane)
-			offsets[i] = [gap.x, gap.y] if gap.length() < MAX_OFFSET else [0.0, 0.0]
+			var gap: Vector3 = offsets[i] + seen[i] - Vector3(r.pos.x, r.y, r.pos.y)
+			offsets[i] = gap if gap.length() < MAX_OFFSET else Vector3.ZERO
 	for at in _orders.keys():
 		if at < _server_tick - Protocol.MAX_ORDERS:
 			_orders.erase(at)
@@ -170,9 +181,8 @@ func _state(data: Dictionary) -> void:
 
 
 func _result(data: Dictionary) -> void:
-	if not race.restore(data.get("state")):
+	if not Protocol.valid_result(data.get("result")) or not race.restore(data.get("state")):
 		failed = true
 		return
-	laps = floori(race.racers[slot].distance / Race.LENGTH)
-	offsets = race.racers.map(func(_r): return [0.0, 0.0])
+	offsets = race.racers.map(func(_r): return Vector3.ZERO)
 	result = data.result

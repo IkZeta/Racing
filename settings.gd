@@ -6,17 +6,17 @@ const TABS := ["PANTALLA", "GRÁFICOS", "SONIDO", "CARRERA"]
 const ROWS := [
 	["fullscreen", "resolution", "vsync", "fps", "background"],
 	["aa", "shadows", "clouds", "trails", "lines"],
-	["master", "effects", "ambient", "steps", "wind"],
+	["master", "music", "effects", "ambient", "steps", "wind"],
 	["distance", "fov", "roll", "zoom", "tips"],
 ]
 const SIZES := [Vector2i(960,540), Vector2i(1280,720), Vector2i(1600,900),
 	Vector2i(1920,1080), Vector2i(2560,1440), Vector2i(3840,2160)]
 const LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
-const VOLUMES := ["master", "effects", "ambient", "steps", "wind"]
+const VOLUMES := ["master", "music", "effects", "ambient", "steps", "wind"]
 const DEFAULTS := {
 	"fullscreen":0, "resolution":1, "vsync":1, "fps":0, "background":1,
 	"aa":1, "shadows":1, "clouds":1, "trails":1, "lines":1,
-	"master":10, "effects":10, "ambient":10, "steps":10, "wind":10,
+	"master":10, "music":8, "effects":10, "ambient":10, "steps":10, "wind":10,
 	"distance":1, "fov":1, "roll":1, "zoom":1, "tips":1,
 }
 const LABELS := {
@@ -24,7 +24,7 @@ const LABELS := {
 	"fps":"Límite de FPS", "background":"Limitar FPS sin foco",
 	"aa":"Suavizado de bordes", "shadows":"Sombras solares", "clouds":"Nubes",
 	"trails":"Estelas de movimiento", "lines":"Efectos de pantalla",
-	"master":"Volumen general", "effects":"Habilidades y avisos", "ambient":"Ambiente y movimiento",
+	"master":"Volumen general", "music":"Música", "effects":"Habilidades y avisos", "ambient":"Ambiente y movimiento",
 	"steps":"Pisadas", "wind":"Viento y velocidad",
 	"distance":"Cámara de persecución", "fov":"Campo de visión", "roll":"Inclinación al girar",
 	"zoom":"Zoom de impulso", "tips":"Consejos de ruta",
@@ -34,8 +34,7 @@ const CHOICES := {
 	"aa":["No","MSAA 2×","MSAA 4×","MSAA 8×"],
 	"distance":["Cerca","Normal","Lejos"], "fov":["−5°","Normal","+5°","+10°"],
 }
-const TITLE := Rect2(527, 625, 176, 40)
-const PAUSE := Rect2(515, 431, 250, 54)
+const PAUSE := Rect2(515, 405, 250, 40)
 const BUTTONS := [Rect2(204,553,240,54),Rect2(524,553,234,54),Rect2(805,553,270,54)]
 var game
 var values := DEFAULTS.duplicate()
@@ -107,7 +106,7 @@ func limit(config: Dictionary) -> void:
 func apply(config: Dictionary, display: bool) -> void:
 	volume(config)
 	game.sun.shadow_enabled = config.shadows == 1
-	game.track._clouds.visible = config.clouds == 1
+	game._clouds.visible = config.clouds == 1
 	if DisplayServer.get_name() == "headless":
 		return
 	if path != "" or visible:
@@ -197,7 +196,7 @@ func handle(ev) -> void:
 				tab = int((p.x-204)/218)
 				row = 0
 			elif Rect2(204,214,872,290).has_point(p):
-				row = int((p.y-214)/58)
+				row = int((p.y-214)/pitch())
 				key = KEY_LEFT if p.x < 860 else KEY_RIGHT
 		for i in BUTTONS.size():
 			if BUTTONS[i].has_point(p):
@@ -215,11 +214,15 @@ func handle(ev) -> void:
 			KEY_Q, KEY_E, KEY_TAB:
 				tab = posmod(tab + (-1 if key == KEY_Q else 1), TABS.size())
 				row = 0
-			KEY_UP, KEY_DOWN: row = posmod(row + (-1 if key == KEY_UP else 1), 5)
+			KEY_UP, KEY_DOWN: row = posmod(row + (-1 if key == KEY_UP else 1), ROWS[tab].size())
 			KEY_LEFT, KEY_RIGHT: change(-1 if key == KEY_LEFT else 1)
 			KEY_DELETE:
 				draft = DEFAULTS.duplicate()
 				volume(draft)
+
+# Alto de cada fila. La pestaña con más opciones las junta un poco.
+func pitch() -> float:
+	return 290.0 / ROWS[tab].size()
 
 func paint(h) -> void:
 	h.draw_rect(Rect2(0,0,1280,720), Color("050e29be"))
@@ -231,23 +234,25 @@ func paint(h) -> void:
 	for i in TABS.size():
 		h.plate(204+218*i,152,217,46,h.AQUA if tab==i else h.INK)
 		h.center(312+218*i,183,TABS[i],19,h.INK if tab==i else h.WHITE)
-	for i in 5:
+	var tall := pitch()
+	for i: int in ROWS[tab].size():
 		var k: String = ROWS[tab][i]
-		var y := 214+58*i
+		var y := 214.0+tall*i
+		var line := y+tall*0.6
 		var active := i==row
 		var off: bool = k=="resolution" and draft.fullscreen
 		var ink := Color("9cafcf") if off else Color.WHITE
-		h.draw_rect(Rect2(204,y,872,54),Color("253e65") if active else Color("15294c"))
+		h.draw_rect(Rect2(204,y,872,tall-4),Color("253e65") if active else Color("15294c"))
 		if active:
-			h.draw_rect(Rect2(204,y,5,54),h.SUN)
-		h.text_at(230,y+35,LABELS[k],20,ink)
+			h.draw_rect(Rect2(204,y,5,tall-4),h.SUN)
+		h.text_at(230,line,LABELS[k],20,ink)
 		if k in VOLUMES:
 			for n in 10:
-				h.draw_rect(Rect2(534+20*n,y+21,16,13),h.AQUA if n<draft[k] else h.INK)
-		h.center(884,y+35,label(k),20,h.SUN if active and not off else ink,h.BOLD)
+				h.draw_rect(Rect2(534+20*n,line-14,16,13),h.AQUA if n<draft[k] else h.INK)
+		h.center(884,line,label(k),20,h.SUN if active and not off else ink,h.BOLD)
 		if not off:
-			h.center(757,y+36,"‹",30,h.AQUA)
-			h.center(1030,y+36,"›",30,h.AQUA)
+			h.center(757,line+1,"‹",30,h.AQUA)
+			h.center(1030,line+1,"›",30,h.AQUA)
 	var hint: String = ["La ventana se ajusta al escritorio. Pantalla completa usa la resolución nativa.",
 		"Reduce el suavizado y las sombras para mejorar la fluidez.",
 		"Los cambios se escuchan al instante. M silencia el juego durante la carrera.",

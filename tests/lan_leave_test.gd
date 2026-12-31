@@ -2,6 +2,12 @@ extends "res://tests/lan_tools.gd"
 # Sala LAN: revancha, marchas, regreso, cierre del anfitrión y mensajes no válidos.
 
 
+# Metros hasta la meta por la carretera.
+func race_left(r: Dictionary) -> float:
+	var road: PackedVector2Array = Sim.Map.highway()
+	return Sim.Map.length_of(road) - Sim.Map.nearest(road, r.pos).y
+
+
 # Revancha, marcha a mitad de carrera, relevo y regreso al mismo puesto.
 func check_departures() -> void:
 	ready_up()
@@ -26,15 +32,15 @@ func check_departures() -> void:
 	check(until([a], func(): return a.server.members.size() == 1), "el anfitrión lo detecta")
 	check(until([a], func(): return a.message.contains("Sigue la IA")), "y avisa: " + a.message)
 	var racer: Dictionary = a.server.authority.race.racers[slot]
-	var at: float = racer.distance
+	var at: float = race_left(racer)
 	var tick: int = a.server.authority.race.tick
 	check(until([a], func(): return a.server.authority.race.tick > tick + 120), "la carrera continúa")
-	check(racer.distance > at + 20.0, "la IA conduce su puesto")
+	check(race_left(racer) < at - 20.0, "la IA conduce su puesto")
 
 	b.join("127.0.0.1")
 	check(until([a, b], func(): return b.phase == "racing"), "se puede volver a la misma carrera")
 	b.client.pilot = Pilot.drive
-	check(b.client.slot == slot and b.race.racers[0].distance > at, "en el mismo puesto y sitio")
+	check(b.client.slot == slot and race_left(b.race.racers[0]) < at, "en el mismo puesto y sitio")
 	tick = a.server.authority.race.tick
 	check(until([a, b], func(): return a.server.authority.race.tick > tick + 300), "siguen los dos")
 	var stat: Dictionary = a.server.stats.values().filter(func(s): return s.slot == slot)[0]

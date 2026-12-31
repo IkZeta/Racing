@@ -56,35 +56,34 @@ func check_lobby() -> void:
 func check_race() -> void:
 	b.client.simulate(3, 1, 0.05, 7)
 	ready_up()
-	var starts: Array = a.server.authority.race.racers.map(func(r): return r.distance)
+	var starts: Array = a.server.authority.race.racers.map(func(r): return r.pos)
 	var chars: Array = a.server.authority.race.racers.map(func(r): return r.character)
 	for id in 12:
 		check(chars.count(id) == 1, "doce personajes distintos")
 	for game in [a, b]:
 		check(game.race.racers[0].character == game.selected, "cada jugador se ve con su corredor")
-		check(game.actors[0]._kind == game.selected and game.actors.all(func(x): return game.actors.count(x) == 1), "un modelo por puesto")
 	check(a.client.slot != b.client.slot, "puestos distintos")
 	hold(a, KEY_W, true)
 	check(until([a, b], func(): return a.server.running and a.server.authority.race.tick > 120), "salen los dos")
 	var race = a.server.authority.race
-	var moved := func(game): return race.racers[game.client.slot].distance - starts[game.client.slot]
+	var moved := func(game): return race.racers[game.client.slot].pos.distance_to(starts[game.client.slot])
 	check(moved.call(a) > 15.0 and moved.call(b) < 1.0, "la tecla W solo mueve a su jugador: %.1f y %.1f m" % [moved.call(a), moved.call(b)])
 	# Una pulsación, un salto, aunque los clientes ajusten su adelanto.
 	var jumps := [0]
 	hold(b, KEY_W, true)
 	for n in 5:
 		tap(b, KEY_SPACE)
-		var before: bool = race.racers[b.client.slot].height > 0.0
+		var before: bool = race.racers[b.client.slot].airborne
 		for i in 80:
 			a._physics_process(DT)
 			b._physics_process(DT)
-			var now: bool = race.racers[b.client.slot].height > 0.0
+			var now: bool = race.racers[b.client.slot].airborne
 			jumps[0] += int(now and not before)
 			before = now
 	check(jumps[0] == 5, "cinco pulsaciones, cinco saltos: %d" % jumps[0])
 	var me: Dictionary = b.race.racers[0]
 	var real: Dictionary = b.client.race.racers[b.client.slot]
-	check(absf(me.distance - real.distance) < 0.5, "la vista sigue a la predicción")
+	check(me.pos.distance_to(real.pos) < 0.5, "la vista sigue a la predicción")
 	# Perder el foco no detiene la carrera ni deja teclas pulsadas.
 	b.notification(Node.NOTIFICATION_WM_WINDOW_FOCUS_OUT)
 	check(b.phase == "racing" and b.held.is_empty(), "sin pausa al perder el foco")
@@ -101,10 +100,10 @@ func check_race() -> void:
 	check(until([a, b], func(): return race.tick > target), "los clientes alcanzan la nueva posición")
 	var step := [0.0]
 	var shown: Dictionary = b.race.racers[0]
-	var last := [shown.distance]
+	var last := [shown.pos]
 	check(until([a, b], func():
-		step[0] = maxf(step[0], absf(shown.distance - last[0]))
-		last[0] = shown.distance
+		step[0] = maxf(step[0], shown.pos.distance_to(last[0]))
+		last[0] = shown.pos
 		return a.phase == "results" and b.phase == "results", 30000), "los dos llegan a meta")
 	check(step[0] < 1.5, "avance sin saltos visibles: %.2f m en un tick" % step[0])
 	check(until([a, b], func(): return not a.client.result.is_empty() and not b.client.result.is_empty()), "clasificación final")

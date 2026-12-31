@@ -1,4 +1,4 @@
-extends "res://main.gd"
+extends "res://world/world.gd"
 # Sala LAN para dos. Hereda del juego el mundo, los controles y la vista. El equipo que
 # crea la sala ejecuta el servidor y su propio cliente; el otro, solo un cliente.
 # Uso, comprobaciones y límites: net/README.md
@@ -6,7 +6,7 @@ const Room = preload("res://net/room.gd")
 const Client = preload("res://net/client.gd")
 const Lan = preload("res://net/lan.gd")
 const Perspective = preload("res://replay/perspective.gd")
-const Screen = preload("res://net/lobby_screen.gd")
+const LobbyScreen = preload("res://net/lobby_screen.gd")
 const COUNTDOWN := 3.0
 const CONNECT_LIMIT := 6000
 
@@ -31,7 +31,8 @@ var _seen_players := 0
 
 func _init() -> void:
 	ui.free()
-	ui = Screen.new()
+	ui = LobbyScreen.new()
+	mode = "lan"
 	view.pull = _pull
 
 
@@ -102,15 +103,28 @@ func leave(why := "") -> void:
 	ui.queue_redraw()
 
 
-func select_runner(direction: int) -> void:
+func choose(step: Vector2i) -> void:
+	pick(posmod(selected + (step.x if step.x else step.y), LobbyScreen.NAMES.size()))
+
+
+func pick(id: int) -> void:
 	if screen == ROOM and client.room.seats[seat()].ready:
 		return
-	super(direction)
+	super(id)
 	if screen == ROOM:
 		client.choose(selected, false)
 
 
+# El otro jugador ya tiene este corredor.
+func clash() -> bool:
+	return client.room.seats.filter(func(s): return s != null and s.character == selected).size() > 1
+
+
 func set_ready() -> void:
+	if clash():
+		notice = "Ese corredor ya está elegido. Prueba con otro"
+		return
+	notice = ""
 	client.choose(selected, not client.room.seats[seat()].ready)
 	effects.sound("tick")
 
@@ -128,9 +142,9 @@ func _order() -> Dictionary:
 	return order
 
 
-func _pull(_dt: float, cmd: Dictionary) -> void:
+func _pull(cmd: Dictionary) -> void:
 	_axes_now = {"steer": cmd.get("steer", 0.0), "throttle": cmd.get("throttle", 0.0)}
-	for action in Race.ACTIONS:
+	for action in Species.ACTIONS:
 		if action in ["rise", "dive"]:
 			_axes_now[action] = cmd.get(action, false)
 		elif cmd.get(action, false):
@@ -153,18 +167,34 @@ func _show_race() -> void:
 	for i in view.racers.size():
 		var r: Dictionary = view.racers[i]
 		if r.finish == 0.0:
-			var offset: Array = client.offsets[view.original(i)]
-			r.distance = maxf(r.distance + offset[0], 0.0)
-			r.lane = clampf(r.lane + offset[1], -Race.EDGE, Race.EDGE)
-	view.events = client.events.map(func(e): return {"kind": e.kind, "source": view.seen(e.source), "target": view.seen(e.target)})
+			var offset: Vector3 = client.offsets[view.original(i)]
+			r.pos += Vector2(offset.x, offset.z)
+			r.y += offset.y
+	view.events = client.events.map(view.mirror)
 	client.events.clear()
 
 
+# La carrera de la sala. En el título, una de muestra para ver al corredor.
+func _new_race(state: String):
+	return view if state == "count" else super(state)
+
+
 func _physics_process(dt: float) -> void:
+	ui.queue_redraw()
 	clock += dt
 	message_left -= dt
-	if phase == "racing":
-		advance(dt, command() if not leaving else {})
+	denied_left -= dt
+	var hero: Dictionary = race.racers[0]
+	var racing := phase == "racing"
+	score.update(phase, Score.tension(hero, race.rank_of(0), race.remaining(hero)) if racing else 0.0, racing and hero.mode == "dig",
+		clampf(hero.speed / 30.0, 0.1, 1.0) if racing and hero.drift != 0.0 else 0.0, effects.muted, dt)
+	if racing:
+		advance({0: {} if leaving else command()})
+		# El servidor cierra la carrera aunque este jugador no llegue a meta.
+		if client and phase == "racing" and not client.result.is_empty():
+			leaving = false
+			_clear_controls()
+			phase = "results"
 	elif client:
 		_pump()
 		if phase in ["count", "results"]:
@@ -193,7 +223,7 @@ func _count(dt: float) -> void:
 func _go(text: String) -> void:
 	client.hold = false
 	phase = "racing"
-	notify_player(text)
+	notify(text)
 	effects.sound("go")
 
 
@@ -217,7 +247,7 @@ func _watch_players() -> void:
 	var count: int = client.room.seats.filter(func(s): return s != null).size()
 	if _seen_players and count != _seen_players:
 		if phase == "racing":
-			notify_player("El otro jugador ha vuelto" if count > _seen_players else "El otro jugador se ha ido. Sigue la IA")
+			notify("El otro jugador ha vuelto" if count > _seen_players else "El otro jugador se ha ido. Sigue la IA")
 		notice = "" if count > _seen_players else "El otro jugador se ha ido"
 		effects.sound("alert")
 	_seen_players = count
@@ -225,42 +255,16 @@ func _watch_players() -> void:
 
 func _begin() -> void:
 	_started = client.starts
-	race = view
 	view.hero = client.slot
-	_clear_presses()
-	_seat_view()
-	_stop_audio()
-	effects.clear_fx()
-	preview_stage = 0
-	message_left = 0.0
+	_latched.clear()
+	_show_race()
+	view.events.clear()
+	restart("count")
+	pending = COUNTDOWN
 	notice = ""
 	leaving = false
-	pending = COUNTDOWN
-	phase = "count"
-	_show_race()
 	if client.resumed:
 		_go("De vuelta en la carrera")
-	else:
-		effects.sound("tick")
-
-
-func _clear_presses() -> void:
-	presses.clear()
-	_latched.clear()
-
-
-# Un modelo por puesto, girados para que el propio sea el 0.
-func _seat_view() -> void:
-	for twin in twins:
-		twin.hide()
-		twin.queue_free()
-	twins.clear()
-	for actor in roster:
-		actor.hide()
-	for i in actors.size():
-		var id: int = client.race.racers[view.original(i)].character
-		actors[i] = roster[id] if roster[id] not in actors.slice(0, i) else _add_twin(id)
-		colors[i] = Hud.COLORS[id]
 
 
 func in_race() -> bool:
@@ -271,7 +275,7 @@ func back() -> void:
 	if screen == ADDRESS:
 		screen = MENU
 	elif screen == MENU:
-		get_tree().change_scene_to_file("res://main.tscn")
+		open_scene("res://world/world.tscn")
 	elif in_race() and not leaving:
 		leaving = true
 		_clear_controls()
@@ -310,7 +314,7 @@ func _unhandled_key_input(ev) -> void:
 	match ev.keycode:
 		KEY_ESCAPE: back()
 		KEY_ENTER, KEY_KP_ENTER: confirm()
-		KEY_R, KEY_P, KEY_T, KEY_G, KEY_V:
+		KEY_R, KEY_V:
 			if in_race():
 				_queue_action(controls.action_of("teclado", ev.keycode))
 		KEY_U when screen == MENU: ask_address()
@@ -318,7 +322,7 @@ func _unhandled_key_input(ev) -> void:
 			if leaving:
 				if ev.keycode == KEY_C:
 					leaving = false
-			elif phase != "title" or ev.keycode in [KEY_M, KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT] \
+			elif in_race() or ev.keycode in [KEY_M, KEY_A, KEY_D, KEY_LEFT, KEY_RIGHT] \
 					or (screen == MENU and ev.keycode in [KEY_Q, KEY_E, KEY_O]):
 				super(ev)
 	ui.queue_redraw()
@@ -337,7 +341,7 @@ func _type(ev) -> bool:
 	return true
 
 
-func _pad_button(ev) -> void:
+func _pad(ev) -> void:
 	if not ev.pressed or controls_menu.visible:
 		super(ev)
 		return
@@ -355,26 +359,26 @@ func _pad_button(ev) -> void:
 		JOY_BUTTON_X when screen == MENU: ask_address()
 		JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
 			if phase == "title":
-				select_runner(-1 if ev.button_index == JOY_BUTTON_DPAD_LEFT else 1)
+				choose(Vector2i(-1 if ev.button_index == JOY_BUTTON_DPAD_LEFT else 1, 0))
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 			if screen == MENU:
-				select_difficulty(difficulty + (-1 if ev.button_index == JOY_BUTTON_LEFT_SHOULDER else 1))
+				set_level(difficulty + (-1 if ev.button_index == JOY_BUTTON_LEFT_SHOULDER else 1))
 	ui.queue_redraw()
 
 
 func _input(ev) -> void:
-	if ev is InputEventMouseButton and phase == "title" and not controls_menu.visible:
-		if focused and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+	if ev is InputEventMouseButton and not controls_menu.visible:
+		if focused and phase == "title" and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			show_pad = false
-			if Screen.MAIN.has_point(ev.position):
+			if LobbyScreen.MAIN.has_point(ev.position):
 				confirm()
-			elif Screen.SECOND.has_point(ev.position):
+			elif LobbyScreen.SECOND.has_point(ev.position):
 				if screen == MENU:
 					ask_address()
 				else:
 					back()
-			elif Hud.RUNNER_RECT.has_point(ev.position):
-				select_runner(-1 if ev.position.x < Hud.RUNNER_RECT.get_center().x else 1)
+			elif LobbyScreen.RUNNER_RECT.has_point(ev.position):
+				choose(Vector2i(-1 if ev.position.x < LobbyScreen.RUNNER_RECT.get_center().x else 1, 0))
 		return
 	super(ev)
 

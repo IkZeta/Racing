@@ -5,26 +5,26 @@ const Sim = preload("res://world/sim.gd")
 const Map = preload("res://world/map.gd")
 
 
-# Fuerza una ruta en cada mitad y devuelve el corredor al terminar.
-static func forced(character: int, south: int, north: int, limit := 120.0) -> Dictionary:
+# Carrera en solitario con preferencia por un elemento. Cuenta los cambios de terreno.
+static func forced(character: int, kind := "", limit := 120.0) -> Dictionary:
 	var sim := Sim.new(character, 2)
 	var r: Dictionary = sim.racers[0]
 	sim.racers = [r]
-	r.brain.route = Map.SOUTH[south][0]
-	r.brain.line = Map.SOUTH[south][1]
-	r.brain.next = 1
-	var crossed := false
+	r.brain.bias = kind
+	r.brain.turns = 0
+	Sim.Pilot.choose(r, r.brain)
 	var rescues := 0
+	var switches := 0
+	var last := "land"
 	while r.finish == 0.0 and sim.elapsed < limit:
 		sim.step()
 		for event in sim.events:
 			rescues += int(event.kind == "rescue")
-		if r.brain.half == 1 and not crossed:
-			crossed = true
-			r.brain.route = Map.NORTH[north][0]
-			r.brain.line = Map.NORTH[north][1]
-			r.brain.next = 0
+		var now := Sim.route(r)
+		switches += int(now != last)
+		last = now
 	r.rescues = rescues
+	r.switches = switches
 	return r
 
 
@@ -41,10 +41,9 @@ func _initialize() -> void:
 func _routes(first: int, last: int) -> void:
 	for character in range(first, last):
 		var line := "%2d " % character
-		for k in Map.SOUTH.size():
-			if Map.SOUTH[k][0] in Map.routes_for(character, 1):
-				var r := forced(character, k, k)
-				line += " %s%d %.1f%s %s" % [Map.SOUTH[k][0], k, r.finish, "" if r.rescues == 0 else " RESCATES %d" % r.rescues, r.pos.round() if r.finish == 0.0 else ""]
+		for kind in Map.routes_for(character, 1):
+			var r := forced(character, kind)
+			line += "  %s %.1f (%d cambios)%s" % [kind, r.finish, r.switches, " RESCATES %d %s" % [r.rescues, r.pos.round()] if r.rescues or r.finish == 0.0 else ""]
 		print(line)
 
 
@@ -56,7 +55,7 @@ func _races(level: int, count: int) -> void:
 	var ticks := 0
 	for n in count:
 		var sim := Sim.new(n, level, n + 1)
-		while sim.elapsed < 90.0 and sim.racers.any(func(r): return r.finish == 0.0):
+		while sim.elapsed < 150.0 and sim.racers.any(func(r): return r.finish == 0.0):
 			sim.step()
 			ticks += 1
 		var times := sim.racers.map(func(r): return r.finish)
@@ -74,28 +73,35 @@ func _races(level: int, count: int) -> void:
 
 
 func _paint(path: String) -> void:
-	var image := Image.create(600, 960, false, Image.FORMAT_RGB8)
-	for x in 600:
-		for y in 960:
-			var spot := Map.probe(Vector2(x - 300, 930 - y))
+	var size := Vector2(Map.COLS, Map.ROWS) * Map.CELL
+	var image := Image.create(int(size.x), int(size.y), false, Image.FORMAT_RGB8)
+	var mark := func(p: Vector2, width: int, tint: Color) -> void:
+		image.fill_rect(Rect2i(int(p.x - Map.ORIGIN.x) - width / 2, int(size.y - p.y + Map.ORIGIN.y) - width / 2, width, width), tint)
+	for x in int(size.x):
+		for y in int(size.y):
+			var p := Map.ORIGIN + Vector2(x, size.y - 1 - y)
+			var spot := Map.probe(p)
 			var tint: Color = [Color("6fae4c"), Color("2f8fe0"), Color("f2541b"), Color("b9f5e2"), Color("75675f")][int(spot.x)]
-			image.set_pixel(x, y, tint.lightened(clampf(spot.y / 60.0, 0.0, 0.5)))
-	for leg in Map.SOUTH + Map.NORTH:
-		var total := Map.length_of(leg[1])
-		var s := 0.0
-		while s < total:
-			var p := Map.along(leg[1], s)
-			image.fill_rect(Rect2i(int(p.x) + 299, 929 - int(p.y), 3, 3), Map.ROUTES[leg[0]].color)
-			s += 5.0
-	var connector: Vector2 = Map.NORTH[0][1][0]
-	var end: Vector2 = Map.NORTH[1][1][0]
-	for m in range(0,int(connector.distance_to(end)),5):
-		var q := connector.move_toward(end,m)
-		image.fill_rect(Rect2i(int(q.x)+299,929-int(q.y),3,3),Map.ROUTES.land.color)
+			if int(spot.x) == Map.WATER:
+				tint = tint.lerp(Color("5fd6e8"), smoothstep(-26.0, 0.0, Map.shore(p)))
+			else:
+				# Sombreado del relieve con luz del noroeste.
+				var slope := spot.y - Map.probe(p + Vector2(3, -3)).y
+				tint = tint.lightened(clampf(spot.y / 170.0, 0.0, 0.6)) * clampf(1.0 - slope * 0.09, 0.55, 1.3)
+			image.set_pixel(x, y, tint)
+	for line in Map.wires():
+		for k in line.size() - 1:
+			for m in 20:
+				var q: Vector3 = line[k].lerp(line[k + 1], m / 20.0)
+				mark.call(Vector2(q.x, q.z), 2, Color("fff04a"))
+	for leg in Map.LEGS:
+		for s in range(0, int(Map.length_of(leg[1])), 5):
+			mark.call(Map.along(leg[1], s), 3, Map.ROUTES[leg[0]].color)
 	var route := Map.highway()
 	for meter in ceili(Map.length_of(route)):
-		var p := Map.along(route,meter)
-		image.fill_rect(Rect2i(int(p.x)+298,928-int(p.y),5,5),Color("2b3c58"))
+		mark.call(Map.along(route, meter), 5, Color("2b3c58"))
 	for item in Map.items():
-		image.fill_rect(Rect2i(int(item.at.x) + 298, 928 - int(item.at.y), 4, 4), {"orb": Color.YELLOW, "pad": Color.CYAN, "rock": Color.BLACK, "ring": Color.MAGENTA}[item.kind])
+		mark.call(item.at, 4, {"orb": Color.YELLOW, "pad": Color.CYAN, "rock": Color.BLACK, "ring": Color.MAGENTA, "spring": Color.HOT_PINK}[item.kind])
+	for item in Map.solids():
+		mark.call(item.at, 8, {"house": Color("e8623f"), "mill": Color.WHITE, "lighthouse": Color("d9152b")}[item.kind])
 	image.save_png(path)

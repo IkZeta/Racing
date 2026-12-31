@@ -2,8 +2,12 @@ extends RefCounted
 # Grabación de una carrera: estado de partida y órdenes externas de cada tick.
 # La IA no se guarda, se recalcula. Una huella cada CHECK_EVERY ticks permite avisar
 # si las reglas o la IA han cambiado desde que se grabó.
-const Race = preload("res://race.gd")
-const FOLDER := "user://repeticiones-pre8"
+const Sim = preload("res://world/sim.gd")
+const Species = preload("res://species.gd")
+# Las pruebas usan otra carpeta.
+# Repetición que debe abrir el reproductor. Vacío para la más reciente.
+static var asked := ""
+static var folder := "user://repeticiones-isla"
 const EXTENSION := "rafaga"
 const VERSION := 1
 const MAX_TICKS := 36000
@@ -57,8 +61,8 @@ func orders_at(tick: int) -> Dictionary:
 		if actions & ABSENT:
 			continue
 		var order := {"steer": bytes.decode_double(at), "throttle": bytes.decode_double(at + 8)}
-		for i in Race.ACTIONS.size():
-			order[Race.ACTIONS[i]] = bool(actions & (1 << i))
+		for i in Species.ACTIONS.size():
+			order[Species.ACTIONS[i]] = bool(actions & (1 << i))
 		orders[slot] = order
 	return orders
 
@@ -93,7 +97,7 @@ static func from_bytes(bytes: PackedByteArray) -> RefCounted:
 			or data.ticks < 1 or data.ticks > MAX_TICKS or not data.get("slots") is Dictionary \
 			or not data.get("checks") is PackedByteArray \
 			or data.checks.size() != int(data.ticks / float(CHECK_EVERY)) * HASH \
-			or not Race.new().restore(data.get("first")):
+			or not Sim.new().restore(data.get("first")):
 		return null
 	var tape = new()
 	tape.first = data.first
@@ -111,10 +115,10 @@ static func from_bytes(bytes: PackedByteArray) -> RefCounted:
 
 
 # Escribe aparte y renombra para no dejar un archivo a medias. Devuelve la ruta o "".
-func save(folder := FOLDER) -> String:
-	DirAccess.make_dir_recursive_absolute(folder)
+func save(where: String) -> String:
+	DirAccess.make_dir_recursive_absolute(where)
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
-	var base := folder.path_join(stamp)
+	var base := where.path_join(stamp)
 	var path := "%s.%s" % [base, EXTENSION]
 	var copy := 2
 	while FileAccess.file_exists(path):
@@ -122,7 +126,7 @@ func save(folder := FOLDER) -> String:
 		copy += 1
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
-		push_warning("No se puede guardar la repetición en %s" % folder)
+		push_warning("No se puede guardar la repetición en %s" % where)
 		return ""
 	var stored := file.store_buffer(to_bytes())
 	file.close()
@@ -132,7 +136,7 @@ func save(folder := FOLDER) -> String:
 	return path
 
 
-static func open(path: String) -> RefCounted:
+static func read(path: String) -> RefCounted:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null or file.get_length() > MAX_FILE:
 		return null
@@ -140,24 +144,24 @@ static func open(path: String) -> RefCounted:
 
 
 # Rutas guardadas, de la más antigua a la más reciente.
-static func saved(folder := FOLDER) -> PackedStringArray:
+static func saved(where: String) -> PackedStringArray:
 	var paths := PackedStringArray()
-	if DirAccess.dir_exists_absolute(folder):
-		for entry in DirAccess.get_files_at(folder):
+	if DirAccess.dir_exists_absolute(where):
+		for entry in DirAccess.get_files_at(where):
 			if entry.get_extension() == EXTENSION:
-				paths.append(folder.path_join(entry))
+				paths.append(where.path_join(entry))
 	paths.sort()
 	return paths
 
 
 static func _encode(raw: Variant) -> PackedByteArray:
-	var order := Race.clean_order(raw)
+	var order := Species.clean_order(raw)
 	var bytes := PackedByteArray()
 	bytes.resize(BYTES)
 	bytes.encode_double(0, order.steer)
 	bytes.encode_double(8, order.throttle)
-	for i in Race.ACTIONS.size():
-		if order.get(Race.ACTIONS[i], false):
+	for i in Species.ACTIONS.size():
+		if order.get(Species.ACTIONS[i], false):
 			bytes[16] |= 1 << i
 	return bytes
 
