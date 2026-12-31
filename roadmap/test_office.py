@@ -103,7 +103,10 @@ def check():
             headers={"X-Office":office.KEY,"Origin":"http://"+server.host,"Content-Type":"application/json"}
             def request(code, fields=headers, method="POST", target="both", **body):
                 conn=HTTPConnection(server.host, timeout=5)
-                conn.request(method,"/api",json.dumps(body or dict(target=target,prompt="¡Hola! & ' \" <x>")),fields)
+                # El servidor responde a GET y a los 403 sin leer el cuerpo. En Windows, cerrar con datos
+                # sin leer puede abortar la conexión, así que en esos casos no se envía.
+                text=json.dumps(body or dict(target=target,prompt="¡Hola! & ' \" <x>"))
+                conn.request(method,"/api",text if method=="POST" and code!=403 else None,fields)
                 res=conn.getresponse()
                 data=json.load(res)
                 conn.close()

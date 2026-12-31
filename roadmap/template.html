@@ -11,6 +11,7 @@
   <button data-tab="notes" data-ico="pen">Pizarra<span id="busy" class="count"></span></button>
   <button data-tab="updates" data-ico="git">Novedades<span id="fresh" class="count"></span></button>
  </nav>
+ <button id="find" data-ico="search" title="Buscar (Ctrl+K)"><span>Buscar</span><kbd>Ctrl K</kbd></button>
  <button id="quota" data-ico="gauge">Cuotas</button>
  <select id="version" aria-label="Versión"></select>
 </header>
@@ -20,12 +21,13 @@
  <div id="labels"></div>
  <div id="summary" class="glass"><div class="between"><small id="room"></small><b id="percent"></b></div>
  <div id="total"></div><div class="track"><div></div></div></div>
+ <div id="plan" class="glass" aria-label="Plano de la oficina"><i class="wall"></i><button class="spot-screen" data-tab="work" title="Ver las tareas" aria-label="Pantalla de tareas"></button><button class="spot-news" data-tab="updates" title="Leer las novedades" aria-label="Pantalla de novedades"></button><button class="spot-notes" data-tab="notes" title="Abrir la pizarra" aria-label="Pizarra"></button><div id="spots"></div><i id="you"></i></div>
  <div id="tools"><button id="directory" class="glass" data-ico="users">Directorio</button>
  <button id="light" class="glass" data-ico="sun" title="Luces (G)" aria-label="Luces"></button>
  <button id="home" class="glass" data-ico="home" title="Volver a la entrada (H)" aria-label="Volver a la entrada"></button>
  <button id="full" class="glass" data-ico="full" title="Pantalla completa" aria-label="Pantalla completa"></button>
  <button id="options" class="glass" data-ico="menu" title="Opciones (Esc)" aria-label="Opciones"></button></div>
- <div id="aim"></div><div id="pad" class="glass"><i></i></div>
+ <div id="aim"></div><div id="prompt3d" class="glass" hidden><kbd>E</kbd><span></span></div><div id="pad" class="glass"><i></i></div>
  <div id="controls" class="glass">
  <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover</span>
  <span data-ico="mouse"><span id="look">Clic para mirar</span></span>
@@ -40,27 +42,34 @@
 </main>
 <main id="updates" class="page" hidden>
  <h1>Novedades</h1><p id="newsnote"></p>
- <div id="replies" class="split"></div>
- <section id="commits" class="panel" hidden><h2>Actualizaciones de Codex y Claude</h2><div id="feed"></div></section>
+ <div class="tower">
+ <div id="replies"></div>
+ <div>
+ <section id="commits" class="panel" hidden><div class="between"><h2>Actualizaciones de Codex y Claude</h2></div><div id="feedfilter" class="pills"></div><div id="feed"></div></section>
  <section class="panel"><h2>Últimos cambios del juego</h2><div id="log"></div></section>
+ </div>
+ </div>
  <footer><a href="https://github.com/IkZeta/Racing" target="_blank" rel="noopener">Repositorio ↗</a><a href="https://github.com/IkZeta/Racing/blob/main/roadmap/README.md" target="_blank" rel="noopener">Relevo del equipo ↗</a>
  <a href="https://github.com/IkZeta/Racing/tree/main/roadmap/capturas" target="_blank" rel="noopener">Capturas ↗</a>
  <a href="https://github.com/IkZeta/Racing/blob/main/roadmap/tasks.json" target="_blank" rel="noopener">Datos ↗</a></footer>
 </main>
 <main id="notes" class="page" hidden>
- <div class="between"><h1>Pizarra</h1><button id="signals" data-ico="gauge">Cuotas</button></div>
- <div class="split">
- <section class="panel"><h2>Nuevo encargo</h2>
- <div id="target"><button data-agent="auto" title="Lo recibe quien esté libre y tenga más cuota">Automático</button><button data-agent="codex">Codex</button><button data-agent="claude">Claude</button><button data-agent="both" title="Quien tenga más cuota implementa y el otro apoya">Ambos</button></div>
- <textarea id="prompt" maxlength="8000" aria-label="Encargo" placeholder="¿Qué quieres que prepare el equipo?"></textarea>
- <div class="between"><button id="copy">Copiar</button><button id="send" class="primary" data-ico="send" disabled>Enviar</button></div>
+ <div class="desk">
+ <section class="compose"><h1>Pizarra</h1>
+ <label for="prompt">Nuevo encargo</label>
+ <textarea id="prompt" maxlength="8000" placeholder="¿Qué quieres que prepare el equipo?"></textarea>
+ <div class="between"><div class="starts"><button data-start="fix">Corregir algo</button><button data-start="improve">Mejorar algo</button><button data-start="review">Pedir una revisión</button></div><small id="length"></small></div>
+ <h2>¿Quién lo hace?</h2>
+ <div id="target"><button data-agent="auto"><b>Automático</b><small>Quien esté libre y tenga más cuota</small></button><button data-agent="codex" class="codex"><b>Codex</b><small id="left-codex"></small></button><button data-agent="claude" class="claude"><b>Claude</b><small id="left-claude"></small></button><button data-agent="both"><b>Ambos</b><small>Uno implementa y el otro revisa</small></button></div>
+ <div class="between"><button id="copy">Copiar</button><button id="send" class="primary" data-ico="send" title="Enviar (Ctrl+Intro)" disabled>Enviar</button></div>
  <p id="feedback" role="status"></p><p id="privacy"></p>
  </section>
- <section class="panel"><h2>Actividad de la pizarra</h2><div id="jobs"></div></section>
+ <section class="activity"><div class="between"><h2>Encargos</h2><div id="jobfilter" class="pills"></div></div><div id="jobs"></div></section>
  </div>
 </main>
 <dialog id="card"><button id="close" aria-label="Cerrar" data-ico="close"></button><div id="info"></div></dialog>
 <script>const [tasks,changes]=__DATA__, pictures=__IMAGES__;</script>
 <script>__THREE__</script>
+<script>__ART__</script>
 <script>__SCENE__</script>
 <script>__APP__</script></body></html>

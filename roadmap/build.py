@@ -29,7 +29,7 @@ previews = {p.stem: 'data:image/webp;base64,'+base64.b64encode(p.read_bytes()).d
             for p in sorted((root/'previews').glob('*.webp'))}
 html = html.replace('__IMAGES__', json.dumps(previews))
 for marker, filename in [('__STYLE__','style.css'), ('__THREE__','vendor/three.min.js'),
-                         ('__SCENE__','office.js'), ('__APP__','app.js')]:
+                         ('__ART__','office_art.js'), ('__SCENE__','office.js'), ('__APP__','app.js')]:
     if marker in html:
         source = (root/filename).read_text(encoding='utf8')
         if marker=='__THREE__' and source.startswith('console.warn('):
