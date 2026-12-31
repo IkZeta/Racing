@@ -12,6 +12,8 @@ const BLEND_SECONDS := 0.2
 # Talón y punta del pie respecto al tobillo, en las unidades del GLB.
 const HEEL := -0.04
 const TOE := 0.12
+# Apertura estimada del brazo en reposo, desde la vertical, en cada etapa.
+const ARM_REST: Array[float] = [1.12, 0.97, 0.72]
 
 var skeleton: Skeleton3D
 var materials: Array[BaseMaterial3D] = []
@@ -135,6 +137,13 @@ func _mix(bone: String, weight: float, pitch: float, yaw := 0.0, roll := 0.0) ->
 
 func bend(bone: String, pitch: float, yaw := 0.0, roll := 0.0) -> void:
 	_mix(bone, 1.0, pitch, yaw, roll)
+
+# Giro añadido a la pose actual, en los ejes del corredor. El GLB mira hacia
+# el lado opuesto, por lo que se invierten el cabeceo y el alabeo.
+func nudge(bone: String, turn: Vector3) -> void:
+	if bones.has(bone):
+		var now := skeleton.get_bone_pose_rotation(bones[bone])
+		skeleton.set_bone_pose_rotation(bones[bone], now * Quaternion.from_euler(Vector3(-turn.x, turn.y, -turn.z)))
 
 # Altura de la suela más baja, a partir de la cadera, la rodilla y el pie.
 # Evita calcular la envolvente de la malla animada en cada fotograma.

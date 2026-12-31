@@ -276,11 +276,131 @@ func attack_poses() -> void:
 			actor.free()
 
 
+# Pie respecto a la cadera, en longitudes de pierna. x positivo a la derecha.
+func foot(actor: Runner, side: int) -> Vector3:
+	if actor._adult:
+		var skin := actor._adult
+		var tag := "L" if side > 0 else "R"
+		var thigh := skin.skeleton.get_bone_pose_rotation(skin.bones["Haunch" + tag])
+		var shin := skin.skeleton.get_bone_pose_rotation(skin.bones["Shin" + tag])
+		var at := thigh * (Vector3.DOWN + shin * Vector3.DOWN) * 0.5
+		return Vector3(-at.x, at.y, -at.z)
+	var i := int(side > 0)
+	return actor._hips[i].quaternion * (Vector3.DOWN + actor._knees[i].quaternion * Vector3.DOWN) * 0.5
+
+
+func sole_height(actor: Runner) -> float:
+	if actor._adult:
+		return actor._adult.position.y + actor._adult._lowest_sole()
+	return actor._rig.position.y + actor._lowest_sole()
+
+
+func motion_actor(kind: int, local: bool) -> Runner:
+	var actor := creature(kind)
+	if local:
+		actor._adult = skin_for()
+		actor._adult.reparent(actor)
+	return actor
+
+
+# T102. Derrape, salto, aterrizaje y propulsión desde los datos de la carrera.
+func race_poses() -> void:
+	var sim := preload("res://world/sim.gd").new()
+	var base: Dictionary = sim.racers[0]
+	base.speed = 20.0
+	for local: bool in [false, true]:
+		var label := "esqueleto" if local else "procedural"
+		for kind in (1 if local else 12):
+			for stage in 3:
+				for turn: int in [-1, 1]:
+					drift_pose(base, kind, local, stage, turn)
+		sequence(base, local, label)
+
+
+func drift_pose(base: Dictionary, kind: int, local: bool, stage: int, turn: int) -> void:
+	var actor := motion_actor(kind, local)
+	var label := "derrape %d/%d/%d %s: " % [kind, stage, turn, "esqueleto" if local else "procedural"]
+	var r := base.duplicate(true)
+	r.drift = float(turn)
+	actor.pose(0.0, 20.0, false, turn, stage, false, false)
+	actor.pose_travel("", 0.0)
+	actor.action(r, 0.0)
+	var inner := foot(actor, turn)
+	var outer := foot(actor, -turn)
+	check(inner.x * turn > 0.5, label + "pierna interior abierta %s" % inner)
+	check(inner.length() > outer.length() * 1.2, label + "la exterior se flexiona")
+	var body: Node3D = actor._adult if local else actor._rig
+	check(body.rotation.z * turn < -0.4, label + "el cuerpo carga hacia la curva")
+	var height := sole_height(actor)
+	check(height > -0.005 and height < 0.12, label + "apoyado (%.3f)" % height)
+	actor.free()
+
+
+# Impulso, salto, caída y derrape a ambos lados a 60 imágenes por segundo.
+func sequence(base: Dictionary, local: bool, label: String) -> void:
+	var actor := motion_actor(0, local)
+	var control := motion_actor(0, local)
+	actor.position = Vector3(3, 2, 1)
+	var placed := actor.transform
+	var r := base.duplicate(true)
+	var before := []
+	var step := 0.0
+	var worst := 0
+	var reach := {}
+	var lean := 0.0
+	for i in 260:
+		var t := i * FRAME
+		r.boost = 0.5 if i >= 20 and i < 50 else 0.0
+		r.airborne = i >= 70 and i < 125
+		r.vertical = 11.0 - 24.0 * (i - 70) * FRAME if r.airborne else 0.0
+		r.impact = 11.0
+		r.drift = 1.0 if i >= 160 and i < 190 else (-1.0 if i >= 190 and i < 215 else 0.0)
+		var kept := r.duplicate(true)
+		actor.pose(t, r.speed, r.airborne, 0.0, 2, r.boost > 0.0, false)
+		actor.pose_travel("", t)
+		actor.action(r, t)
+		check(r == kept, "la pose no modifica la simulación")
+		control.pose(t, r.speed, false, 0.0, 2, false, false)
+		control.pose_travel("", t)
+		control.action(base, t)
+		var now := bone_angles(actor._adult) if local else angles(actor)
+		if before and widest(before, now) > step:
+			step = widest(before, now)
+			worst = i
+		before = now
+		var height := sole_height(actor)
+		check(height > -0.06, "%s: suela %.3f en el fotograma %d" % [label, height, i])
+		reach[i] = [foot(actor, 1).length(), foot(actor, -1).length()]
+		if i == 40:
+			var body: Node3D = actor._adult if local else actor._rig
+			var other: Node3D = control._adult if local else control._rig
+			lean = other.rotation.x - body.rotation.x
+	check(lean > 0.12, "%s: la propulsión inclina el cuerpo (%.3f)" % [label, lean])
+	check(step < 0.62, "%s: secuencia continua (%.3f rad en %d)" % [label, step, worst])
+	check(actor.transform.is_equal_approx(placed), label + ": transformación externa intacta")
+	check(reach[80][1] > 0.95 and reach[80][0] < 0.9, "%s: despega estirando una pierna %s" % [label, reach[80]])
+	check(maxf(reach[97][0], reach[97][1]) < 0.65, "%s: recoge en lo alto %s" % [label, reach[97]])
+	check(minf(reach[124][0], reach[124][1]) > 0.93, "%s: extiende al caer %s" % [label, reach[124]])
+	check(maxf(reach[131][0], reach[131][1]) < 0.8, "%s: amortigua el aterrizaje %s" % [label, reach[131]])
+	# Sin gesto activo no queda residuo sobre la zancada.
+	var end := bone_angles(actor._adult) if local else angles(actor)
+	var clean := bone_angles(control._adult) if local else angles(control)
+	check(widest(end, clean) < 0.03, "%s: vuelve a la zancada (%.3f)" % [label, widest(end, clean)])
+	# Un corte de tiempo adopta el derrape completo en el acto.
+	r.drift = 1.0
+	actor.pose(9.0, 20.0, false, 0.0, 2, false, false)
+	actor.action(r, 9.0)
+	check(actor._drift == 1.0, label + ": corte sin mezcla")
+	actor.free()
+	control.free()
+
+
 const SimCombat = preload("res://world/combat.gd")
 
 
 func run() -> void:
 	attack_poses()
+	race_poses()
 	for kind in 12:
 		footing(kind)
 	transitions("air", 0)

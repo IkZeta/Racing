@@ -68,6 +68,18 @@ var _turn := Vector2.ZERO # Giro de la cola y su velocidad.
 var _landing := Vector2.ZERO # Salto amortiguado y su velocidad.
 var _steer := 0.0
 var _hover_y := 0.56
+# Poses de carrera de action(). Solo dependen del estado visible del corredor.
+var _drift := 0.0 # Lado del derrape, de -1 a 1. Positivo hacia la derecha.
+var _leap := 0.0
+var _vertical := 0.0
+var _aloft := false
+var _land_age := 1.0
+var _land_force := 0.0
+var _thrust := 0.0
+var _kick_age := 1.0
+var _boosted := false
+var _last_speed := 0.0
+var _surge := 0.0
 
 func _joint(parent: Node3D, at: Vector3) -> Node3D:
 	var joint: = Node3D.new()
@@ -579,8 +591,9 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		var leg_pose := AdultSkin.step_pose(_phase, s) * run
 		var hip := leg_pose.x * (0.92 if stocky else 1.06) + 0.23 * rush + 0.55 * crouch
 		var knee := -leg_pose.y - crouch
-		_hips[i].rotation.x = lerpf(hip, 0.397 + s * 0.644, tuck)
-		_knees[i].rotation.x = lerpf(knee, -0.756, tuck)
+		# Los tres ejes, para no arrastrar la apertura de un gesto anterior.
+		_hips[i].rotation = Vector3(lerpf(hip, 0.397 + s * 0.644, tuck), 0.0, 0.0)
+		_knees[i].rotation = Vector3(lerpf(knee, -0.756, tuck), 0.0, 0.0)
 		var arm := Vector3(-stride * 1.21 - 0.173 * run, 0.24 * stride, s * (0.168 + 0.153 * run))
 		arm.x = lerpf(arm.x, - 0.93 + 0.118 * stride, smoothstep(0.0, 1.0, _boost))
 		_arms[i].rotation = arm.lerp(Vector3( - 0.51, 0, s * 1.28), tuck)
@@ -797,6 +810,7 @@ func _build_actions() -> void:
 
 
 func action(r: Dictionary, time: float) -> void:
+	_track_motion(r)
 	_arc.visible = r.mode == "wire"
 	if _arc.visible:
 		_rig.hide()
@@ -813,6 +827,7 @@ func action(r: Dictionary, time: float) -> void:
 	_shot.hide()
 	if _arc.visible:
 		return
+	_pose_motion(r, time)
 	var style: int = Combat.STYLE[_kind]
 	var delay: float = Combat.WINDUP[style]
 	var elapsed: float = delay + Combat.RECOVERY - r.cast
@@ -876,10 +891,160 @@ func action(r: Dictionary, time: float) -> void:
 	if not r.airborne and r.mode == "" and Combat.Map.zone(r.pos) == Combat.Map.LAND:
 		var sole := _adult._lowest_sole() if _adult else _lowest_sole()
 		body.position.y = lerpf(body.position.y, lift - sole, maxf(weight, maxf(brace, recoil)))
+	_carry_plumes(previous, 0.42 * wind - 0.56 * hit)
+
+
+# Las plumas exteriores acompañan al cuerpo y se abren con el gesto.
+func _carry_plumes(previous: Transform3D, spread: float) -> void:
+	var body: Node3D = _adult if _adult else _rig
 	for pair in _plumes:
 		if pair[0].visible:
 			pair[0].transform = body.transform * previous.affine_inverse() * pair[0].transform
-			pair[0].rotation.z += pair[2] * (0.42 * wind - 0.56 * hit)
+			pair[0].rotation.z += pair[2] * spread
+
+
+# Pulso de entrada rápida y salida suave, en segundos.
+static func _pulse(age: float, attack: float, length: float) -> float:
+	return smoothstep(0.0, attack, age) * (1.0 - smoothstep(attack, length, age))
+
+
+# Pesos continuos de cada gesto. Un corte de tiempo adopta el estado sin mezcla.
+func _track_motion(r: Dictionary) -> void:
+	var free: bool = r.mode == ""
+	var aloft: bool = free and r.airborne
+	var side: float = signf(r.get("drift", 0.0)) if free and not r.airborne else 0.0
+	var boosted: bool = r.boost > 0.0 and free
+	if _snap:
+		_drift = side
+		_vertical = r.vertical
+		_land_age = 1.0
+		_kick_age = 1.0
+		_surge = 0.0
+	else:
+		_drift = move_toward(_drift, side, _dt / 0.18)
+		if aloft:
+			_vertical = lerpf(_vertical, r.vertical, 1.0 - exp(-16.0 * _dt)) if _aloft else float(r.vertical)
+		_land_age = minf(1.0, _land_age + _dt)
+		_kick_age = minf(1.0, _kick_age + _dt)
+		if _aloft and free and not r.airborne:
+			_land_age = 0.0
+			_land_force = clampf(r.get("impact", 0.0) / 13.0, 0.0, 1.0)
+		if boosted and not _boosted and _kick_age > 0.45:
+			_kick_age = 0.0
+		if _dt > 0.0:
+			# Aceleración filtrada. La simulación y la imagen no van al mismo paso.
+			var pull := clampf((r.speed - _last_speed) / _dt / 16.0, 0.0, 1.0)
+			_surge = lerpf(_surge, pull, 1.0 - exp(-7.0 * _dt))
+	_leap = AdultSkin.ramp(_leap, aloft, _dt * 1.25, _snap)
+	_thrust = AdultSkin.ramp(_thrust, boosted, _dt, _snap)
+	_aloft = aloft
+	_boosted = boosted
+	_last_speed = r.speed
+
+
+# Derrape, salto, aterrizaje y propulsión sobre la zancada.
+func _pose_motion(r: Dictionary, time: float) -> void:
+	var travels: Dictionary = _adult._travel if _adult else _travel
+	var free: float = 1.0 - smoothstep(0.0, 1.0, maxf(travels.air, maxf(travels.dig, travels.water)))
+	free *= 1.0 - smoothstep(0.0, 1.0, _adult._daze if _adult else _daze)
+	var leap := smoothstep(0.0, 1.0, _leap) * free
+	var ground := free * (1.0 - leap)
+	var drift := smoothstep(0.0, 1.0, absf(_drift)) * ground
+	var land := _pulse(_land_age, 0.09, 0.42) * _land_force * free
+	var thrust := smoothstep(0.0, 1.0, _thrust) * ground * (1.0 - drift)
+	var kick := _pulse(_kick_age, 0.10, 0.45) * ground * (1.0 - drift)
+	var surge := _surge * ground * (1.0 - drift)
+	var total := maxf(maxf(leap, drift), maxf(land, maxf(thrust, maxf(kick, surge))))
+	if total < 0.001:
+		return
+	var body: Node3D = _adult if _adult else _rig
+	var previous := body.transform
+	var sole := _adult._lowest_sole() if _adult else _lowest_sole()
+	var tilt := Vector3.ZERO
+	var nod := Vector3.ZERO
+	var wag := Vector3.ZERO
+	var spread := 0.0
+	if drift > 0.0:
+		# Cadera baja, pierna interior estirada hacia la curva y brazo contrario en alto.
+		var inner := 1 if _drift > 0.0 else -1
+		var charge := clampf(r.get("slide", 0.0) / 1.6, 0.0, 1.0)
+		var shake := 0.03 * charge * sin(time * 38.0)
+		_limb("Haunch", inner, drift, 0.62, 0.0, inner * (0.98 + 0.12 * charge))
+		_limb("Shin", inner, drift, -0.06, 0.0, 0.0)
+		_limb("Haunch", -inner, drift, 1.02 + 0.10 * charge, 0.0, -inner * 0.16)
+		_limb("Shin", -inner, drift, -1.62 - 0.12 * charge, 0.0, 0.0)
+		_arm(inner, drift, -0.55, 0.95 + shake)
+		_arm(-inner, drift, 0.30, 2.15 + shake)
+		tilt += Vector3(-0.16, 0.0, -inner * (0.24 + 0.10 * charge)) * drift
+		nod += Vector3(0.12, -inner * 0.36, inner * 0.20) * drift
+		wag += Vector3(0.10, inner * 0.55, 0.0) * drift
+		spread += 0.30 * drift
+	if leap > 0.0:
+		# Estirar al despegar, recoger en lo alto y buscar el suelo al caer.
+		var rise := smoothstep(2.5, 9.5, _vertical)
+		var fall := smoothstep(1.0, 11.0, -_vertical)
+		var tuck := 1.0 - rise - fall
+		for side: int in [-1, 1]:
+			# Una rodilla tira hacia arriba y la otra pierna termina de empujar.
+			var lead := float(side > 0)
+			_limb("Haunch", side, leap, rise * lerpf(-0.62, 1.18, lead) + tuck * 1.52 + fall * lerpf(0.30, 0.62, lead),
+				0.0, side * (0.05 + 0.14 * tuck + 0.16 * fall))
+			_limb("Shin", side, leap, -rise * lerpf(0.10, 1.35, lead) - tuck * 2.02 - fall * 0.24, 0.0, 0.0)
+			_arm(side, leap, rise * lerpf(1.45, -0.75, lead) + tuck * 0.70 - fall * 0.25,
+				rise * 0.42 + tuck * 0.72 + fall * 2.05)
+		tilt.x += (-0.20 * rise - 0.26 * tuck + 0.16 * fall) * leap
+		nod.x += (0.24 * rise + 0.02 * tuck - 0.34 * fall) * leap
+		wag.x += (-0.30 * rise + 0.34 * fall) * leap
+		spread += (0.10 * rise + 0.22 * tuck + 0.62 * fall) * leap
+	if thrust + kick + surge > 0.0:
+		# Los brazos quedan atrás. El primer empujón estira una pierna entera.
+		var sweep := clampf(maxf(thrust, kick) + 0.25 * surge, 0.0, 1.0)
+		for side: int in [-1, 1]:
+			_arm(side, sweep * 0.88, -1.12 + 0.07 * sin(time * 21.0 + side), 0.48)
+		_limb("Haunch", 1, kick * 0.9, 1.32, 0.0, 0.0)
+		_limb("Shin", 1, kick * 0.9, -1.40, 0.0, 0.0)
+		_limb("Haunch", -1, kick * 0.9, -0.82, 0.0, 0.0)
+		_limb("Shin", -1, kick * 0.9, -0.08, 0.0, 0.0)
+		var push := -0.15 * thrust - 0.17 * kick - 0.13 * surge
+		tilt.x += push
+		nod.x -= push * 0.85
+		wag.x += 0.22 * sweep
+		spread -= 0.16 * sweep
+	if land > 0.0:
+		# Encajar el golpe con las rodillas y abrir los brazos.
+		for side: int in [-1, 1]:
+			_limb("Haunch", side, land * 0.92, 1.22, 0.0, side * 0.34)
+			_limb("Shin", side, land * 0.92, -1.88, 0.0, 0.0)
+			_arm(side, land * 0.92, -0.42, 1.28)
+		tilt.x -= 0.27 * land
+		nod.x += 0.20 * land
+		wag.x -= 0.35 * land
+		spread += 0.34 * land
+	body.rotation += tilt
+	if _adult:
+		_adult.nudge("Skull", nod)
+		_adult.nudge("Rudder", wag)
+		for side: int in [-1, 1]:
+			_adult.nudge("Fan" + ("L" if side > 0 else "R"), Vector3(0, 0, side * spread * 0.7))
+	else:
+		_head.rotation += nod
+		_tail.rotation += wag
+		for i in 2:
+			_wings[i].rotation.z += (-1.0 if i == 0 else 1.0) * spread * 0.7
+			_ears[i].rotation.x += 0.45 * wag.x
+	# Conservar el apoyo de la zancada con las piernas nuevas y no atravesar el suelo.
+	var planted := _adult._lowest_sole() if _adult else _lowest_sole()
+	var air := smoothstep(0.0, 1.0, _adult._air if _adult else _air)
+	body.position.y += (sole - planted) * (1.0 - air) * free
+	body.position.y = lerpf(body.position.y, maxf(body.position.y, -planted), total)
+	_carry_plumes(previous, spread * 0.55)
+
+
+# Brazo con la misma lectura en ambas familias: 0 cuelga y PI apunta arriba.
+# En los GLB el reposo ya está abierto y cambia con la edad.
+func _arm(side: int, weight: float, pitch: float, lift: float) -> void:
+	var rest: float = AdultSkin.ARM_REST[_adult.form] if _adult else 0.0
+	_limb("Arm", side, weight, pitch, 0.0, side * (lift - rest))
 
 
 func _limb(part: String, side: int, weight: float, pitch: float, yaw: float, roll: float) -> void:
