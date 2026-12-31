@@ -64,7 +64,7 @@ func follow(race) -> Dictionary:
 	else:
 		_hold = 0
 		_rank = maxi(_rank, rank)
-	if sectors.size() >= SECTORS or (r.finish == 0.0 and r.lap <= sectors.size()):
+	if sectors.size() >= SECTORS or (r.finish == 0.0 and r.gate * SECTORS < (sectors.size() + 1) * Sim.Cup.legs.size()):
 		return {}
 	var done := {"time": (r.finish if r.finish > 0.0 else race.elapsed) - _began, "route": _main()}
 	_began += done.time

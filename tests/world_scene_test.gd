@@ -72,6 +72,22 @@ func run() -> void:
 		game._physics_process(1.0 / 60)
 	key(KEY_D, false)
 	check(hero.heading > 0.4, "D gira a la derecha")
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_RIGHT
+	button.pressed = true
+	game._input(button)
+	var motion := InputEventMouseMotion.new()
+	motion.screen_relative = Vector2(400, 180)
+	var heading: float = hero.heading
+	game._input(motion)
+	game.update_view(0.016)
+	check(game.looking and game.look_offset.y > 0.4 and absf(game.follow - heading) > 1.0, "órbita en dos ejes")
+	check(hero.heading == heading, "mirar sin cambiar de rumbo")
+	button.pressed = false
+	game._input(button)
+	for i in 60:
+		game.update_view(1.0 / 60)
+	check(not game.looking and game.look_offset.length() < 0.01, "vuelve la cámara al soltar")
 	key(KEY_SHIFT)
 	game._physics_process(1.0 / 60)
 	check(hero.mode == "air", "Mayús despega con Brasa")
@@ -79,8 +95,10 @@ func run() -> void:
 	for i in 60:
 		game._physics_process(1.0 / 60)
 	check(hero.y > 9.0, "Espacio sube")
+	button.pressed = true
+	game._input(button)
 	key(KEY_ESCAPE)
-	check(game.phase == "paused", "Esc pausa")
+	check(game.phase == "paused" and not game.looking, "Esc pausa y devuelve el cursor")
 	var before: float = game.race.elapsed
 	game._physics_process(1.0 / 60)
 	check(game.race.elapsed == before, "la pausa detiene la carrera")
@@ -131,10 +149,10 @@ func run() -> void:
 	# Aviso de ataque, impulso con desvío delante y evolución a mitad de giro.
 	var near: Vector2 = game.Map.along(game.Map.highway(), 60.0)
 	var way: float = game.Map.bearing(near, game.Map.along(game.Map.highway(), 70.0))
-	await view(1, "ataque", near, way, {"incoming": {"element": 1, "source": 3, "remaining": 0.5, "y": 0.0, "at": near}})
+	await view(1, "ataque", near, way, {"incoming": {"style": 0, "element": 1, "source": 3, "remaining": 0.5, "y": 0.0, "at": near}})
 	await view(8, "adulta", Vector2(20, 223), 0.3, {"stage": 2, "gate": 1})
 	await view(6, "defensa", near, way, {"stage": 1, "parry": 0.38})
-	await view(5, "playa", Vector2(-169,36), 1.91, {"stage": 2, "gate": 16, "lap": 2})
+	await view(5, "playa", Vector2(-169,36), 1.91, {"stage": 2, "gate": 18})
 	game.impulse_age = 0.12
 	game.rush_mix = 1.0
 	await view(1, "impulso_fuego", near, way, {"boost": 1.0})
@@ -168,9 +186,8 @@ func run() -> void:
 	hero.pos = game.Map.GOAL
 	game._physics_process(1.0 / 60)
 	check(hero.finish == 0.0, "el cabo no permite saltarse los controles")
-	hero.lap = 2
-	hero.gate = 17
-	hero.pos = game.Map.START - Vector2(0, 27)
+	hero.gate = game.Sim.Cup.legs.size() - 1
+	hero.pos = game.Map.GOAL - Vector2(0, 27)
 	hero.y = game.Map.probe(hero.pos).y
 	hero.heading = 0.0
 	hero.stun = 0.0

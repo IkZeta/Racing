@@ -4,7 +4,7 @@ extends RefCounted
 # índice, para que ocupen poco y se puedan validar al leerlos.
 const Map = preload("res://world/map.gd")
 const Species = preload("res://species.gd")
-const VERSION := 2
+const VERSION := 3
 const Cup = preload("res://world/cup.gd")
 const MODES := ["", "air", "dig", "wire"]
 const TIMERS := ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd", "draft", "slide", "finish", "speed"]
@@ -90,7 +90,7 @@ static func _valid(r: Variant, model: Dictionary, sim) -> bool:
 	for key in TIMERS:
 		if r[key] < 0.0:
 			return false
-	if r.gate < 0 or r.gate >= Cup.legs.size() or r.lap < 0 or r.lap >= Cup.LAPS or r.merit < 0.0:
+	if r.gate < 0 or r.gate >= Cup.legs.size() or r.lap < 0 or r.lap >= Cup.LAPS or r.merit < 0.0 or r.style_xp < 0.0 or r.style_xp > 6.0:
 		return false
 	if r.character < 0 or r.character > 11 or r.stage < 0 or r.stage > 2 or r.mode not in MODES \
 			or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 or r.breath < 0.0 or r.breath > 1.0 \
@@ -106,6 +106,7 @@ static func _valid(r: Variant, model: Dictionary, sim) -> bool:
 		return false
 	var shot: Dictionary = r.incoming
 	if not shot.is_empty() and not (shot.get("source") is int and shot.source >= 0 and shot.source < sim.racers.size() \
+			and shot.get("style") is int and shot.style >= 0 and shot.style < 3 \
 			and shot.get("element") is int and shot.element >= 0 and shot.element < 4 and shot.get("remaining") is float and shot.get("y") is float and shot.get("at") is Vector2 \
 			and is_finite(shot.remaining) and is_finite(shot.y) and shot.at.is_finite()):
 		return false

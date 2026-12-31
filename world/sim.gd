@@ -9,7 +9,9 @@ const Combat = preload("res://world/combat.gd")
 const State = preload("res://world/state.gd")
 
 const TICK := 1.0 / 60.0
-const REWARDS := {"strike": 2.8, "stick": 1.8, "block": 1.6, "dodge": 1.0, "turbo": 1.4, "canopy": 1.0, "draft": 0.7}
+const REWARDS := {"gate": 10.0, "pickup": 2.0, "pad": 2.0, "route": 4.0,
+	"strike": 5.0, "stick": 3.0, "block": 3.0, "dodge": 2.0, "turbo": 3.0, "canopy": 2.0, "draft": 1.0}
+const BEACH := [5, 6, 15, 17, 18, 19]
 const TURN := 1.9
 const GRAVITY := 23.0
 const DASH_COOLDOWN := 4.0
@@ -70,7 +72,7 @@ func _init(selected := 0, level := 1, race_seed := 0) -> void:
 		var at := Map.START + Vector2(((i + 1) % 3 - 1) * 3.65, -4.5 * floorf(i / 3.0))
 		var r := {
 			"character": selected if i == 0 else pool.pop_at(rng.randi_range(0, pool.size() - 1)), "stage": 0,
-			"gate": 0, "lap": 0, "merit": 0.0, "award_cd": 0.0, "cast": 0.0, "parry": 0.0, "earned": 0.0, "spark": 0.0, "pos": at, "y": Map.probe(at).y,
+			"gate": 0, "lap": 0, "merit": 0.0, "style_xp": 0.0, "award_cd": 0.0, "cast": 0.0, "parry": 0.0, "earned": 0.0, "spark": 0.0, "pos": at, "y": Map.probe(at).y,
 			"heading": 0.0, "speed": 0.0, "vertical": 0.0, "steer": 0.0, "boost": 0.0,
 			"stun": 0.0, "guard": 0.0, "energy": 0.0, "dash_cd": 0.0, "breath": 1.0,
 			"attack_cd": 0.0, "block_cd": 0.0, "incoming": {}, "blow": {},
@@ -140,22 +142,23 @@ func _event(kind: String, i: int, note := "", target := -1) -> void:
 	var who := target if kind in ["block", "dodge"] else i
 	var r: Dictionary = racers[who]
 	if kind == "attack":
-		r.cast = 0.46
+		r.cast = Combat.WINDUP[Combat.STYLE[r.character]] + Combat.RECOVERY
 	elif kind == "block":
 		r.parry = 0.6
 	if r.stage < 2 and r.finish == 0.0:
 		var reward: float = REWARDS.get(kind, 0.0)
+		# Solo las maniobras repetibles comparten un máximo por tramo.
 		if kind == "gate":
-			r.merit += 4.1
-		elif reward > 0.0 and r.award_cd == 0.0:
-			r.merit += reward
-			r.award_cd = 2.0
-		if kind == "gate" or reward > 0.0:
-			var controls: int = r.lap * Cup.legs.size() + r.gate
-			# Límite acumulado para que repetir un truco no salte una etapa.
-			var ceiling := minf(controls * 7.4 + 3.0, controls * 6.0 + 14.0)
+			r.style_xp = 0.0
+		elif kind in ["stick", "draft", "turbo", "canopy"]:
+			reward = minf(reward, 6.0 - r.style_xp) if r.award_cd == 0.0 else 0.0
+			r.style_xp += reward
+			if reward > 0.0:
+				r.award_cd = 1.0
+		if reward > 0.0:
+			r.merit = minf(200.0, r.merit + reward)
 			var before: float = r.energy
-			r.energy = clampf(minf(ceiling, r.merit) - r.stage * 100.0, 0.0, 100.0)
+			r.energy = clampf(r.merit - r.stage * 100.0, 0.0, 100.0)
 			if r.energy > before:
 				r.earned = r.energy - before
 				r.spark = 1.15
@@ -226,7 +229,11 @@ func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
 	else:
 		_drive(i, r, order)
 	_touch(i, r)
-	r.used[route(r)] = true
+	var current := route(r)
+	if not r.used.has(current):
+		r.used[current] = true
+		if current != "land":
+			_event("route", i, current)
 	if not training:
 		Cup.advance(self, i, r)
 
@@ -234,7 +241,7 @@ func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
 func _act(i: int, r: Dictionary, order: Dictionary) -> void:
 	if order.get("evolve", false) and r.stage < 2 and r.energy >= 100.0:
 		r.stage += 1
-		r.energy = 0.0
+		r.energy = clampf(r.merit - r.stage * 100.0, 0.0, 100.0)
 		r.boost = maxf(1.0, r.boost)
 		_event("evolve", i)
 	if r.mode == "wire":
@@ -380,7 +387,7 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 	if r.stun > 0.0:
 		# Un golpe frena, pero no planta al corredor en seco. El rescate sí.
 		goal *= 0.4 if r.stun <= 0.8 else 0.0
-	if r.gate in [16, 17] and r.mode == "" and Map.shore(r.pos) < 33.0:
+	if r.gate in BEACH and r.mode == "" and Map.shore(r.pos) < 33.0:
 		goal *= 1.27
 	if r.mode == "dig" and r.breath <= 0.0:
 		goal = minf(goal, 11.0)
@@ -566,13 +573,16 @@ func _touch(i: int, r: Dictionary) -> void:
 					r.boost = maxf(r.boost, 1.0)
 					_event("pickup", i)
 			"orb":
-				if training and gap < 2.6 and r.mode != "dig" and absf(item.y - r.y) < 3.0 and not r.taken.has(n):
+				if gap < 2.6 and r.mode != "dig" and absf(item.y - r.y) < 3.0 and not r.taken.has(n):
 					r.taken[n] = true
 					r.breath = minf(1.0, r.breath + 0.25)
 					_event("pickup", i)
 			"pad":
 				if gap < 2.6 and r.mode == "" and not r.airborne:
 					r.boost = maxf(r.boost, 1.5)
+					if not r.taken.has(n):
+						r.taken[n] = true
+						_event("pad", i)
 			"spring":
 				if gap < 3.4 and r.mode == "" and not r.airborne and r.stun == 0.0:
 					var first: Vector3 = Map.canopies()[item.grove].spots[0]

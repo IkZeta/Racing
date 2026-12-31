@@ -36,7 +36,7 @@ func hop(id: int, grove: Dictionary, line: Array, lost := -1) -> Dictionary:
 
 func run() -> void:
 	var legs := Map.LEGS.filter(func(leg): return leg[0] == "leaf")
-	check(legs.size() == 4 and Map.canopies().size() == 4, "cuatro arboledas")
+	check(legs.size() == 5 and Map.canopies().size() == 5, "cinco arboledas")
 	for n in legs.size():
 		var grove: Dictionary = Map.canopies()[n]
 		var line: Array = legs[n][1]
@@ -49,15 +49,15 @@ func run() -> void:
 			check(log.note == "%d / %d" % [grove.spots.size(), grove.spots.size()], "cuenta de copas")
 			if id == 0:
 				print("arboleda %d: %.1f s, %.0f m, altura %.1f" % [n, log.time, Map.length_of(line), log.high])
-		var fall := hop(3, grove, line, 1)
+		var fall := hop(3, grove, line, 0)
 		check(fall.hops < grove.spots.size() and fall.landed, "desviarse saca de las copas: %s" % fall)
 	# Los rivales las usan y llegan a la meta.
 	var used := 0
 	for n in 3:
 		var sim := Sim.new(n, 2, n + 3)
-		while sim.elapsed < 110.0 and sim.racers.any(func(r): return r.gate < 5):
+		while sim.elapsed < 110.0 and sim.racers.any(func(r): return r.gate < 6):
 			sim.step()
-		check(sim.racers.all(func(r): return r.gate >= 5), "todos salen del bosque")
+		check(sim.racers.all(func(r): return r.gate >= 6), "todos salen del bosque")
 		used += sim.racers.filter(func(r): return r.used.has("leaf")).size()
 	print("rivales por las copas: %d de 18" % used)
 	check(used >= 4, "algún rival sube a las copas")

@@ -367,7 +367,7 @@ func _pad(ev) -> void:
 
 
 func _input(ev) -> void:
-	if ev is InputEventMouseButton and not controls_menu.visible:
+	if ev is InputEventMouseButton and phase == "title" and not controls_menu.visible:
 		if focused and phase == "title" and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 			show_pad = false
 			if LobbyScreen.MAIN.has_point(ev.position):
@@ -384,6 +384,7 @@ func _input(ev) -> void:
 
 
 func _exit_tree() -> void:
+	super()
 	if client:
 		client.close()
 	if server:

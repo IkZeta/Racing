@@ -12,12 +12,12 @@ const GOAL := Vector2(0, 1500)
 # Mirador del centro de la isla: fin de la primera mitad y nudo de todas las rutas.
 const MIRADOR := Vector2(0, 880)
 const GOAL_RADIUS := 15.0
-const BOUNDS := Rect2(-440, -120, 930, 1760)
+const BOUNDS := Rect2(-1090, -120, 2180, 1760)
 # Rejilla del terreno. Fuera solo hay mar.
 const CELL := 4.0
-const COLS := 212
+const COLS := 540
 const ROWS := 424
-const ORIGIN := Vector2(-400, -88)
+const ORIGIN := Vector2(-1080, -88)
 const SEA_Y := -1.2
 const RIVER_HALF := 15.0
 const LAVA_HALF := 13.0
@@ -78,11 +78,17 @@ const CABLES := [
 const COAST := [
 	Vector2(0, -44), Vector2(-60, -30), Vector2(-120, -8), Vector2(-185, 6), Vector2(-232, 22), Vector2(-292, 22), Vector2(-300, 74),
 	Vector2(-262, 122), Vector2(-296, 190), Vector2(-338, 240), Vector2(-376, 268), Vector2(-370, 318), Vector2(-326, 352), Vector2(-322, 430),
-	Vector2(-352, 505), Vector2(-388, 590), Vector2(-384, 700), Vector2(-346, 800), Vector2(-262, 846), Vector2(-176, 850),
+	Vector2(-409, 421), Vector2(-438, 247), Vector2(-596, 139), Vector2(-742, 169), Vector2(-905, 107),
+		Vector2(-1034, 216), Vector2(-1044, 418), Vector2(-906, 552), Vector2(-759, 515), Vector2(-742, 547),
+		Vector2(-941, 574), Vector2(-1045, 732), Vector2(-986, 922), Vector2(-788, 1006), Vector2(-587, 889),
+		Vector2(-435, 990), Vector2(-255, 967), Vector2(-176, 850),
 	# Ensenada de la cornisa: el mar llega al pie de la carretera antes de la meta.
 	Vector2(-104, 812), Vector2(-44, 800), Vector2(-19, 818), Vector2(-20, 846), Vector2(-52, 880), Vector2(-74, 920),
 	# Istmo, bahía de los Veleros (abierta al oeste) y cabo norte.
-	Vector2(-46, 975), Vector2(-12, 1012), Vector2(6, 1050), Vector2(4, 1110), Vector2(8, 1160), Vector2(-14, 1206), Vector2(-52, 1226), Vector2(-104, 1232), Vector2(-150, 1262), Vector2(-172, 1330), Vector2(-160, 1420), Vector2(-122, 1500), Vector2(-60, 1556), Vector2(20, 1570), Vector2(104, 1548), Vector2(172, 1480), Vector2(204, 1390), Vector2(222, 1290), Vector2(248, 1200), Vector2(240, 1100), Vector2(196, 1016), Vector2(136, 966), Vector2(108, 934), Vector2(140, 906), Vector2(236, 872), Vector2(300, 800), Vector2(372, 718), Vector2(366, 590),
+	Vector2(-46, 975), Vector2(-12, 1012), Vector2(6, 1050), Vector2(4, 1110), Vector2(8, 1160), Vector2(-14, 1206), Vector2(-52, 1226), Vector2(-104, 1232), Vector2(-150, 1262), Vector2(-172, 1330), Vector2(-160, 1420), Vector2(-122, 1500), Vector2(-60, 1556), Vector2(20, 1570), Vector2(104, 1548), Vector2(172, 1480), Vector2(204, 1390), Vector2(222, 1290), Vector2(308, 1242), Vector2(451, 1363), Vector2(620, 1370), Vector2(770, 1225), Vector2(741, 1088),
+		Vector2(667, 988), Vector2(845, 1022), Vector2(1002, 941), Vector2(1057, 747), Vector2(934, 594),
+		Vector2(830, 560), Vector2(836, 397), Vector2(694, 294), Vector2(496, 345), Vector2(432, 531),
+		Vector2(455, 655), Vector2(386, 706), Vector2(366, 590),
 	Vector2(322, 512), Vector2(338, 420), Vector2(408, 356), Vector2(434, 250), Vector2(404, 140), Vector2(330, 92), Vector2(262, 44),
 	Vector2(212, 4), Vector2(150, -18), Vector2(74, -52),
 ]
@@ -104,6 +110,10 @@ const PEAKS := [
 	# Cabo norte: el Colmillo, dentro de la última curva, y la sierra de levante.
 	[Vector2(8, 1360), Vector2(48, 60), 15.0, [[Vector2(-10, 1350), 48.0, 40.0], [Vector2(24, 1378), 62.0, 44.0]]],
 	[Vector2(180, 1330), Vector2(26, 62), 13.0, [[Vector2(182, 1318), 40.0, 40.0], [Vector2(176, 1362), 26.0, 32.0]]],
+	[Vector2(-842, 336), Vector2(70, 58), 10.0, [[Vector2(-842, 336), 85.0, 68.0]]],
+	[Vector2(-480, 633), Vector2(88, 110), 9.0, [[Vector2(-480, 633), 98.0, 80.0]]],
+	[Vector2(634, 555), Vector2(66, 104), 15.0, [[Vector2(634, 555), 125.0, 64.0]]],
+	[Vector2(464, 1044), Vector2(65, 77), 11.0, [[Vector2(464, 1044), 74.0, 60.0]]],
 ]
 # Puentes de piedra: cualquiera cruza por ellos el río o la lava.
 const CAUSEWAYS := [
@@ -122,6 +132,18 @@ const CAUSEWAYS := [
 const HIGHWAY := [Vector2(0, 20), Vector2(38, 120), Vector2(20, 225), Vector2(45, 300), Vector2(20, 400), Vector2(-70, 440), Vector2(-125, 505), Vector2(-70, 580), Vector2(0, 625), Vector2(45, 725), Vector2(10, 805), MIRADOR,
 	# Bajada al istmo, viaducto sobre la bahía y vuelta al Colmillo hasta la meta.
 	Vector2(20, 975), Vector2(-30, 1040), Vector2(-80, 1110), Vector2(-62, 1195), Vector2(0, 1250), Vector2(70, 1285), Vector2(105, 1355), Vector2(70, 1435), GOAL]
+# Las dos penínsulas tienen bahías interiores y pasos por ambos lados de la sierra.
+const WEST := [Vector2(-282, 486), Vector2(-365, 478), Vector2(-462, 393), Vector2(-498, 283), Vector2(-612, 212),
+		Vector2(-749, 248), Vector2(-870, 195), Vector2(-966, 266), Vector2(-975, 395), Vector2(-881, 472),
+		Vector2(-755, 435), Vector2(-676, 470), Vector2(-647, 575), Vector2(-730, 647), Vector2(-870, 628),
+		Vector2(-954, 741), Vector2(-923, 860), Vector2(-790, 920), Vector2(-676, 874), Vector2(-600, 784),
+		Vector2(-517, 814), Vector2(-417, 904), Vector2(-286, 893), Vector2(-182, 789), Vector2(-84, 764),
+		Vector2(10, 805)]
+const EAST := [Vector2(182, 768), Vector2(261, 798), Vector2(354, 793), Vector2(461, 746), Vector2(541, 635),
+		Vector2(515, 500), Vector2(575, 399), Vector2(690, 373), Vector2(759, 451), Vector2(733, 569),
+		Vector2(775, 655), Vector2(904, 674), Vector2(985, 771), Vector2(938, 891), Vector2(806, 938),
+		Vector2(682, 873), Vector2(586, 916), Vector2(565, 1028), Vector2(668, 1110), Vector2(678, 1213),
+		Vector2(565, 1298), Vector2(439, 1264), Vector2(357, 1154), Vector2(250, 1143), Vector2(172, 1090)]
 const TRAILS := [
 	[Vector2(0, 20), Vector2(-68, 63), Vector2(-150, 105), Vector2(-246, 270), Vector2(-292, 400), Vector2(-282, 486), Vector2(-196, 494), Vector2(-125, 505)],
 	[Vector2(45, 300), Vector2(68, 305), Vector2(122, 325), Vector2(150, 345), Vector2(158, 392), Vector2(182, 440), Vector2(185, 475)],
@@ -132,6 +154,9 @@ const TRAILS := [
 	[Vector2(20, 975), Vector2(108, 1002), Vector2(172, 1090), Vector2(158, 1200), Vector2(70, 1285)],
 	[GOAL, Vector2(-52, 1510), Vector2(-114, 1446), Vector2(-132, 1352), Vector2(-116, 1285), Vector2(-24, 1254), Vector2(0, 1250)],
 	[Vector2(-246, 270), Vector2(-210, 153), Vector2(-196, 74), Vector2(-172, 37), Vector2(-80, 5), Vector2(-31, -15), START],
+	WEST, EAST,
+	[WEST[12], Vector2(-619, 674), WEST[19]],
+	[EAST[3], Vector2(566, 705), Vector2(694, 721), EAST[10]],
 ]
 # Tramos de la isla: tipo y trazado. Los extremos son nudos. En cada nudo se puede
 # cambiar de elemento, y todos los de la carretera sirven a las doce especies.
@@ -200,6 +225,14 @@ const LEGS := [
 	["air", [MIRADOR, Vector2(30, 960), Vector2(26, 1110), Vector2(0, 1250)]],
 	["dig", [Vector2(0, 1250), Vector2(-12, 1310), Vector2(26, 1425), GOAL]],
 	["leaf", [Vector2(105, 1355), Vector2(102.5, 1375), Vector2(92, 1393), Vector2(84, 1412), Vector2(74, 1429), Vector2(60, 1443), Vector2(46, 1456), Vector2(32, 1469), Vector2(18, 1482), GOAL]],
+	["land", WEST], ["land", EAST], ["land", TRAILS[11]], ["land", TRAILS[12]],
+	["land", [WEST[1], WEST[0]]], ["land", [WEST[0], TRAILS[0][6], HIGHWAY[6]]],
+	["land", [WEST[19], WEST[20], WEST[21], WEST[22], WEST[23], WEST[24], WEST[25]]],
+	["land", [EAST[10], EAST[11], EAST[12], EAST[13], EAST[14], EAST[15], EAST[16],
+		EAST[17], EAST[18], EAST[19], EAST[20], EAST[21], EAST[22], EAST[23], EAST[24]]],
+	["land", [EAST[24], TRAILS[6][3], HIGHWAY[17]]],
+	["land", [EAST[0], TRAILS[2][5], MIRADOR]],
+	["leaf", [WEST[0], Vector2(-306, 482), Vector2(-328, 481), Vector2(-349, 480), WEST[1]]],
 ]
 
 static var _rivers := RIVERS.map(func(item): return smooth(item[1]))

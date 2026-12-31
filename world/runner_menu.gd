@@ -4,6 +4,7 @@ const Hud = preload("res://hud.gd")
 const Map = preload("res://world/map.gd")
 const Species = preload("res://species.gd")
 const Affinity = preload("res://affinities.gd")
+const Combat = preload("res://world/combat.gd")
 const COLUMNS := 4
 const CARD := Rect2(120, 83, 248, 118)
 const DETAILS := Rect2(120, 481, 1040, 149)
@@ -16,7 +17,7 @@ const START := Rect2(884, 647, 276, 52)
 const MODE := Rect2(566, 647, 304, 52)
 # Nombre, explicación y texto del botón de cada modo.
 const MODES := {
-	"race": ["Carrera", "6 corredores · 3 vueltas · 14,5 km", "Correr"],
+	"race": ["Carrera", "6 corredores · Travesía · 5 min", "Correr"],
 	"trial": ["Contrarreloj", "Solo, contra tu mejor marca", "Correr"],
 	"practice": ["Práctica", "Aprende cada habilidad", "Entrar"],
 	"lan": ["Sala LAN", "Dos jugadores en la misma red", "Entrar"],
@@ -261,7 +262,7 @@ static func _selection(ui, id: int) -> void:
 
 	_box(ui, DETAILS, Color("06213de6"), 20, RIM, 1)
 	ui.plate(139, 494, 10, 21, Hud.AQUA, 5)
-	ui.text_at(158, 512, "Evolución de " + Hud.NAMES[id], 22, Hud.WHITE, Hud.SPEED)
+	ui.text_at(158, 512, Hud.NAMES[id] + "   ·   " + Combat.LABEL[Combat.STYLE[id]] + "   %.1f m" % Combat.reach({"character": id}), 22, Hud.WHITE, Hud.SPEED)
 	var open := Map.routes_for(id, 1)
 	var x := 1136.0
 	for key in range(open.size() - 1, -1, -1):

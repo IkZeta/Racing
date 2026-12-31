@@ -327,9 +327,9 @@ func _gates() -> void:
 			continue
 		doors.append(at)
 		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" else Map.ROUTES[leg[0]].name, 4.6, 6.0)
-	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "ALBA   /   META", 11.0, 8.0)
+	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
 	_arch(Map.MIRADOR + Vector2(3, 14), 0.2, Color("38b6ff"), "BAHÍA", 11.0, 9.0)
-	_arch(Map.GOAL, 0.0, Color("ffdf45"), "CABO NORTE", 13.0, 10.0)
+	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META  /  CABO NORTE", 13.0, 10.0)
 	add_child(marker)
 	var gold := _flat(Color("ffda39"), 1.0)
 	var ice := _flat(Color("fff7cd"), 1.0)
@@ -497,7 +497,7 @@ func refresh(hero: Dictionary, clock: float, dt: float) -> void:
 	_guide(hero, clock)
 	for i in _items.size():
 		var root: Node3D = _items[i]
-		root.visible = (practice or not gems.has(i)) and not hero.taken.has(i) and absf(root.position.x - hero.pos.x) < 220.0 and absf(-root.position.z - hero.pos.y) < 220.0
+		root.visible = not hero.taken.has(i) and absf(root.position.x - hero.pos.x) < 220.0 and absf(-root.position.z - hero.pos.y) < 220.0
 		if root.visible and root.get_child_count() == 2:
 			root.get_child(1).rotation.y = clock*2.7
 		if root.visible and root.get_child_count() == 1 and _rings.has(i) == false:

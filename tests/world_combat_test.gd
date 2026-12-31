@@ -63,6 +63,22 @@ func run() -> void:
 	if args.size() == 2 and args[0] == "--balance":
 		balance(int(args[1]))
 		return
+	for kind in [4, 2]:
+		var close := duel(kind)
+		var other: Dictionary = close.racers[1]
+		check(Combat.target(close.racers, 0) < 0, "el golpe corto no alcanza a 12 m")
+		other.pos = Map.START - Vector2(0, 3)
+		check((Combat.target(close.racers, 0) == 1) == (kind == 2), "solo la patada alcanza por detrás")
+		other.pos = Map.START + Vector2(0, 3)
+		var hits := play(close, {"attack": true}, {}, 28)
+		check("strike" in hits, "contacto en menos de medio segundo")
+		close = duel(kind)
+		close.racers[1].pos = Map.START + Vector2(0, 3)
+		Combat.attack(close, 0)
+		close.racers[1].pos += Vector2(0, 20)
+		for frame in 26:
+			Combat.resolve(close, 1, false)
+		check(close.racers[1].blow.is_empty(), "alejarse evita el contacto")
 	var sim := duel()
 	check(Combat.target(sim.racers, 0) == 1 and Combat.target(sim.racers, 1) == -1, "solo se apunta hacia delante")
 	var kinds := play(sim, {"attack": true}, {})

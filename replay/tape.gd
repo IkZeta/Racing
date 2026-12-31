@@ -7,9 +7,9 @@ const Species = preload("res://species.gd")
 # Las pruebas usan otra carpeta.
 # Repetición que debe abrir el reproductor. Vacío para la más reciente.
 static var asked := ""
-static var folder := "user://repeticiones-copa12"
+static var folder := "user://repeticiones-copa13"
 const EXTENSION := "rafaga"
-const VERSION := 2
+const VERSION := 3
 const MAX_TICKS := 108000
 const MAX_FILE := 4 << 20
 const CHECK_EVERY := 300

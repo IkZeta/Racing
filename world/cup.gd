@@ -3,11 +3,12 @@ extends RefCounted
 # por cualquier superficie permitida sin saltarse un control.
 const Map = preload("res://world/map.gd")
 const SIZE := 6
-const LAPS := 3
+const LAPS := 1
 const RADIUS := 23.0
-const NAMES := ["Duna", "Volcán", "Mercado", "Puerta de roca", "Cerezos", "Mirador",
-	"Bahía", "Cabo", "Poniente", "Viaducto", "Cornisa", "Colada", "Molinos",
-	"Cruce", "Acantilado", "Palmeral", "Playa", "Alba"]
+const NAMES := ["Duna", "Volcán", "Mercado", "Puerta de roca", "Molino",
+	"Caleta", "Punta Sur", "Aguja", "Ensenada", "Pinar", "Cornisa", "Cerezos",
+	"Colada", "Molinos", "Salinas", "Faro", "Arrecife", "Manglar", "Terrazas",
+	"Bahía", "Istmo", "Viaducto", "Colmillo", "Poniente", "Meta"]
 static var legs := []
 static var lengths := []
 static var left := []
@@ -24,21 +25,24 @@ static func prepare() -> void:
 		[h[2], h[3], t[1][1], t[1][2], t[1][3]],
 		t[1].slice(3),
 		[t[3][3], t[3][2], t[3][1], h[4], h[5], h[6]],
-		h.slice(6, 10),
-		h.slice(9, 12),
-		[h[11], h[12], t[6][1], t[6][2]],
-		[t[6][2], t[6][3], h[17], h[18], h[19], Map.GOAL],
-		t[7].slice(0, 4),
-		[t[7][3], t[7][4], t[7][5], h[16], h[15], h[14]],
-		[h[14], h[13], h[12], h[11]],
-		[h[11], t[2][5], t[2][4], t[2][3], t[2][2]],
-		[t[2][2], t[2][1], t[3][3], t[3][2]],
-		[t[3][2], t[3][1], h[4], h[5], h[6]],
-		[h[6], t[0][6], t[0][5], t[0][4]],
-		[t[0][4], t[0][3], t[8][1], t[8][2]],
-		t[8].slice(2, 6),
-		t[8].slice(5),
+		[h[6], t[0][6], Map.WEST[0]],
 	]
+	# Cada punto de control se visita una sola vez. Los vértices intermedios
+	# guían a los pilotos, pero el corredor puede recortar entre las puertas.
+	for start in [0, 3, 6, 9]:
+		legs.append(Map.WEST.slice(start, start + 4))
+	legs.append_array([
+		t[11], Map.WEST.slice(19, 22), Map.WEST.slice(21),
+		[h[10], h[11], t[2][5], t[2][4]],
+		Map.EAST.slice(0, 4), t[12], Map.EAST.slice(10, 13),
+		Map.EAST.slice(12, 16), Map.EAST.slice(15, 19), Map.EAST.slice(18, 22), Map.EAST.slice(21),
+		[t[6][2], t[6][1], h[12]],
+		h.slice(12, 15),
+		h.slice(14, 17),
+		[h[16], t[7][5], t[7][4], t[7][3]],
+		[t[7][3], t[7][2], t[7][1], Map.GOAL],
+	])
+	assert(legs.size() == NAMES.size())
 	for line in legs:
 		lengths.append(Map.length_of(line))
 		total += lengths[-1]

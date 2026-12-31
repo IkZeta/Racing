@@ -65,6 +65,10 @@ var resume_phase := "racing"
 var pending := 3.0
 var clock := 0.0
 var follow := 0.0
+var chase_heading := 0.0
+var look_offset := Vector2.ZERO
+var looking := false
+var previous_mouse_mode := Input.MOUSE_MODE_VISIBLE
 var message := ""
 var message_left := 0.0
 var denied_left := 0.0
@@ -243,6 +247,8 @@ func restart(state: String) -> void:
 	pending = 3.0
 	message_left = 0.0
 	follow = 0.0
+	chase_heading = 0.0
+	look_offset = Vector2.ZERO
 	rush_mix = 0.0
 	sheet.start(race)
 	impulse_age = 1.0
@@ -379,7 +385,18 @@ func notify(text: String) -> void:
 	message_left = 1.6
 
 
+func _release_look() -> void:
+	if looking:
+		looking = false
+		Input.mouse_mode = previous_mouse_mode
+
+
+func _exit_tree() -> void:
+	_release_look()
+
+
 func _clear_controls() -> void:
+	_release_look()
 	presses.clear()
 	held.clear()
 	pad_buttons.clear()
@@ -432,6 +449,19 @@ func _input(ev: InputEvent) -> void:
 				axes[ev.axis] = ev.axis_value
 				stick_latched = true
 		return
+	if phase in ["count", "racing"] and mode != "practice":
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_RIGHT:
+			if ev.pressed and not looking:
+				looking = true
+				previous_mouse_mode = Input.mouse_mode
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			elif not ev.pressed:
+				_release_look()
+			return
+		if looking and ev is InputEventMouseMotion:
+			look_offset.x = wrapf(look_offset.x + ev.screen_relative.x * 0.0045, -PI, PI)
+			look_offset.y = clampf(look_offset.y + ev.screen_relative.y * 0.003, -0.26, 0.81)
+			return
 	if ev is InputEventJoypadButton:
 		_pad(ev)
 	elif ev is InputEventJoypadMotion:
@@ -632,7 +662,7 @@ func advance(orders: Dictionary) -> void:
 		effects.sound("pass")
 	if split and hero.finish == 0.0:
 		effects.sound("sector")
-		notify("Vuelta %d    %.2f s    %s" % [sheet.sectors.size(), split.time, Map.ROUTES[split.route].name])
+		notify("Sector %d    %.2f s    %s" % [sheet.sectors.size(), split.time, Map.ROUTES[split.route].name])
 	if energy < 100.0 and hero.energy >= 100.0:
 		notify("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
 	if hero.boost > pushed + 0.2:
@@ -644,6 +674,8 @@ func advance(orders: Dictionary) -> void:
 				and actors[race.racers[event.source].character].visible and actors[race.racers[event.target].character].visible):
 			var shown: Dictionary = event.duplicate()
 			shown.kind = "hit" if event.kind == "strike" else event.kind
+			if event.kind == "attack" and Combat.STYLE[race.racers[event.source].character] != Combat.SHOT:
+				shown.kind = "dash"
 			effects.event(shown, race.racers.map(func(r): return actors[r.character]), colors)
 		if event.kind in ["attack", "strike", "block", "dodge"]:
 			_fight(event)
@@ -654,7 +686,7 @@ func advance(orders: Dictionary) -> void:
 		if not mine:
 			continue
 		match event.kind:
-			"gate":
+			"gate", "route", "pad":
 				effects.sound("tick")
 			"denied":
 				if denied_left <= 0.0:
@@ -878,7 +910,12 @@ func _follow(hero: Dictionary, dt: float) -> void:
 		camera.position = at + Vector3(2.48, 1.54, -4.4)
 		camera.look_at(at + Vector3(2.48, 0.76, 0))
 		return
-	follow = lerp_angle(follow, hero.heading + hero.steer * 0.095, 1.0 - exp(-9.0 * dt)) if dt > 0.0 else hero.heading
+	if phase not in ["count", "racing"]:
+		_release_look()
+	if not looking:
+		look_offset *= exp(-7.0 * dt)
+	chase_heading = lerp_angle(chase_heading, hero.heading + hero.steer * 0.095, 1.0 - exp(-9.0 * dt)) if dt > 0.0 else hero.heading
+	follow = chase_heading + look_offset.x
 	var near: bool = hero.mode == "dig"
 	var style := travel_style(hero, Sim.route(hero))
 	var pose: Array = SHOTS["" if style not in SHOTS else style]
@@ -888,13 +925,13 @@ func _follow(hero: Dictionary, dt: float) -> void:
 	var orbit: float = sin(PI * clampf(evolution_age / 1.3, 0.0, 1.0)) * settings.values.zoom
 	var ahead := Map.direction(follow + 0.75 * orbit - 0.12 * feel[0].yaw)
 	var back: float = 5.15 + 0.48 * rush_mix + (settings.values.distance - 1) * 0.8 + shot.x - 1.3 * orbit
-	var from: Vector2 = hero.pos - ahead * back
-	var y: float = hero.y + 2.2 + shot.y - 0.5 * orbit - dip * settings.values.zoom
+	var from: Vector2 = hero.pos - ahead * back * cos(look_offset.y)
+	var y: float = hero.y + 2.2 + back * sin(look_offset.y) + shot.y - 0.5 * orbit - dip * settings.values.zoom
 	if not near:
 		y += (1.0-smoothstep(0.0,12.0,hero.speed))*0.72
 		y = maxf(y, Map.probe(from, false, hero.y).y + 1.2)
 	camera.position = Map.world(from, y)
-	camera.look_at(Map.world(hero.pos + ahead * 7.0 + Map.direction(hero.heading+PI*0.5) * hero.steer * 0.44, hero.y + 0.65 + shot.z + 0.5 * orbit))
+	camera.look_at(Map.world(hero.pos + ahead * (7.0 - 6.0 * smoothstep(0.0, 0.65, absf(look_offset.y))) + Map.direction(hero.heading+PI*0.5) * hero.steer * 0.44, hero.y + 0.65 + shot.z + 0.5 * orbit))
 	var bank: float = -hero.steer * (0.075 if style in ["air", "water"] else 0.03) * smoothstep(4.0, 20.0, hero.speed) * settings.values.roll
 	camera_bank = lerpf(camera_bank, bank, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else bank
 	camera.rotate_object_local(Vector3.BACK, camera_bank + 0.03 * shake * sin(clock * 60.0) * settings.values.roll)

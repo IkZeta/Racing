@@ -36,11 +36,10 @@ func ready_scene() -> void:
 
 # Coloca al jugador en el último tramo para no correr la isla entera.
 func skip_ahead(r: Dictionary) -> void:
-	r.lap = 2
-	r.gate = 17
-	r.pos = Sim.Cup.legs[17][-2]
+	r.gate = Sim.Cup.legs.size() - 1
+	r.pos = Sim.Cup.legs[-1][-2]
 	r.y = Sim.Map.probe(r.pos).y
-	r.heading = Sim.Map.bearing(r.pos, Sim.Map.START)
+	r.heading = Sim.Map.bearing(r.pos, Sim.Map.GOAL)
 
 
 func capture(label: String) -> void:

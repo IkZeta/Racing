@@ -86,10 +86,10 @@ func world_title():
 	var id: int = game.selected
 	var open := Map.routes_for(id, 1)
 	var later := Map.routes_for(id, 2)
-	var area := Rect2(202, 70, 290, 580)
+	var area := Rect2(24, 132, 532, 418)
 	world_map(area, open, true)
 	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "CABO", 19, SUN, SPEED, 6)
-	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA / META", 17, AQUA, SPEED, 6)
+	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA", 17, AQUA, SPEED, 6)
 	text_at(581, 125, NAMES[id], 36, WHITE, SPEED, 6)
 	text_at(582, 156, type_label(id, 1), 18, COLORS[id])
 	for i in ORDER.size():
@@ -128,7 +128,7 @@ func world_dashboard():
 		text_at(1017, 84, "/6", 17)
 	plate(1065, 26, 186, 82)
 	center(1158, 58, timer(sim.elapsed), 21, AQUA)
-	center(1158, 92, "VUELTA %d / %d" % [p.lap + 1, Sim.Cup.LAPS], 18, SUN)
+	center(1158, 92, "PASO %d / %d" % [p.gate + 1, Sim.Cup.legs.size()], 18, SUN)
 	_compass(p)
 	_minimap(sim, p)
 	_paths(p)
@@ -137,7 +137,7 @@ func world_dashboard():
 	var wire: bool = Sim.can_wire(p)
 	var label: String = "CABLE" if wire or p.mode == "wire" else ("BAJAR" if p.mode == "air" else ("SALIR" if p.mode == "dig" else (TRAVEL[travel] if travel in ["air", "dig"] else "IMPULSO")))
 	ability(936, "block", "BLOQUEO", p.block_cd, Combat.BLOCK_COOLDOWN, AQUA)
-	ability(1202, "attack", "RÁFAGA", p.attack_cd, Combat.cooldown(p), Color("ff885b"))
+	ability(1202, "attack", Combat.LABEL[Combat.STYLE[p.character]], p.attack_cd, Combat.cooldown(p), Color("ff885b"))
 	ability(1102, "dash", label, 0.0 if wire or p.mode != "" or travel in ["air", "dig"] else p.dash_cd, Sim.DASH_COOLDOWN, SUN)
 	ability(1014, "jump", "SUBIR" if p.mode == "air" else "SALTO", 0, 1, WHITE)
 	if game.phase == "racing":
@@ -147,6 +147,8 @@ func world_dashboard():
 		center(640, 258, str(ceili(game.pending)), 114, SUN, SPEED, 18)
 		center(640, 526, "Sigue las flechas doradas. Mantén %s para correr" % key_of("run"), 25, WHITE, BOLD, 7)
 		center(640, 560, "%s girando: derrape y miniturbo      %s en el aire: pirueta" % [key_of("brake"), key_of("jump")], 18, AQUA, BOLD, 6)
+		if not game.show_pad:
+			center(640, 592, "Mantén el botón derecho y mueve el ratón para mirar", 17, WHITE, BOLD, 5)
 	elif not p.incoming.is_empty():
 		_warning(p)
 	elif game.message_left > 0.0:
@@ -248,7 +250,7 @@ func _aim(p):
 	var rival: Dictionary = game.race.racers[index]
 	var actor = game.actors[rival.character]
 	var point: Vector3 = actor.position + Vector3.UP * 2.6
-	if rival.mode == "wire":
+	if rival.mode == "wire" and Combat.STYLE[p.character] == Combat.SHOT:
 		center(640, 284, "%s   DISPARAR AL CABLE" % key_of("attack"), 18, SUN, SPEED, 5)
 	if not actor.visible or not game.camera.is_position_in_frustum(point):
 		return
@@ -263,14 +265,14 @@ func _aim(p):
 
 func _warning(p):
 	var shot: Dictionary = p.incoming
-	var clear := Combat.miss(p) >= Combat.DODGE
+	var clear := Combat.miss(p, game.race.racers[shot.source]) >= Combat.DODGE
 	var tint := AQUA if clear else Color("ff715b")
 	var tip: String = "Sigue así" if clear else game.controls.steer_label(game.show_pad) + "    Esquivar"
 	if not clear and p.block_cd <= 0.0:
 		tip += "       " + key_of("block") + "    Bloquear"
 	if shot.has("cable") and not clear:
 		tip = key_of("jump") + "   Soltar cable" + ("     " + key_of("block") + "   Bloquear" if p.block_cd <= 0.0 else "")
-	var f := clampf(shot.remaining / Combat.DELAY, 0.0, 1.0)
+	var f := clampf(shot.remaining / Combat.WINDUP[shot.style], 0.0, 1.0)
 	var pulse := 0.5 + 0.5 * sin(f * 20.0)
 	var bearing := wrapf(Map.bearing(p.pos, game.race.racers[shot.source].pos) - game.follow, -PI, PI)
 	var pivot := Vector2(640, 377)
@@ -283,9 +285,9 @@ func _warning(p):
 	center(640, 245, "%.2f s" % shot.remaining, 20, tint, SPEED, 6)
 	plate(441, 142, 398, 77, GLASS, 13)
 	plate(441, 142, 19, 77, tint, 13)
-	center(640, 173, "FUERA DE ALCANCE" if clear else Combat.MOVES[shot.element] + " DE " + NAMES[game.race.racers[shot.source].character].to_upper(), 23, tint)
+	center(640, 173, "FUERA DE ALCANCE" if clear else Combat.LABEL[shot.style] + " DE " + NAMES[game.race.racers[shot.source].character].to_upper(), 23, tint)
 	center(640, 201, tip, fit(tip, 17, 370), WHITE, BOLD)
-	draw_rect(Rect2(465, 215, 350.0 * clampf(shot.remaining / Combat.DELAY, 0.0, 1.0), 4), tint)
+	draw_rect(Rect2(465, 215, 350.0 * clampf(shot.remaining / Combat.WINDUP[shot.style], 0.0, 1.0), 4), tint)
 
 
 # Desvíos que salen de los nudos de delante: metros, y qué hace falta para entrar.
@@ -343,17 +345,17 @@ func _compass(p):
 	draw_colored_polygon([Vector2(0, -29), Vector2(15, 16), Vector2(0, 7), Vector2(-15, 16)], SUN)
 	draw_set_transform(Vector2.ZERO)
 	var name: String = Sim.Cup.NAMES[p.gate]
-	if p.gate == 17 and p.lap == 2:
+	if p.gate == Sim.Cup.legs.size() - 1:
 		name = "META"
 	center(640, 132, "%s  ·  %d m" % [name.to_upper(), roundi(p.pos.distance_to(Sim.Cup.goal(p)))], 16, SUN, SPEED, 5)
 	if p.spark > 0.0 and p.stage < 2:
-		center(440, 83, "+%.1f  EVOLUCIÓN" % p.earned, 17, AQUA, SPEED, 5)
-	if p.gate >= 16 and p.mode == "" and Map.shore(p.pos) < 33.0:
+		center(440, 83, "+%.0f  EXP" % p.earned, 17, AQUA, SPEED, 5)
+	if p.gate in Sim.BEACH and p.mode == "" and Map.shore(p.pos) < 33.0:
 		center(640, 233, "ARENA FIRME   +27 %", 20, AQUA, SPEED, 6)
 
 
 func _minimap(sim, p):
-	var area := Rect2(1105, 122, 110, 220)
+	var area := Rect2(1055, 122, 210, 165)
 	world_map(area, Sim.routes(p))
 	var route := PackedVector2Array()
 	for node in Sim.Cup.legs[p.gate]:
@@ -427,7 +429,7 @@ func world_results():
 	var sheet = game.sheet
 	var rank: int = sim.rank_of(0)
 	text_at(92, 82, "ISLA DEL ALBA", 30, WHITE, SPEED, 6)
-	text_at(1010, 78, LEVELS[game.difficulty] + "   /   3 VUELTAS", 17, AQUA)
+	text_at(1010, 78, LEVELS[game.difficulty] + "   /   TRAVESÍA", 17, AQUA)
 	# Ficha propia: puesto, tiempo, sectores y cifras de la carrera.
 	plate(76, 104, 520, 470, GLASS, 26)
 	portrait(hero, Vector2(516, 184), 1.15)

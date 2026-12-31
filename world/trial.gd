@@ -5,12 +5,12 @@ extends RefCounted
 const Sim = preload("res://world/sim.gd")
 const Sheet = preload("res://world/sheet.gd")
 const Species = preload("res://species.gd")
-const VERSION := 2
+const VERSION := 3
 const MAX_TICKS := 108000
 const BYTES := Species.ORDER_BYTES
 
 # Las pruebas usan otra carpeta para no tocar los récords del jugador.
-static var folder := "user://contrarreloj-copa12"
+static var folder := "user://contrarreloj-copa13"
 var ghost = null
 var record := {}
 var new_record := false

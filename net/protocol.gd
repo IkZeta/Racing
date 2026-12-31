@@ -3,7 +3,8 @@ extends RefCounted
 # el servidor no tenga que interpretar datos arbitrarios de un cliente.
 const Species = preload("res://species.gd")
 # 7: copa de la isla con seis puestos, vueltas, méritos e impactos sobre cables.
-const VERSION := 7
+# 8: travesía de Pre13, nuevos controles, experiencia y golpes.
+const VERSION := 8
 const MAX_ORDERS := 10
 const MAX_STATE := 65536
 

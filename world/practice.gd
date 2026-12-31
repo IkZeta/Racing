@@ -220,6 +220,8 @@ func _new_race(_state: String):
 		"block", "attack":
 			var rival: Dictionary = sim.racers[1]
 			rival.finish = 0.0
+			if data.id == "block":
+				rival.character = 1
 			var distance := -BEHIND if data.id == "block" else AHEAD
 			_place(rival, hero.pos + Map.direction(hero.heading) * distance, hero.heading)
 			hero.speed = 18.0

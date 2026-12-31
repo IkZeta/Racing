@@ -53,7 +53,7 @@ func _relief() -> void:
 	# Es una isla: mar en todo el borde y tierra en las dos puntas de la carrera.
 	for i in 72:
 		var ray := Vector2.from_angle(TAU * i / 72.0)
-		check(Map.zone(Vector2(20, 740) + ray * Vector2(520.0, 900.0)) == Map.WATER, "mar alrededor, %d" % i)
+		check(Map.zone(Map.BOUNDS.get_center() + ray * Map.BOUNDS.size * 0.5 / maxf(absf(ray.x), absf(ray.y))) == Map.WATER, "mar alrededor, %d" % i)
 	check(Map.shore(Map.START) > 30.0 and Map.shore(Map.GOAL) > 30.0, "salida y meta en tierra")
 	# Montañas, volcán con cráter y desnivel entre la playa y la meta.
 	var tops := range(4).map(func(i): return Map.PEAKS[i][3].map(func(top): return Map.probe(top[0]).y).max())
@@ -301,7 +301,7 @@ func _routes_reach_goal() -> void:
 	Sim.Cup.prepare()
 	for i in Sim.Cup.legs.size():
 		var line: Array = Sim.Cup.legs[i]
-		check(line[0] == Sim.Cup.legs[i-1][-1], "circuito continuo en %d" % i)
+		check(line[0] == (Map.START if i == 0 else Sim.Cup.legs[i-1][-1]), "circuito continuo en %d" % i)
 		for p in line:
 			check(Map.zone(p) == Map.LAND, "punto accesible %d %s" % [i,p])
 	for id in 12:

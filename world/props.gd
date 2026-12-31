@@ -146,8 +146,10 @@ func _woods() -> void:
 	var groves := FastNoiseLite.new()
 	groves.seed = 77
 	groves.frequency = 0.012
-	for i in 14500:
+	for i in 25000:
 		var p := Vector2(rng.randf_range(-392, 440), rng.randf_range(-60, 975) if i < 9500 else rng.randf_range(975, 1566))
+		if i >= 14500:
+			p = Vector2(rng.randf_range(395, 1040) * (-1 if i % 2 else 1), rng.randf_range(145, 1350))
 		var spot := Map.probe(p)
 		var turn := rng.randf_range(-PI, PI)
 		if int(spot.x) == Map.WALL:
@@ -625,7 +627,7 @@ func _archipelago() -> void:
 		var tall := i >= 20
 		var turn := TAU * (i / 20.0 if not tall else (i - 20) / 28.0) + rng.randf_range(-0.12, 0.12)
 		var ray := Vector2.from_angle(turn)
-		var edge := minf(465.0 / maxf(absf(ray.x), 0.01), Map.BOUNDS.size.y / 2.0 / maxf(absf(ray.y), 0.01))
+		var edge := minf(Map.BOUNDS.size.x * 0.5 / maxf(absf(ray.x), 0.01), Map.BOUNDS.size.y / 2.0 / maxf(absf(ray.y), 0.01))
 		var size := rng.randf_range(150, 240) if tall else rng.randf_range(48, 95)
 		var p := center + ray * (edge + size * 1.4 + (rng.randf_range(300, 430) if tall else rng.randf_range(30, 130)))
 		var high := size * (rng.randf_range(0.42, 0.68) if tall else rng.randf_range(0.34, 0.55))

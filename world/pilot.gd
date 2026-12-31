@@ -10,8 +10,8 @@ const DOUBT := [0.35, 0.16, 0.05]
 const EFFORT := [0.91, 0.96, 1.0]
 # Por segundo con un rival a tiro, probabilidad de defenderse y segundos de reacción.
 const ATTACK := [0.05, 0.1, 0.18]
-const DEFEND := [0.2, 0.4, 0.6]
-const REACT := [0.4, 0.3, 0.2]
+const DEFEND := [0.05, 0.13, 0.23]
+const REACT := [0.38, 0.29, 0.24]
 const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire": 29.0, "air": 22.0, "dig": 22.0, "leaf": 22.8}
 
 
@@ -67,8 +67,8 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 	_fight(sim, r, brain, order)
 	if r.mode == "wire":
 		return order
-	if r.gate in [1,15] and r.character in [5,11] and r.stun == 0.0:
-		var cable := 5 if r.gate == 1 else 6
+	if r.gate == 1 and r.character in [5,11] and r.stun == 0.0:
+		var cable := 5
 		if r.pos.distance_to(Map.CABLES[cable][0]) < 7.5 and Map.direction(r.heading).dot(Map.CABLES[cable][1]-Map.CABLES[cable][0]) > 0.0:
 			order.dash = true
 			return order
@@ -87,14 +87,13 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 	var axis: Vector2 = (aim - line[brain.next - 1]).normalized()
 	aim += Vector2(axis.y, -axis.x) * lane
 	order.throttle *= 0.976 + 0.024 * _luck(brain, brain.turns, 9)
-	# Tercer bosquecillo: el primer salto se toma al pasar por el arranque.
-	if r.gate == 4 and brain.next == 3 and _luck(brain, r.lap, 14) < 0.52:
-		var grove: Dictionary = Map.canopies()[2]
-		if not r.airborne and r.pos.y < grove.spring.y + 1.0:
+	if r.gate == 5 and brain.next == 1 and _luck(brain, 0, 14) < 0.6:
+		var grove: Dictionary = Map.canopies()[-1]
+		if not r.airborne and r.pos.x > grove.spring.x:
 			aim = grove.spring
 		elif r.airborne and r.perch + 1 < grove.spots.size():
 			var top: Vector3 = grove.spots[r.perch + 1]
-			aim = Vector2(top.x,top.z)
+			aim = Vector2(top.x, top.z)
 	var turn := wrapf(Map.bearing(r.pos, aim) - r.heading, -PI, PI)
 	order.steer = clampf(turn * 3.1, -1.0, 1.0)
 	if absf(turn) > 0.7:
@@ -109,7 +108,7 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 			brain.next = line.size() - 1
 		elif Map.zone(r.pos) == Map.LAND:
 			order.dash = true
-	if r.mode == "" and r.gate != 4:
+	if r.mode == "":
 		_leap(sim, r, order, Map.direction(r.heading))
 		if not r.airborne and r.speed > 18.0 and absf(turn) < 0.09 and r.trick_cd == 0.0 and _luck(brain, int(sim.elapsed), 11) < 0.04:
 			order.jump = true
@@ -142,7 +141,7 @@ static func _fight(sim, r: Dictionary, brain: Dictionary, order: Dictionary) -> 
 		return
 	if not r.incoming.is_empty():
 		var shot: int = roundi((sim.elapsed + r.incoming.remaining) * 60.0)
-		if r.incoming.remaining > Combat.DELAY - REACT[brain.level] or _luck(brain, shot, 1) >= DEFEND[brain.level]:
+		if r.incoming.remaining > Combat.WINDUP[r.incoming.style] - REACT[brain.level] or _luck(brain, shot, 1) >= DEFEND[brain.level]:
 			return
 		if r.block_cd == 0.0:
 			order.block = true
