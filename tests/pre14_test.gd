@@ -41,5 +41,13 @@ func _init() -> void:
 	if sim.racers[0].chain != 0:
 		quit(5)
 		return
+	var fields := 0
+	for site in Map.solids():
+		if site.kind == "mill" and site.at.x < -500.0:
+			fields += 1
+	print("Molinos del valle ", fields)
+	if fields < 3:
+		quit(6)
+		return
 	print("Pre14 PASS")
 	quit()

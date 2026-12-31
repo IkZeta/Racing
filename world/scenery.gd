@@ -388,7 +388,49 @@ func _arch(at: Vector2, heading: float, color: Color, label: String, half: float
 	root.add_child(text)
 
 
+# Aros segmentados. Las dos corrientes convergen en la clave del arco.
+const CHAIN_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 tint : source_color;
+void fragment() {
+	vec2 p = (UV - vec2(0.5)) * 12.0;
+	float r = length(p);
+	float angle = atan(abs(p.x), -p.y);
+	float d = abs(r - 4.65);
+	float halo = exp(-d * 4.8);
+	float cut = smoothstep(0.04, 0.13, abs(fract(angle * 4.0) - 0.5));
+	float runner = fract(angle * 1.8 + TIME * 1.6);
+	float pulse = smoothstep(0.72, 1.0, runner);
+	float core = (1.0 - smoothstep(0.085, 0.13, d)) * cut;
+	float rim = 1.0 - smoothstep(0.025, 0.055, abs(r - 4.35));
+	float chevron = abs(abs(p.x) * 0.55 - p.y - 3.64);
+	float crest = (1.0 - smoothstep(0.11, 0.17, chevron)) * (1.0 - smoothstep(0.85, 1.0, abs(p.x)));
+	ALBEDO = mix(tint, vec3(1.0, 0.96, 0.68), max(crest, max(pulse, rim)));
+	ALPHA = min(1.0, core + halo * 0.50 + rim * 0.9 + crest);
+}
+"""
+
+
+func _chain_arch(root: Node3D, route: String, shader: Shader) -> void:
+	var color: Color = Color("28ffdc") if route == "land" else Map.ROUTES[route].color
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.set_shader_parameter("tint", color)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(12, 12)
+	var ring := _mesh(quad, mat, Vector3.ZERO if route == "air" else Vector3.UP * 0.8, root)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if route != "air":
+		for side in [-1, 1]:
+			var base := Vector3(side * 4.65, 0.0, 0.0)
+			_mesh(_box(Vector3(0.54, 2.8, 0.72), null), _flat(Color("253659")), base, root)
+			_mesh(_box(Vector3(0.58, 0.20, 0.76), null), _flat(color, 1.0), base + Vector3.UP * 1.16, root)
+
+
 func _place(items: Array) -> void:
+	var shader := Shader.new()
+	shader.code = CHAIN_SHADER
 	for item in items:
 		if item.kind == "ring":
 			_rings[_items.size()] = true
@@ -397,6 +439,9 @@ func _place(items: Array) -> void:
 		root.position = Map.world(item.at, item.y)
 		root.rotation.y = -item.get("heading", 0.0)
 		match item.kind:
+			"arch":
+				_rings[_items.size()] = true
+				_chain_arch(root, item.route, shader)
 			"orb":
 				gems[_items.size()] = true
 				var gem := SphereMesh.new()

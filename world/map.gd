@@ -790,7 +790,8 @@ static func solids() -> Array:
 			built += int(_raise_solid("house", at, bearing(at, along(_road, nearest(_road, at).y)), lanes))
 	for spot in [["lighthouse", Vector2(222, 1176)], ["lighthouse", Vector2(-146, 1290)], ["lighthouse", Vector2(34, 1546)], ["mill", Vector2(-134, 1390)], ["mill", Vector2(150, 1540)], ["mill", Vector2(206, 1240)], ["mill", Vector2(96, 1140)],
 			["lighthouse", Vector2(-997, 302)], ["lighthouse", Vector2(1011, 819)],
-			["mill", Vector2(-551, 289)], ["mill", Vector2(-532, 304)], ["mill", Vector2(-515, 319)],
+			["mill", Vector2(-573, 273)], ["mill", Vector2(-613, 305)], ["mill", Vector2(-678, 248)],
+			["mill", Vector2(-701, 286)], ["mill", Vector2(-553, 319)], ["mill", Vector2(-532, 304)], ["mill", Vector2(-515, 319)],
 			["mill", Vector2(425, 785)], ["mill", Vector2(452, 795)], ["mill", Vector2(482, 784)]]:
 		_raise_solid(spot[0], spot[1], rng.randf_range(-PI, PI), lanes)
 	return _solids

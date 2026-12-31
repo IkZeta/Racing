@@ -1,6 +1,6 @@
 # La isla
 
-La travesía de Pre13 sale de la playa y termina en el cabo norte. El recorrido sugerido enlaza 25 controles a lo largo de 7,1 km. Cruza el mercado y la puerta de roca, rodea la sierra occidental y atraviesa el mirador hacia la península oriental. El último sector desciende al viaducto y sube por Poniente. Tab abre el mapa en el selector.
+La travesía de Pre14 sale de la playa y termina en el cabo norte. El recorrido sugerido enlaza 25 controles a lo largo de 7,1 km. Cruza el mercado y la puerta de roca, rodea la sierra occidental y atraviesa el mirador hacia la península oriental. El último sector desciende al viaducto y sube por Poniente. Tab abre el mapa en el selector.
 
 Durante la carrera mantén pulsado el botón derecho para girar la cámara sin cambiar de rumbo. Suéltalo para recuperar la vista de persecución.
 
@@ -112,7 +112,13 @@ Comparte con la raíz las especies (`species.gd`, `affinities.gd`), las criatura
 - En LAN, el servidor manda. Entre estados, cada equipo solo simula a los jugadores. Los rivales siguen su rumbo y se corrigen con suavidad.
 - La sala LAN no tiene contrarreloj, práctica ni grabación.
 - Se revisaron capturas con GPU de la salida, los cables, el combate y la playa al atardecer. Falta medir los FPS del ejecutable durante una carrera completa.
-- Las partidas y marcas de Pre13 se guardan en carpetas separadas. La sala LAN requiere la versión 8 del protocolo.
+- Las partidas y marcas de Pre14 se guardan en carpetas separadas. La sala LAN requiere la versión 9 del protocolo.
 - La música y los efectos solo se han medido (picos y nivel medio). Falta escucharlos.
 - El decorado se ha guiado por las notas de `roadmap/referencia.md`. El vídeo privado no estaba accesible en esta sesión.
 - Los árboles, los farallones, los arcos, el túnel de la cornisa y las torres no chocan.
+
+## Pre14 · Rachas y bifurcaciones
+
+Cruza arcos, recoge orbes, pisa aceleradores o encadena derrapes con miniturbo, piruetas bien aterrizadas, golpes certeros, bloqueos y esquivas. Tres aciertos separados por menos de 4,5 segundos dan dos segundos de impulso y recuperan hasta un 35 % de aliento. Un golpe recibido o un rescate rompe la racha. Cada arco da 3 EXP una vez por carrera.
+
+Los arcos turquesa se cruzan en tierra. También hay tres en el aire y dos grupos en los canales de agua y lava. En Punta Sur puedes atravesar el valle de los molinos y en el Faro tomar la cornisa. Las variantes vuelven al mismo control. Los rivales se reparten entre ambas trazadas según la semilla de la partida.
