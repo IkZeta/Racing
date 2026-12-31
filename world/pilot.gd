@@ -47,8 +47,17 @@ static func outlook(open: Array, bias := "") -> Dictionary:
 	return _outlook[key]
 
 
+static func itinerary(r: Dictionary) -> Array:
+	# La elección se conserva al retomar una partida.
+	if r.gate == 6 and _luck(r.brain, 6, 18) < 0.52:
+		return Map.ORCHARD
+	if r.gate == 15 and _luck(r.brain, 15, 19) < 0.52:
+		return Map.RIDGE
+	return Cup.legs[r.gate]
+
+
 static func _rejoin(r: Dictionary, brain: Dictionary) -> void:
-	var line: Array = Cup.legs[r.gate]
+	var line := itinerary(r)
 	brain.turns = r.lap * Cup.legs.size() + r.gate
 	brain.still = 0.0
 	brain.away = 0.0
@@ -72,7 +81,7 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 		if r.pos.distance_to(Map.CABLES[cable][0]) < 7.5 and Map.direction(r.heading).dot(Map.CABLES[cable][1]-Map.CABLES[cable][0]) > 0.0:
 			order.dash = true
 			return order
-	var line: Array = Cup.legs[r.gate]
+	var line := itinerary(r)
 	if brain.turns != r.lap * Cup.legs.size() + r.gate:
 		brain.turns = r.lap * Cup.legs.size() + r.gate
 		brain.next = 1

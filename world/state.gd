@@ -4,7 +4,7 @@ extends RefCounted
 # índice, para que ocupen poco y se puedan validar al leerlos.
 const Map = preload("res://world/map.gd")
 const Species = preload("res://species.gd")
-const VERSION := 3
+const VERSION := 4
 const Cup = preload("res://world/cup.gd")
 const MODES := ["", "air", "dig", "wire"]
 const TIMERS := ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd", "draft", "slide", "finish", "speed"]
@@ -87,6 +87,8 @@ static func _line(code: int) -> Array:
 static func _valid(r: Variant, model: Dictionary, sim) -> bool:
 	if not same_shape(r, model) or not same_shape(r.brain, model.brain):
 		return false
+	if r.chain < 0 or r.chain > 3 or r.chain_left < 0.0 or r.chain_left > sim.CHAIN_TIME:
+		return false
 	for key in TIMERS:
 		if r[key] < 0.0:
 			return false
@@ -102,7 +104,7 @@ static func _valid(r: Variant, model: Dictionary, sim) -> bool:
 		return false
 	var brain: Dictionary = r.brain
 	if brain.level < 0 or brain.level > 2 or brain.line >= Map.LEGS.size() or -1 - brain.line >= Map.HIGHWAY.size() \
-			or brain.next < 0 or brain.next >= Cup.legs[r.gate].size() or not Map.ROUTES.has(brain.route):
+			or brain.next < 0 or brain.next >= sim.Pilot.itinerary(r).size() or not Map.ROUTES.has(brain.route):
 		return false
 	var shot: Dictionary = r.incoming
 	if not shot.is_empty() and not (shot.get("source") is int and shot.source >= 0 and shot.source < sim.racers.size() \

@@ -144,6 +144,9 @@ const EAST := [Vector2(182, 768), Vector2(261, 798), Vector2(354, 793), Vector2(
 		Vector2(775, 655), Vector2(904, 674), Vector2(985, 771), Vector2(938, 891), Vector2(806, 938),
 		Vector2(682, 873), Vector2(586, 916), Vector2(565, 1028), Vector2(668, 1110), Vector2(678, 1213),
 		Vector2(565, 1298), Vector2(439, 1264), Vector2(357, 1154), Vector2(250, 1143), Vector2(172, 1090)]
+# Dos variantes transitables entre los mismos controles.
+const ORCHARD := [WEST[3], Vector2(-566, 295), Vector2(-638, 279), Vector2(-720, 258), Vector2(-788, 214), WEST[6]]
+const RIDGE := [EAST[10], Vector2(829, 695), Vector2(907, 739), EAST[12]]
 const TRAILS := [
 	[Vector2(0, 20), Vector2(-68, 63), Vector2(-150, 105), Vector2(-246, 270), Vector2(-292, 400), Vector2(-282, 486), Vector2(-196, 494), Vector2(-125, 505)],
 	[Vector2(45, 300), Vector2(68, 305), Vector2(122, 325), Vector2(150, 345), Vector2(158, 392), Vector2(182, 440), Vector2(185, 475)],
@@ -157,6 +160,7 @@ const TRAILS := [
 	WEST, EAST,
 	[WEST[12], Vector2(-619, 674), WEST[19]],
 	[EAST[3], Vector2(566, 705), Vector2(694, 721), EAST[10]],
+	ORCHARD, RIDGE,
 ]
 # Tramos de la isla: tipo y trazado. Los extremos son nudos. En cada nudo se puede
 # cambiar de elemento, y todos los de la carretera sirven a las doce especies.
@@ -225,6 +229,9 @@ const LEGS := [
 	["air", [MIRADOR, Vector2(30, 960), Vector2(26, 1110), Vector2(0, 1250)]],
 	["dig", [Vector2(0, 1250), Vector2(-12, 1310), Vector2(26, 1425), GOAL]],
 	["leaf", [Vector2(105, 1355), Vector2(102.5, 1375), Vector2(92, 1393), Vector2(84, 1412), Vector2(74, 1429), Vector2(60, 1443), Vector2(46, 1456), Vector2(32, 1469), Vector2(18, 1482), GOAL]],
+	["land", [WEST[6], WEST[7], WEST[8], WEST[9], WEST[10], WEST[11], WEST[12], TRAILS[11][1], WEST[19]]],
+	["land", [EAST[12], EAST[13], EAST[14], EAST[15], EAST[16], EAST[17], EAST[18], EAST[19], EAST[20], EAST[21], EAST[22], EAST[23], EAST[24]]],
+	["land", ORCHARD], ["land", RIDGE],
 	["land", WEST], ["land", EAST], ["land", TRAILS[11]], ["land", TRAILS[12]],
 	["land", [WEST[1], WEST[0]]], ["land", [WEST[0], TRAILS[0][6], HIGHWAY[6]]],
 	["land", [WEST[19], WEST[20], WEST[21], WEST[22], WEST[23], WEST[24], WEST[25]]],
@@ -836,6 +843,18 @@ static func canopies() -> Array:
 	return _canopies
 
 
+# Tríos de arcos opcionales. En el agua y la lava se apoyan en la
+# superficie del canal y los del cielo se pueden alcanzar en vuelo.
+const CHAINS := [
+	["land", [Vector2(12, 49), Vector2(22, 79), Vector2(32, 106)]],
+	["land", [Vector2(-545, 291), Vector2(-600, 287), Vector2(-659, 274)]],
+	["land", [Vector2(811, 682), Vector2(867, 716), Vector2(923, 746)]],
+	["air", [Vector2(-919, 283), Vector2(-924, 348), Vector2(-900, 410)]],
+	["water", [Vector2(-13, 1040), Vector2(-35, 1081), Vector2(-55, 1128)]],
+	["lava", [Vector2(46, 1035), Vector2(58, 1080), Vector2(54, 1130)]],
+]
+
+
 static func items() -> Array:
 	if not _items.is_empty():
 		return _items
@@ -869,4 +888,13 @@ static func items() -> Array:
 		for k in range(1, grove.spots.size(), 2):
 			var top: Vector3 = grove.spots[k]
 			list.append({"kind": "orb", "at": Vector2(top.x, top.z), "y": top.y + 1.2})
+	for chain in CHAINS:
+		var points: Array = chain[1]
+		for k in points.size():
+			var p: Vector2 = points[k]
+			var y := probe(p).y
+			if chain[0] == "air":
+				y = maxf(y + 9.0, ramp(p.y) + 12.0)
+			var heading := bearing(points[maxi(k - 1, 0)], points[mini(k + 1, points.size() - 1)])
+			list.append({"kind": "arch", "at": p, "heading": heading, "y": y, "route": chain[0]})
 	return list

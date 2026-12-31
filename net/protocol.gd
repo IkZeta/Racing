@@ -4,7 +4,8 @@ extends RefCounted
 const Species = preload("res://species.gd")
 # 7: copa de la isla con seis puestos, vueltas, méritos e impactos sobre cables.
 # 8: travesía de Pre13, nuevos controles, experiencia y golpes.
-const VERSION := 8
+# 9: bifurcaciones, arcos y rachas de impulso.
+const VERSION := 9
 const MAX_ORDERS := 10
 const MAX_STATE := 65536
 

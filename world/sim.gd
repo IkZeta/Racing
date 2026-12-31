@@ -9,7 +9,8 @@ const Combat = preload("res://world/combat.gd")
 const State = preload("res://world/state.gd")
 
 const TICK := 1.0 / 60.0
-const REWARDS := {"gate": 10.0, "pickup": 2.0, "pad": 2.0, "route": 4.0,
+const CHAIN_TIME := 4.5
+const REWARDS := {"arch": 3.0, "gate": 10.0, "pickup": 2.0, "pad": 2.0, "route": 4.0,
 	"strike": 5.0, "stick": 3.0, "block": 3.0, "dodge": 2.0, "turbo": 3.0, "canopy": 2.0, "draft": 1.0}
 const BEACH := [5, 6, 15, 17, 18, 19]
 const TURN := 1.9
@@ -72,6 +73,7 @@ func _init(selected := 0, level := 1, race_seed := 0) -> void:
 		var at := Map.START + Vector2(((i + 1) % 3 - 1) * 3.65, -4.5 * floorf(i / 3.0))
 		var r := {
 			"character": selected if i == 0 else pool.pop_at(rng.randi_range(0, pool.size() - 1)), "stage": 0,
+			"chain": 0, "chain_left": 0.0,
 			"gate": 0, "lap": 0, "merit": 0.0, "style_xp": 0.0, "award_cd": 0.0, "cast": 0.0, "parry": 0.0, "earned": 0.0, "spark": 0.0, "pos": at, "y": Map.probe(at).y,
 			"heading": 0.0, "speed": 0.0, "vertical": 0.0, "steer": 0.0, "boost": 0.0,
 			"stun": 0.0, "guard": 0.0, "energy": 0.0, "dash_cd": 0.0, "breath": 1.0,
@@ -145,6 +147,17 @@ func _event(kind: String, i: int, note := "", target := -1) -> void:
 		r.cast = Combat.WINDUP[Combat.STYLE[r.character]] + Combat.RECOVERY
 	elif kind == "block":
 		r.parry = 0.6
+	if kind in ["hit", "rescue", "strike", "short"]:
+		var victim: Dictionary = racers[target] if target >= 0 else r
+		victim.chain = 0
+		victim.chain_left = 0.0
+	if r.finish == 0.0 and kind in ["pickup", "pad", "arch", "stick", "turbo", "block", "dodge", "strike"]:
+		r.chain = (r.chain % 3) + 1 if r.chain_left > 0.0 else 1
+		r.chain_left = CHAIN_TIME
+		if r.chain == 3:
+			r.boost = maxf(r.boost, 2.0)
+			r.breath = minf(1.0, r.breath + 0.35)
+			events.append({"kind": "chain", "source": who, "target": who, "note": ""})
 	if r.stage < 2 and r.finish == 0.0:
 		var reward: float = REWARDS.get(kind, 0.0)
 		# Solo las maniobras repetibles comparten un máximo por tramo.
@@ -216,7 +229,7 @@ static func can_wire(r: Dictionary) -> bool:
 func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
 	if not r.blow.is_empty():
 		Combat.advance_blow(r)
-	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd", "award_cd", "cast", "parry", "spark"]:
+	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd", "award_cd", "cast", "parry", "spark", "chain_left"]:
 		r[key] = maxf(0.0, r[key] - TICK)
 	r.steer = move_toward(r.steer, order.steer, (9.5 if is_zero_approx(order.steer) else 6.5) * TICK)
 	if r.stun == 0.0:
@@ -566,6 +579,15 @@ func _touch(i: int, r: Dictionary) -> void:
 			continue
 		var gap: float = item.at.distance_to(r.pos)
 		match item.kind:
+			"arch":
+				if r.taken.has(n) or route(r) != item.route or r.stun > 0.0:
+					continue
+				var side := Map.direction(item.heading + PI * 0.5)
+				var delta: Vector2 = r.pos - item.at
+				if absf(delta.dot(side)) < 4.5 and absf(delta.dot(Map.direction(item.heading))) < 1.65 and absf(r.y - item.y) < (5.0 if r.mode == "air" else 3.5):
+					r.taken[n] = true
+					r.breath = minf(1.0, r.breath + 0.15)
+					_event("arch", i)
 			"ring":
 				if r.mode == "air" and gap < 6.0 and absf(item.y - r.y) < 9.0 and not r.taken.has(n):
 					r.taken[n] = true
