@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
+import tomllib
 from datetime import datetime
 from pathlib import Path
 
@@ -53,10 +54,26 @@ def run_agent(agent: str, prompt: str, cwd: Path) -> str:
     return (_run_codex if agent == "codex" else _run_claude)(prompt, cwd)
 
 
+def _codex_sandbox() -> list[str]:
+    args = ["-s", "workspace-write"]
+    if os.name == "nt":
+        # Sin backend de Windows, la CLI reduce workspace-write a solo lectura.
+        # Respetar el backend configurado y limitar el valor por defecto a este proceso.
+        config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "config.toml"
+        settings = tomllib.loads(config.read_text(encoding="utf-8-sig")) if config.is_file() else {}
+        if not settings.get("windows", {}).get("sandbox"):
+            args.extend(["-c", "windows.sandbox=unelevated"])
+    return args
+
+
 def _run_codex(prompt: str, cwd: Path) -> str:
+    godot = _godot()
+    if godot:
+        prompt = (f'Para las pruebas usa "{godot}" {GODOT_ARGS} --log-file build/godot.log '
+                  'desde la raíz de tu copia y añade los argumentos de la prueba.\n' + prompt)
     with tempfile.TemporaryDirectory(prefix="rafaga-", ignore_cleanup_errors=True) as tmp:
         output = Path(tmp) / "respuesta.txt"
-        command = [*_codex_command(), "exec", "-s", "workspace-write",
+        command = [*_codex_command(), "exec", *_codex_sandbox(),
                    "--color", "never", "-o", str(output), "-"]
         code, _, stderr, expired = _execute(command, prompt, cwd, "Codex")
         if expired:

@@ -1,5 +1,6 @@
 """Prueba local sin cuentas ni consumo de cuota. Usa un repositorio efímero."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,29 @@ def check_shares():
     assert list(office.shares("codex",quota(codex=[0]),set()))==["codex"]
 
 
+def check_codex_permissions():
+    def fake(command, prompt, cwd, name, env=None):
+        assert command[:4]==["codex","exec","-s","workspace-write"] and cwd==here
+        assert command[4:command.index("--color")]==expected
+        assert '--headless --audio-driver Dummy --log-file build/godot.log' in prompt
+        assert prompt.endswith("encargo") and command[-1]=="-"
+        Path(command[command.index("-o")+1]).write_text("ok",encoding="utf8")
+        return 0,b"",b"",False
+
+    with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ,CODEX_HOME=tmp), \
+            patch.object(office.agents,"_execute",fake), \
+            patch.object(office.agents,"_codex_command",return_value=["codex"]), \
+            patch.object(office.agents,"_godot",return_value=Path("con espacios/Godot.exe")):
+        config=Path(tmp)/"config.toml"
+        expected=["-c","windows.sandbox=unelevated"] if os.name=="nt" else []
+        assert office.agents._run_codex("encargo",here)=="ok" and not config.exists()
+        original='[windows]\nsandbox = "elevated"\n'
+        config.write_text(original,encoding="utf8")
+        expected=[]
+        assert office.agents._run_codex("encargo",here)=="ok"
+        assert config.read_text(encoding="utf8")==original
+
+
 def check_permissions():
     calls=[]
     def fake(command, prompt, cwd, name, env=None):
@@ -60,6 +84,7 @@ def check_permissions():
 
 def check():
     check_shares()
+    check_codex_permissions()
     check_permissions()
     gate=threading.Event()
     def fake(name, prompt, cwd):
