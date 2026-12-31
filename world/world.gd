@@ -985,5 +985,6 @@ func _follow(hero: Dictionary, dt: float) -> void:
 	var bank: float = -hero.steer * (0.075 if style in ["air", "water"] else 0.03) * smoothstep(4.0, 20.0, hero.speed) * settings.values.roll
 	camera_bank = lerpf(camera_bank, bank, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else bank
 	camera.rotate_object_local(Vector3.BACK, camera_bank + 0.03 * shake * sin(clock * 60.0) * settings.values.roll)
-	var target: float = 66.0 + minf(hero.speed * 0.25, 8.0) + (6.0 if hero.boost > 0.0 else 0.0) * settings.values.zoom + 5.0 * (settings.values.fov - 1) + 5.0 * kick() - 8.0 * side
+	# Base estrecha: el corredor y el fondo se ven grandes y el impulso abre de verdad.
+	var target: float = 58.0 + minf(hero.speed * 0.25, 6.0) + (15.0 if hero.boost > 0.0 else 0.0) * settings.values.zoom + 5.0 * (settings.values.fov - 1) + 5.0 * kick() - 8.0 * side
 	camera.fov = lerpf(camera.fov, target, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else target

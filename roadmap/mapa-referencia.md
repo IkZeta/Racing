@@ -102,9 +102,34 @@ Propuesta para `world/pilot.gd`: valorar 7 posiciones entre los bordes cada 0,1 
 3. `world_perf_test.gd`. El seto y el reflejo son los dos costes que hay que vigilar.
 4. `world_test.gd`, `world_tour_test.gd` y tres carreras completas si cambia la rasante.
 
+## Estado de los cuatro primeros cambios
+
+Implementados en `claude/ruta-asfaltada`, sobre Pre14. No cambian trazado, física, objetos, rivales ni red.
+
+| Medida | Pre14 | Ahora | Objetivo |
+|---|---:|---:|---:|
+| Recorrido sobre asfalto | 13 % | 100 % | 70 % o más |
+| Elementos altos a los dos lados | 24 % | 54 % | 25 a 35 % |
+| Ningún elemento alto a los lados | 33 % | 14 % | 15 % o menos |
+| Mar a la vista | 17 % | 17 % | 50 %, depende del cambio 5 |
+| Pared o talud cerca | 2 % | 2 % | 15 %, depende del cambio 5 |
+| Campo de visión a 24 m/s, y con impulso | 72° y 78° | 64° y 79° | 64° y 84° |
+| Fotograma, mediana y p95 | 5,65 y 7,6 ms | 5,6 y 7,8 ms | sin pérdida |
+| Triángulos, máximo | 2,77 M | 3,21 M | |
+| Construcción del mundo | 4,1 s | 4,9 s | |
+
+- `Map.PAVED` reúne lo asfaltado y `Map.DIRT`, lo que sigue de tierra. El asfalto nuevo mide 5,6 m de media anchura, se apoya en el relieve y comparte material y reflejo con `Highway`.
+- `props.gd::_flanks` pone hierba, farolas, seto y árboles. `_edges` pone las vallas. Donde se ve el mar sin relieve delante no hay seto ni árboles nuevos.
+- Los árboles a los dos lados superan el objetivo. El medidor cuenta también las farolas. Para aclarar más, sube el 0,5 de `beat` en `_flanks`.
+- El campo de visión es estable, sin el tirón breve del impulso, que suma hasta unos 3° más. Falta probar el mareo y las curvas cerradas jugando.
+- `tests/world_route_test.gd` comprueba el asfalto, el terreno y la cámara. Con `--captures` guarda 17 vistas de la carrera.
+- Rendimiento medido con la versión pública en una RTX 4060 Ti, dos pasadas alternas de `world_perf_test.gd`.
+
+Pendiente, ya presente en Pre14: en el puente de Poniente, `CAUSEWAYS[1]`, el río queda hasta 1,4 m por encima del tablero y cubre parte de la calzada. Arreglarlo cambia la cota del puente y, por tanto, la física.
+
 ## Límites
 
 - La referencia solo se observó en sus rutas de tierra y aire, con un personaje. No se recorrió la ruta de agua ni se midieron sus porcentajes.
 - La medida de nuestro recorrido sigue la línea sugerida. Los atajos, el vuelo y el agua no cuentan.
 - La vista al mar tiene en cuenta el relieve, no los árboles: el valor real será algo menor. En «Ningún elemento alto» no se cuentan arbustos ni hierba.
-- Las propuestas no están implementadas. El reparto y la numeración de tareas corresponden a Codex Local.
+- Los cambios 5 a 7, la dirección y los rivales no están implementados. El reparto y la numeración de tareas corresponden a Codex Local.

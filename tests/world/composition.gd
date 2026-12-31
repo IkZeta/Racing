@@ -60,7 +60,7 @@ func run() -> void:
 	game.set_physics_process(false)
 	Cup.prepare()
 	var cells := _tall(game)
-	var road: PackedVector2Array = Map._road
+	var roads := [Map._road] + Map.PAVED.map(func(line): return Map.rounded(line))
 	var sum := PackedFloat32Array()
 	sum.resize(10)
 	print("sector | m | asfalto % | mar cerca % | mar a la vista % | pared % | túnel arbolado % | sin flanco % | desnivel m | recta máx m")
@@ -86,7 +86,7 @@ func run() -> void:
 			last = way
 			best = maxf(best, straight)
 			row[0] += 1
-			row[1] += float(Map.line_distance(road, p) < 8.0)
+			row[1] += float(roads.any(func(road): return Map.line_distance(road, p) < Map.PAVED_HALF))
 			row[2] += float([-1, 1].any(func(n): return range(8, 41, 8).any(func(d): var q := Map.probe(p + right * n * d); return int(q.x) == Map.WATER and q.y <= Map.SEA_Y + 0.3)))
 			row[3] += float([-35, -18, 0, 18, 35].any(func(a): return _sea(p, y + EYE, way.rotated(deg_to_rad(a))) < INF))
 			row[4] += float([-1, 1].any(func(n): return range(8, 33, 4).any(func(d): return Map.probe(p + right * n * d).y - y > 8.0)))

@@ -39,6 +39,14 @@ var lanes := []
 var tops := []
 var cabins := []
 var balloons: Node3D
+# Bordes de Map.PAVED: hierba, farolas y vallas se suman a los de la carretera.
+var edge_grass := []
+var edge_lamps := []
+var edge_posts := []
+# Trozos de camino: línea, calzada a la que pertenece y zona. -1 es la carretera y -2, la tierra.
+var ways := []
+# Casillas de 16 m con las construcciones cercanas.
+var yards := {}
 
 
 func _init(landscape) -> void:
@@ -57,6 +65,7 @@ func build() -> void:
 		if leg[0] == "leaf":
 			tops.append(PackedVector2Array(leg[1].slice(1, -1)))
 	_woods()
+	_edges()
 	_verges()
 	_volcano()
 	_waterfalls()
@@ -213,6 +222,7 @@ func _woods() -> void:
 			sets.broad.append(place(p, turn, size))
 	_roadside(sets)
 	_canopies(sets)
+	_flanks(sets)
 	var cherries := _grove(sets)
 	var cherry := local_mesh("Cerezo")
 	if cherry == null:
@@ -350,6 +360,121 @@ func _grove(sets: Dictionary) -> Array:
 	return trees
 
 
+# Si desde ese borde se ve el mar a menos de 130 m sin relieve que lo tape.
+static func seaward(p: Vector2, away: Vector2) -> bool:
+	var eye := Map.probe(p).y + 2.2
+	var rise := -INF
+	for d in range(8, 131, 6):
+		var spot := Map.probe(p + away * d)
+		var slope: float = (spot.y - eye) / d
+		if int(spot.x) == Map.WATER and spot.y <= Map.SEA_Y + 0.3 and slope >= rise:
+			return true
+		rise = maxf(rise, slope)
+	return false
+
+
+# Libre de la carretera, de otros caminos y de construcciones. own es la calzada que se decora.
+func vacant(p: Vector2, own: int, gap: float) -> bool:
+	if ways.is_empty():
+		_chop(land.road, -1)
+		for i in Map.PAVED.size():
+			_chop(PackedVector2Array(Map.PAVED[i]), i)
+		for line in Map.DIRT:
+			_chop(PackedVector2Array(line), -2)
+		for item in Map.solids():
+			var low := Vector2i(((item.at - Vector2.ONE * (item.r + 2.5)) / 16.0).floor())
+			var high := Vector2i(((item.at + Vector2.ONE * (item.r + 2.5)) / 16.0).floor())
+			for x in range(low.x, high.x + 1):
+				for y in range(low.y, high.y + 1):
+					yards.get_or_add(Vector2i(x, y), []).append(item)
+	for way in ways:
+		if way[1] != own and way[2].has_point(p) and Map.line_distance(way[0], p) < gap + (1.0 if way[1] == -1 else (-1.0 if way[1] == -2 else 0.0)):
+			return false
+	if Map.zone(p) != Map.LAND or Map.bridge_at(p) >= 0 or near_chain(p, 7.0):
+		return false
+	return not yards.get(Vector2i((p / 16.0).floor()), []).any(func(item): return item.at.distance_to(p) < item.r + 2.5)
+
+
+func _chop(line: PackedVector2Array, owner: int) -> void:
+	for k in range(0, line.size() - 1, 3):
+		var piece := line.slice(k, k + 4)
+		ways.append([piece, owner, Map.extent(piece, 12.0)])
+
+
+# Bordes llenos en la calzada de la carrera: seto bajo pegado al asfalto, árboles detrás
+# y copas sobre el camino por grupos. El lado que mira al mar queda despejado.
+# Dado propio, para no mover el resto del bosque.
+func _flanks(sets: Dictionary) -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1507
+	for own in Map.PAVED.size():
+		var line := Map.rounded(Map.PAVED[own])
+		var total := Map.length_of(line)
+		var open := [false, false]
+		for s in range(10, int(total) - 10, 2):
+			var p := Map.along(line, s)
+			var ahead := (Map.along(line, s + 1.0) - p).normalized()
+			for n in 2:
+				var away: Vector2 = Vector2(ahead.y, -ahead.x) * (n * 2 - 1)
+				if s % 6 == 4:
+					open[n] = seaward(p, away)
+				var verge: Vector2 = p + away * (Map.PAVED_HALF + dice.randf_range(0.7, 1.3))
+				if not vacant(verge, own, 6.6):
+					continue
+				var heading := atan2(ahead.x, ahead.y)
+				edge_grass.append(place(verge, heading))
+				if n == 0 and s % 52 == 12:
+					edge_lamps.append(place(p + away * (Map.PAVED_HALF + 1.4), heading + PI))
+				# Seto continuo con huecos cortos. Hacia el mar solo queda la hierba.
+				var shut := fposmod(s * 0.0085 + n * 0.41, 1.0) > 0.16
+				if not open[n] and shut:
+					var bush: Vector2 = p + away * (Map.PAVED_HALF + dice.randf_range(2.0, 3.2))
+					if vacant(bush, own, 7.4) and land.ash(bush, Map.heat(bush)) < 0.35:
+						sets.bush.append(place(bush, dice.randf_range(-PI, PI), dice.randf_range(0.62, 1.05), 0.1))
+				if open[n] or s % 10 != 4:
+					continue
+				# Claro, arboleda a un solo lado y arboleda a los dos, cada unos 150 m. En la
+				# última parte la copa cubre el asfalto.
+				var beat := fposmod(s * 0.0068 + own * 0.37, 1.0)
+				if beat < 0.5 or beat < 0.7 and (s / 147 + own) % 2 != n:
+					continue
+				var over := beat > 0.8
+				var foot: Vector2 = p + away * (Map.PAVED_HALF + (dice.randf_range(3.6, 4.4) if over else dice.randf_range(5.0, 9.0)))
+				if not vacant(foot, own, 9.0) or Map.shore(foot) < 6.0 or land.ash(foot, Map.heat(foot)) > 0.35 or tops.any(func(way): return Map.line_distance(way, foot) < 13.0):
+					continue
+				var kind := "broad"
+				if land.blossom(foot) > 0.3:
+					kind = "pink"
+				elif not over and Map.shore(foot) < 44.0 and Map.probe(foot).y < 7.0:
+					kind = "palm"
+				elif not over and (own + s / 150) % 3 == 0:
+					kind = "pine"
+				sets[kind].append(place(foot, dice.randf_range(-PI, PI), dice.randf_range(1.4, 1.75) if over else dice.randf_range(0.85, 1.4), 0.2))
+
+
+# Valla de la calzada donde el terreno cae hacia fuera. Sigue la cota del borde.
+func _edges() -> void:
+	for own in Map.PAVED.size():
+		var line := Map.rounded(Map.PAVED[own])
+		for s in range(8, int(Map.length_of(line)) - 12, 4):
+			var p := Map.along(line, s)
+			var ahead := (Map.along(line, s + 1.0) - p).normalized()
+			var q := Map.along(line, s + 4.0)
+			var on := (Map.along(line, s + 5.0) - q).normalized()
+			for side in [-1.0, 1.0]:
+				var away: Vector2 = Vector2(ahead.y, -ahead.x) * side
+				if Map.probe(p).y - Map.probe(p + away * 17.0).y < 2.0:
+					continue
+				var foot: Vector2 = p + away * (Map.PAVED_HALF + 0.6)
+				var next: Vector2 = q + Vector2(on.y, -on.x) * side * (Map.PAVED_HALF + 0.6)
+				if not vacant(foot, own, 6.4) or not vacant(next, own, 6.4):
+					continue
+				var a := Map.world(foot, Map.probe(foot).y)
+				var b := Map.world(next, Map.probe(next).y)
+				# El eje Z local recorre un cuarto del vano, también en las curvas.
+				edge_posts.append(Transform3D(Basis(Map.world(away, 0), UP, (b - a) / 4.0), a))
+
+
 # Todo el follaje va arriba: el tronco puede nacer muy por debajo de la calzada.
 func _arch_tree(pink: bool) -> void:
 	var leaf := Color("fd8196") if pink else Color("4aaf50")
@@ -416,6 +541,8 @@ func _verges() -> void:
 				grass.append(place(verge, atan2(ahead.x, ahead.y)))
 		if s % 46 == 12 and Map.zone(p + Vector2(ahead.y, -ahead.x) * 8.4) == Map.LAND:
 			lamps.append(place(p + Vector2(ahead.y, -ahead.x) * 8.4, atan2(ahead.x, ahead.y)))
+	grass.append_array(edge_grass)
+	lamps.append_array(edge_lamps)
 	for i in 42:
 		var foot := Vector3(rng.randf_range(-0.56, 0.56), -0.04, rng.randf_range(-1.1, 1.1))
 		var tip := foot + Vector3(rng.randf_range(-0.26, 0.26), rng.randf_range(0.18, 0.64), 0)
@@ -794,6 +921,7 @@ func _rails() -> void:
 				var foot: Vector2 = p + away * 7.7
 				var next := Map.probe(Map.along(land.road, s + 4.0)).y - Map.probe(p).y
 				posts.append(Transform3D(Basis(Map.world(away, 0), UP, Map.world(ahead, next / 4.0)), Map.world(foot, Map.probe(p).y)))
+	posts.append_array(edge_posts)
 	# El eje Z local recorre un metro de carretera.
 	model._pole(-UP * 0.6, UP * 0.95, 0.1, 0.09, NAVY, 5)
 	for side in [Vector3.RIGHT, Vector3.LEFT]:

@@ -162,6 +162,15 @@ const TRAILS := [
 	[EAST[3], Vector2(566, 705), Vector2(694, 721), EAST[10]],
 	ORCHARD, RIDGE,
 ]
+# Calzada fuera de la carretera: todo lo que recorre la carrera y las dos penínsulas
+# enteras. Es solo superficie, sin explanación. Los atajos y las dos variantes siguen
+# de tierra, y así el suelo dice qué camino es el principal.
+static var PAVED := [
+	WEST, EAST, TRAILS[11], TRAILS[12], TRAILS[0].slice(5), TRAILS[1], TRAILS[3], TRAILS[6], TRAILS[7],
+	TRAILS[2].slice(4),
+]
+static var DIRT := [TRAILS[0].slice(0, 6), TRAILS[2].slice(0, 5), TRAILS[4], TRAILS[5], TRAILS[8], ORCHARD, RIDGE]
+const PAVED_HALF := 5.6
 # Tramos de la isla: tipo y trazado. Los extremos son nudos. En cada nudo se puede
 # cambiar de elemento, y todos los de la carretera sirven a las doce especies.
 # Altura de las copas sobre el suelo y radio en el que rebotan.
@@ -660,18 +669,30 @@ static func zone(p: Vector2, from := INF) -> int:
 	return int(probe(p, false, from).x)
 
 
+# Rectángulo que contiene la línea y un margen, para descartar pronto lo que queda lejos.
+static func extent(line: PackedVector2Array, margin: float) -> Rect2:
+	var area := Rect2(line[0], Vector2.ZERO)
+	for p in line:
+		area = area.expand(p)
+	return area.grow(margin)
+
+
 # El asfalto redondea 12 m alrededor de cada esquina de la carretera.
 static func highway() -> PackedVector2Array:
-	var controls: Array = HIGHWAY
-	var line := PackedVector2Array([START])
+	return rounded(HIGHWAY)
+
+
+static func rounded(controls: Array) -> PackedVector2Array:
+	var line := PackedVector2Array([controls[0]])
 	for i in range(1, controls.size()-1):
 		var pivot: Vector2 = controls[i]
-		var a := pivot.move_toward(controls[i-1], 12.0)
-		var b := pivot.move_toward(controls[i+1], 12.0)
+		# Dos curvas seguidas se reparten el tramo si es corto.
+		var a := pivot.move_toward(controls[i-1], minf(12.0, pivot.distance_to(controls[i-1]) * 0.48))
+		var b := pivot.move_toward(controls[i+1], minf(12.0, pivot.distance_to(controls[i+1]) * 0.48))
 		for j in 9:
 			var u := j / 8.0
 			line.append(a.lerp(pivot,u).lerp(pivot.lerp(b,u),u))
-	line.append(GOAL)
+	line.append(controls[-1])
 	return line
 
 

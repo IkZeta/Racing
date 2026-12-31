@@ -242,8 +242,8 @@ func _sea() -> void:
 
 func _roads() -> void:
 	var mat := landscape.paint(Landscape.TRAIL)
-	for line in Map.TRAILS:
-		_ribbon(line, 4.5, func(p): return Map.probe(p).y + 0.07, mat)
+	for line in Map.DIRT:
+		_ribbon(line, 4.5, func(p): return Map.probe(p).y + 0.055, mat)
 	var road := Map.highway()
 	road.insert(0,Vector2(0,-6))
 	road.append(Map.GOAL + Vector2(0,28))
@@ -251,6 +251,74 @@ func _roads() -> void:
 	asphalt.set_shader_parameter("highway", true)
 	var surface := _ribbon(road,6.4,func(p): return Map.probe(p).y + 0.085,asphalt,true)
 	surface.name = "Highway"
+	# El mismo material: la carrera entera comparte el reflejo.
+	for i in Map.PAVED.size():
+		_pave(i, asphalt)
+
+
+# Asfalto apoyado en el relieve, sin explanar. Se omite lo que ya tapa la carretera u
+# otra calzada anterior. En el resto del cruce queda por debajo.
+func _pave(index: int, mat: Material) -> void:
+	const STRIPS := 8
+	var line := Map.rounded(Map.PAVED[index])
+	# Trozos de tres segmentos de cada calzada anterior: casi todos se descartan por zona.
+	var others := []
+	for i in index + 1:
+		var way := Map.highway() if i == 0 else Map.rounded(Map.PAVED[i - 1])
+		var half := 6.4 if i == 0 else Map.PAVED_HALF
+		for k in range(0, way.size() - 1, 3):
+			var piece := way.slice(k, k + 4)
+			others.append([piece, half - 0.25, Map.extent(piece, half + Map.PAVED_HALF)])
+	var bridges := Map.CAUSEWAYS.map(func(span): return Map.extent(PackedVector2Array(span), 16.0))
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var total := Map.length_of(line)
+	var count := ceili(total / 1.5)
+	var hidden := []
+	for i in count + 1:
+		var s := total * i / count
+		var p := Map.along(line, s)
+		var ahead := (Map.along(line, minf(total, s + 2.0)) - Map.along(line, maxf(0.0, s - 2.0))).normalized()
+		var side := Vector2(ahead.y, -ahead.x) * Map.PAVED_HALF
+		# Lejos de un cruce no hace falta mirar cada esquina.
+		var near := []
+		for other in others:
+			if other[2].has_point(p) and Map.line_distance(other[0], p) < other[1] + 0.25 + Map.PAVED_HALF:
+				near.append(other)
+		var uneven: bool = not near.is_empty() or bridges.any(func(area): return area.has_point(p))
+		var row := PackedFloat32Array()
+		var step := ahead * 1.6
+		for j in STRIPS + 1:
+			var q := p + side * (2.0 * j / STRIPS - 1.0)
+			# En la boca de un puente y al borde de la carretera la cota cambia de golpe.
+			var high := Map.probe(q).y
+			if uneven and (near or [-step, Vector2.ZERO, step].any(func(d): return Map.bridge_at(q + d) >= 0)):
+				for d: Vector2 in [-step, Vector2.ZERO, step]:
+					var ground := Map.probe(q + d, true)
+					if int(ground.x) == Map.LAND:
+						high = maxf(high, ground.y)
+			row.append(high)
+		# Un arcén que cae a pico no arrastra el asfalto.
+		for j in range(STRIPS / 2 + 1, STRIPS + 1):
+			row[j] = maxf(row[j], row[j - 1] - 0.4)
+			row[STRIPS - j] = maxf(row[STRIPS - j], row[STRIPS - j + 1] - 0.4)
+		for j in STRIPS + 1:
+			var k := 2.0 * j / STRIPS - 1.0
+			var q := p + side * k
+			hidden.append(near.any(func(other): return Map.line_distance(other[0], q) < other[1]))
+			tool.set_color(Color("344255", 0.85))
+			tool.set_normal(Vector3.UP)
+			tool.set_uv(Vector2(k * 0.5, s))
+			tool.add_vertex(Map.world(q, row[j] + 0.075 - 0.001 * index))
+		if i > 0:
+			for j in STRIPS:
+				var a := i * (STRIPS + 1) + j
+				var b := a - STRIPS - 1
+				if hidden[a] and hidden[b] and hidden[a + 1] and hidden[b + 1]:
+					continue
+				for n in [b, a, b + 1, b + 1, a, a + 1]:
+					tool.add_index(n)
+	_mesh(tool.commit(), mat).name = "Paved%d" % index
 
 
 func _batch(mesh: Mesh, transforms: Array, colors := []) -> MultiMesh:
@@ -328,7 +396,8 @@ func _gates() -> void:
 		if at.distance_to(Map.START) < 60.0 or doors.any(func(other): return other.distance_to(at) < 24.0):
 			continue
 		doors.append(at)
-		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" else Map.ROUTES[leg[0]].name, 4.6, 6.0)
+		var paved: bool = leg[0] == "land" and Map.PAVED.any(func(way): return Map.line_distance(PackedVector2Array(way), at) < 3.0)
+		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" and not paved else Map.ROUTES[leg[0]].name, 6.8 if paved else 4.6, 7.0 if paved else 6.0)
 	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
 	_arch(Map.MIRADOR + Vector2(3, 14), 0.2, Color("38b6ff"), "BAHÍA", 11.0, 9.0)
 	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META  /  CABO NORTE", 13.0, 10.0)
