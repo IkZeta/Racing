@@ -119,6 +119,15 @@ func world_dashboard():
 	if game.phase == "racing" and game.settings.values.tips:
 		_detour(p)
 	identity(p)
+	if game.phase == "count":
+		# La cuenta deja libres las siluetas y la salida lateral.
+		center(640, 165, str(ceili(game.pending)), 112, SUN, SPEED, 16)
+		plate(350, 566, 580, 112 if not game.show_pad else 85, GLASS, 14)
+		center(640, 602, "Mantén %s para correr y sigue las flechas" % key_of("run"), 23, WHITE, BOLD, 5)
+		center(640, 634, "%s al girar para derrapar     ·     %s en el aire para pirueta" % [key_of("brake"), key_of("jump")], 17, AQUA, BOLD, 4)
+		if not game.show_pad:
+			center(640, 661, "Mantén el botón derecho y mueve el ratón para mirar", 16, WHITE, BOLD, 4)
+		return
 	_flare(p)
 	speedometer(p)
 	plate(922, 26, 144, 82)
@@ -146,13 +155,7 @@ func world_dashboard():
 	if game.phase == "racing":
 		_aim(p)
 		_charge(p)
-	if game.phase == "count":
-		center(640, 258, str(ceili(game.pending)), 114, SUN, SPEED, 18)
-		center(640, 526, "Sigue las flechas doradas. Mantén %s para correr" % key_of("run"), 25, WHITE, BOLD, 7)
-		center(640, 560, "%s girando: derrape y miniturbo      %s en el aire: pirueta" % [key_of("brake"), key_of("jump")], 18, AQUA, BOLD, 6)
-		if not game.show_pad:
-			center(640, 592, "Mantén el botón derecho y mueve el ratón para mirar", 17, WHITE, BOLD, 5)
-	elif not p.incoming.is_empty():
+	if not p.incoming.is_empty():
 		_warning(p)
 	elif game.message_left > 0.0:
 		center(640, 168, game.message, 27, WHITE, SPEED, 8)
@@ -419,7 +422,7 @@ func _paths(p):
 func _chain(p):
 	var live: bool = p.chain_left > 0.0
 	var won: bool = live and p.chain == 3
-	var teach: bool = game.settings.values.tips and game.chains == 0 and (game.phase == "count" or game.race.elapsed < 25.0)
+	var teach: bool = game.settings.values.tips and game.chains == 0 and game.race.elapsed < 25.0
 	if not live and not teach:
 		return
 	var flash := 1.0 - smoothstep(0.0, 0.6, game.chain_age)

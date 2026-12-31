@@ -122,3 +122,5 @@ Comparte con la raíz las especies (`species.gd`, `affinities.gd`), las criatura
 Cruza arcos, recoge orbes, pisa aceleradores o encadena derrapes con miniturbo, piruetas bien aterrizadas, golpes certeros, bloqueos y esquivas. Tres aciertos separados por menos de 4,5 segundos dan dos segundos de impulso y recuperan hasta un 35 % de aliento. Un golpe recibido o un rescate rompe la racha. Cada arco da 3 EXP una vez por carrera.
 
 Los arcos turquesa se cruzan en tierra. También hay tres en el aire y dos grupos en los canales de agua y lava. En Punta Sur puedes atravesar el valle de los molinos y en el Faro tomar la cornisa. Las variantes vuelven al mismo control. Los rivales se reparten entre ambas trazadas según la semilla de la partida.
+
+Los modelos locales opcionales `Cerezo.glb` y `CasaMolino.glb` van en `private_art/escena/`. Se usan con altura de una unidad y la base en el origen. Antes de importar, decodifica EXT_meshopt_compression y deshaz KHR_mesh_quantization. La prueba `pre14_test.gd` comprueba la malla y la escala si los archivos están presentes.

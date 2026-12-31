@@ -3,6 +3,14 @@ const Sim = preload("res://world/sim.gd")
 const Map = Sim.Map
 
 func _init() -> void:
+	for asset in ["CasaMolino", "Cerezo"]:
+		var path := "res://private_art/escena/%s.glb" % asset
+		if FileAccess.file_exists(path) or ResourceLoader.exists(path):
+			var shape := preload("res://world/props.gd").local_mesh(asset)
+			if not shape or absf(shape.get_aabb().size.y - 1.0) > 0.02:
+				print("Modelo ausente o altura incorrecta ", asset)
+				quit(9)
+				return
 	var sim := Sim.new()
 	var r: Dictionary = sim.racers[0]
 	var count := 0

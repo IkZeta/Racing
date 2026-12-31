@@ -317,6 +317,8 @@ func _gates() -> void:
 	var doors := []
 	for leg in Map.LEGS:
 		var line: Array = leg[1]
+		if line == Map.ORCHARD or line == Map.RIDGE:
+			continue # Los arcos turquesa ya señalan estas dos entradas.
 		var at: Vector2 = line[0].move_toward(line[1], 19.0)
 		if leg[0] == "land" and (leg[1] not in Map.TRAILS or line[0] == Map.START) or Map.line_distance(Map.highway(), at) < 12.0:
 			at = line[0].move_toward(line[1], 32.0)

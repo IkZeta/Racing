@@ -104,7 +104,10 @@ static func local_mesh(name: String) -> Mesh:
 	var file := "res://private_art/escena/%s.glb" % name
 	if not ResourceLoader.exists(file):
 		return null
-	var scene: Node = load(file).instantiate()
+	var source := load(file) as PackedScene
+	if source == null:
+		return null
+	var scene := source.instantiate()
 	var found := scene.find_children("*", "MeshInstance3D", true, false)
 	var mesh: Mesh = null if found.is_empty() else found[0].mesh
 	scene.free()
