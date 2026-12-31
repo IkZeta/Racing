@@ -33,6 +33,7 @@ var _dark: Color
 var _light: Color
 var _silk: Color
 var _trim: Color
+const Combat = preload("res://world/combat.gd")
 const AdultSkin = preload("res://adult_skin.gd")
 var _adult: AdultSkin
 var _rig: Node3D
@@ -497,7 +498,9 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	_previous_time = time
 	var run: = clampf(speed / 6.0, 0.0, 1.0)
 	var rush: = clampf(speed / 30.0, 0.0, 1.0)
-	_phase = fmod(_phase + dt * (10.0 + rush * 11.0), TAU)
+	# Paso más corto en las crías. Al frenar no se desliza la animación en vacío.
+	var cadence := (1.12 - 0.08 * stage) * (0.89 if _kind in [4, 6, 8, 11] else 1.0)
+	_phase = fposmod(_phase + dt * minf(22.5, speed * 0.91) * cadence, TAU)
 	_arc.hide()
 	_shield.hide()
 	_shot.hide()
@@ -507,9 +510,11 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	for k in _plumes.size():
 		var pair: Array = _plumes[k]
 		var part: Node3D = pair[0]
-		part.visible = pair[1] == stage
+		# Un ala modelada ocupa el mismo sitio que el abanico auxiliar.
+		part.visible = pair[1] == stage and not (_adult and _adult._tables[stage].has("FanL") and _flier)
 		if part.visible:
 			var side: float = pair[2]
+			part.position = pair[3]
 			part.rotation.z = side * (0.08 * sin(time*4.5 + _kind) + (0.45 if airborne else 0.09) * sin(_phase * 0.55) * run)
 			part.rotation.x = -0.22 * rush + 0.065 * cos(_phase)
 			part.rotation.y = -0.3 * steer
@@ -528,7 +533,7 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	var tuck := maxf(air, daze)
 	# El rebote del muelle por debajo de cero flexiona las piernas al aterrizar.
 	var crouch := clampf(-_landing.x * 3.0, 0.0, 0.4) * (1.0 - air)
-	var stride_wave := sin(_phase) * run
+	var stride_wave := -cos(_phase + 0.3) * run
 	var swing := stride_wave * (1.0 - 0.8 * air)
 	var bounce := cos(2.0 * _phase) * run * (1.0 - air)
 	var tail_swing := sin(_phase - 0.72) * run * (1.0 - 0.7 * air)
@@ -541,7 +546,7 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		0.084 * swing - 0.262 * _steer, - 0.052 * swing - 0.23 * lean)
 	# La cola llega tarde al giro, baja al despegar y sube al aterrizar.
 	_tail.rotation = Vector3(0.165 * bounce + 0.097 * breath + 0.05 * _landing.y,
-		0.46 * tail_swing - 0.55 - 0.286 * _turn.x, 0.081 * tail_swing - 0.025 * _turn.y)
+		0.62 * tail_swing - 0.55 - 0.286 * _turn.x, 0.081 * tail_swing - 0.025 * _turn.y)
 	_ribbon.rotation = Vector3(0.62 * (1.0 - run) + 0.107 * sin(time * 13.0) + 0.04 * _landing.y,
 		0.109 * breath - 0.53 * _turn.x, 0.19 * fabric_swing)
 	_tip.rotation.x = 0.289 * sin(time * 14.0 - 1.6) + 0.14 * fabric_swing
@@ -571,15 +576,12 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 		_ears[i].rotation.x = 0.339 * rush + 0.094 * bounce + 0.055 * sin(time * 4.8 + s) - 0.03 * _landing.y
 		_ears[i].rotation.z = - 0.056 * s * breath + 0.19 * _turn.x
 		# La pata que avanza se recoge. La que empuja mantiene la planta horizontal.
-		var hip := stride * 0.864 + 0.244 * run + 0.55 * crouch
-		var recover := maxf(0.0, cos(_phase) * s)
-		var planted := smoothstep(0.0, 0.6, - cos(_phase) * s)
-		var level := clampf(- _rig.rotation.x - hip, - 1.1, 0.1)
-		var knee := lerpf(- 0.16 - 0.998 * recover, level, planted) * run
-		knee -= 1.0 * crouch * (1.0 - planted * run)
+		var leg_pose := AdultSkin.step_pose(_phase, s) * run
+		var hip := leg_pose.x * (0.92 if stocky else 1.06) + 0.23 * rush + 0.55 * crouch
+		var knee := -leg_pose.y - crouch
 		_hips[i].rotation.x = lerpf(hip, 0.397 + s * 0.644, tuck)
-		_knees[i].rotation.x = lerpf(knee, - 0.756, tuck)
-		var arm := Vector3( - stride * 1.04 - 0.173 * run, 0, s * (0.168 + 0.153 * run))
+		_knees[i].rotation.x = lerpf(knee, -0.756, tuck)
+		var arm := Vector3(-stride * 1.21 - 0.173 * run, 0.24 * stride, s * (0.168 + 0.153 * run))
 		arm.x = lerpf(arm.x, - 0.93 + 0.118 * stride, smoothstep(0.0, 1.0, _boost))
 		_arms[i].rotation = arm.lerp(Vector3( - 0.51, 0, s * 1.28), tuck)
 		_wings[i].visible = stage >= 1
@@ -589,13 +591,23 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 			s * (0.09 * sin(5.0 * time) + 0.041 * bounce + 0.14 * air + 0.035 * _landing.y))
 	_hover_y = 0.56 * _rig.scale.y * leg
 	# Apoyar la suela más baja. La fase aérea coincide con la zancada abierta.
-	var hop := 0.045 * run * pow(sin(_phase), 2.0) * _rig.scale.y
+	var hop := 0.045 * run * AdultSkin.suspension(_phase) * _rig.scale.y
+	_rig.position.z = 0.0
 	_rig.position.y = lerpf(hop - _lowest_sole(), _hover_y, air)
 
 
 # Aplicar después de pose, también con el modo vacío para completar la salida.
 # La simulación y el desplazamiento del actor son externos.
 func pose_travel(mode: String, time: float) -> void:
+	# Las plumas exteriores también se mueven en los modelos sin huesos de ala.
+	var flight: float = _adult._travel.air if _adult else _travel.air
+	var stroke := AdultSkin.flap(time * 10.0) * (1.0 - AdultSkin.glide(time))
+	for pair in _plumes:
+		var part: Node3D = pair[0]
+		if part.visible:
+			var side: float = pair[2]
+			part.rotation.z = lerpf(part.rotation.z, side * (0.13 + 0.93 * stroke), flight)
+			part.rotation.y += side * flight * 0.26 * cos(time * 10.0)
 	if _adult:
 		_adult.travel(mode, time)
 		return
@@ -669,7 +681,7 @@ func _build_signatures() -> void:
 		for side in [-1.0, 1.0]:
 			var h: float = [0.86, 1.12, 1.42][age]
 			var pivot := _joint(self, Vector3(side * (0.19 + age * 0.073), h, 0.21 + age * 0.065))
-			_plumes.append([pivot,age,side])
+			_plumes.append([pivot,age,side,pivot.position])
 			var s := float(side)
 			var n := age + 1
 			_begin()
@@ -798,17 +810,82 @@ func action(r: Dictionary, time: float) -> void:
 	if _shield.visible:
 		_shield.rotation.y = time*7.0
 		_shield.scale = Vector3.ONE*(0.68+0.46*sin(PI*r.parry/0.6))
-	_shot.visible = r.cast > 0.0
-	var punch := sin(PI * r.cast / 0.46)
+	_shot.hide()
+	if _arc.visible:
+		return
+	var style: int = Combat.STYLE[_kind]
+	var delay: float = Combat.WINDUP[style]
+	var elapsed: float = delay + Combat.RECOVERY - r.cast
+	var wind := smoothstep(0.0, 0.44, elapsed / delay) * (1.0 - smoothstep(0.45, 0.94, elapsed / delay))
+	var hit := smoothstep(0.44, 0.96, elapsed / delay) * (1.0 - smoothstep(0.0, Combat.RECOVERY, elapsed - delay))
 	var brace := sin(PI * r.parry / 0.6)
-	if _shot.visible:
-		_shot.position = Vector3(-0.74*punch,1.25,-0.7-5.0*pow(1.0-r.cast/0.46,2))
-		_shot.rotation.y = time*12.0
-	if punch + brace > 0.0:
-		if _adult:
-			_adult._mix("ArmL",maxf(punch,brace),-1.42,0.4,0.7)
-			_adult._mix("ArmR",maxf(punch,brace),1.0-2.45*brace,-0.4,-0.7)
-			_adult._mix("Trunk",maxf(punch,brace),0.12,0.38*punch,0.0)
-		else:
-			_arms[0].rotation.x += 1.35*maxf(punch,brace)
-			_arms[1].rotation.x += 1.25*brace-0.66*punch
+	var recoil := 0.0 if r.blow.is_empty() else sin(PI * clampf(r.blow.age / 17.0, 0.0, 1.0))
+	if wind + hit + brace + recoil < 0.001:
+		return
+	var body: Node3D = _adult if _adult else _rig
+	var previous := body.transform
+	var lift := 0.0
+	var twist := 0.0
+	var pitch := 0.0
+	var weight := clampf(wind + hit, 0.0, 1.0)
+	# Ejes del modelo procedural. Los GLB miran hacia el lado opuesto.
+	if weight > 0.0:
+		match style:
+			Combat.SHOT:
+				_shot.visible = elapsed < delay
+				_shot.position = Vector3(0, 1.3 + wind * 0.25, -1.12 - hit * 0.64)
+				_shot.scale = Vector3.ONE * (0.2 + wind * 0.85 + hit * 0.36)
+				_shot.rotation.y = time * 12.0
+				pitch = 0.17 * wind - 0.24 * hit
+				twist = 0.34 * wind - 0.21 * hit
+				for side in [-1, 1]:
+					_limb("Arm", side, weight, 0.84 + 0.77 * hit, side * (0.17 + 0.41 * hit), side * (0.87 - 0.6 * hit))
+			Combat.RAM:
+				pitch = 0.18 * wind - 0.44 * hit
+				twist = -0.55 * wind + 0.53 * hit
+				_limb("Arm", -1, weight, -0.86 + 2.51 * hit, 0.2, -0.4)
+				_limb("Arm", 1, weight, 1.18 - 2.15 * hit, 0.0, 0.64)
+				body.position.z += 0.2 * wind - 0.43 * hit
+			Combat.KICK:
+				# Recoger la pierna, girar sobre el apoyo y extender en el impacto.
+				var spin := smoothstep(0.08, delay + 0.23, elapsed)
+				twist = TAU * spin
+				pitch = 0.22 * hit
+				lift = 0.24 * hit
+				_limb("Haunch", 1, weight, 1.09 + hit * 0.56, -0.3, 0.75 * hit)
+				_limb("Shin", 1, weight, -1.49 + 1.42 * hit, 0.0, 0.0)
+				_limb("Arm", -1, weight, -0.58, 0.0, -1.16)
+				_limb("Arm", 1, weight, 0.72, 0.0, 0.84)
+	if brace > 0.0:
+		for side in [-1, 1]:
+			_limb("Arm", side, brace, 1.55, side * 0.64, -side * 0.34)
+			_limb("Haunch", side, brace, 0.68, 0.0, side * 0.26)
+			_limb("Shin", side, brace, -1.15, 0.0, 0.0)
+	if recoil > 0.0:
+		for side in [-1, 1]:
+			_limb("Arm", side, recoil, -0.44, 0.0, side * 1.31)
+	body.rotation.x += pitch - 0.24 * brace + 0.35 * recoil
+	body.rotation.y += twist - 0.32 * recoil
+	body.rotation.z += 0.25 * recoil
+	if _adult:
+		_adult._mix("Skull", maxf(weight, recoil), pitch * 0.84 + 0.34 * recoil)
+		_adult._mix("Rudder", weight, 0.15, -0.78 * sin(twist))
+	else:
+		_head.rotation.x -= pitch * 0.84 + 0.34 * recoil
+		_tail.rotation.y -= 0.78 * sin(twist)
+	if not r.airborne and r.mode == "" and Combat.Map.zone(r.pos) == Combat.Map.LAND:
+		var sole := _adult._lowest_sole() if _adult else _lowest_sole()
+		body.position.y = lerpf(body.position.y, lift - sole, maxf(weight, maxf(brace, recoil)))
+	for pair in _plumes:
+		if pair[0].visible:
+			pair[0].transform = body.transform * previous.affine_inverse() * pair[0].transform
+			pair[0].rotation.z += pair[2] * (0.42 * wind - 0.56 * hit)
+
+
+func _limb(part: String, side: int, weight: float, pitch: float, yaw: float, roll: float) -> void:
+	if _adult:
+		_adult._mix(part + ("L" if side > 0 else "R"), weight, -pitch, yaw, -roll)
+	else:
+		var idx := int(side > 0)
+		var joint: Node3D = _arms[idx] if part == "Arm" else (_hips[idx] if part == "Haunch" else _knees[idx])
+		joint.quaternion = joint.quaternion.slerp(Quaternion.from_euler(Vector3(pitch, yaw, roll)), weight)

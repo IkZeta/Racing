@@ -1,10 +1,8 @@
 # La isla
 
-La copa recorre la isla de unos 830 × 1.600 m en tres vueltas. Cada vuelta enlaza 18 controles en orden. La brújula apunta al siguiente y el minimapa muestra el camino sugerido. Desde el cabo se vuelve por Poniente y el viaducto, se cruza la ruta de ida y se baja a la playa. En los dos últimos tramos la arena junto al mar permite un 27 % más de velocidad en superficie.
+La travesía de Pre13 sale de la playa y termina en el cabo norte. El recorrido sugerido enlaza 25 controles a lo largo de 7,1 km. Cruza el mercado y la puerta de roca, rodea la sierra occidental y atraviesa el mirador hacia la península oriental. El último sector desciende al viaducto y sube por Poniente. Tab abre el mapa en el selector.
 
-![Mapa con las rutas](../roadmap/capturas/mundo/mapa.png)
-
-Esquema de referencia de Pre11 generado con `tests/world/bench.gd`, no captura del juego. Azul, agua. Naranja, lava. Verde claro, vendaval. Líneas amarillas, cables. Marrón y blanco, túnel y vuelo. La franja azul oscura sigue la carretera y los puntos crema los senderos. Cuadros rojizos, casas. Blancos, molinos. Rojos, faros.
+Durante la carrera mantén pulsado el botón derecho para girar la cámara sin cambiar de rumbo. Suéltalo para recuperar la vista de persecución.
 
 ## Elegir corredor
 
@@ -31,7 +29,7 @@ En el mapa se ve el modelo del corredor y se resaltan las rutas abiertas. Las fl
 | Centro | Pico Alba con cascadas a los dos lados, meseta con el pueblo y el mercado, puerta de roca y el macizo norte |
 | Oeste | Sierra nevada de unos 100 m, lago, cascadas y acantilados |
 | Norte | Cerezos sobre la calzada, pórticos rojos y una segunda colada que cruza la isla |
-| Mirador | Cornisa sobre una ensenada y túnel de roca, unos 25 m sobre la playa. Se pasa tanto a la ida como a la vuelta |
+| Mirador | Cornisa sobre una ensenada y túnel de roca, unos 25 m sobre la playa. Conecta las dos penínsulas |
 | Bahía | Bajada al mar, viaducto rojo con banderines y paso a nado bajo los arcos marinos |
 | Cabo norte | Subida entre cerezos y pórticos, grieta de lava, desfiladero de viento, dos macizos y el control del cabo |
 | Mar | Bajíos, rompientes, farallones, arcos, veleros e islotes en el horizonte |
@@ -77,16 +75,18 @@ La carretera mide 1.786 m, 767 más que en Pre10. Puedes salir al campo y reinco
 - Quien no es del tipo no entra: resbala por el borde y ve el motivo. Si cae dentro desde el aire, vuelve al último suelo firme y pierde 1,2 s.
 - **Vuelo.** Impulso despega y aterriza, Salto sube y Freno baja. Dura 8 s en cría, 11 s en juvenil y 14 s en adulta, y se recarga en 5 s en el suelo. El aro dorado de cada montaña devuelve aire. Se puede cruzar cualquier cumbre, con un techo de 130 m.
 - **Túnel.** Impulso entra y sale. Atraviesa por debajo las zonas vedadas en superficie, incluidos ríos, lava y montañas. Busca suelo permitido y libre de edificios para salir. Sin aire se avanza más despacio.
-- **Copas.** Hay cuatro arboledas: robles del sur, atajo de la curva del pueblo, cerezos del norte y cerezos del cabo. La seta rosa lanza a la primera copa. En cada una se rebota hacia la siguiente y solo hay que apuntar. La última da impulso. Quien se desvía cae al suelo sin castigo, salvo que debajo haya agua o lava que no pueda pisar.
+- **Copas.** Hay cinco arboledas en el sur, el pueblo, el norte, el cabo y el acceso a la península oeste. La seta rosa lanza a la primera copa. En cada una se rebota hacia la siguiente y solo hay que apuntar. La última da impulso. Quien se desvía cae al suelo sin castigo, salvo que debajo haya agua o lava que no pueda pisar.
 - **Derrape.** Freno, giro y acelerador a la vez. Las chispas y el indicador del HUD muestran la carga. A los 0,55 s da un miniturbo de 0,55 s y a los 1,15 s uno de 1,15 s. Se cobra al soltar.
 - **Rebufo.** Correr pegado a la espalda de un rival, entre 3 y 15 m, da 2,6 m/s más a partir de 0,8 s.
 - **Pirueta.** Un segundo Salto en el aire hace una voltereta. Si se aterriza bien, premia con 0,7 s de impulso. Se puede repetir a los 5 s.
-- **Ráfaga y Bloqueo.** Ráfaga apunta al rival más cercano que tengas delante, hasta 35 m (Ocaso, 42). El aviso direccional dura 0,8 s. Se evita bloqueando, girando o saltando fuera de la trayectoria, o bajo tierra. Usan `world/combat.gd`, con las mismas recargas y ventajas de tipo que tenía el circuito.
+- **Disparo** de Nilo, Brasa, Loto u Ocaso. Alcanza hasta 35 m (42 m para Ocaso) y anticipa el giro del rival. Hay 0,68 s para bloquear o salir de la trayectoria.
+- **Carga** de Brote, Coral, Risco o Cobre. Acelera hacia un objetivo frontal a 8 m o menos. El golpe se resuelve en 0,35 s.
+- **Patada** de Cala, Chispa, Nube o Sombra. Barre alrededor de la criatura hasta 5,5 m. Tarda 0,4 s. Para evitar los golpes cortos puedes saltar, separarte o bloquear con C o LB.
 - **Cable.** Impulso cerca del cable engancha en el sentido de la marcha. El corredor se vuelve una esfera eléctrica. Un ataque al cable ocupado lo derriba y aturde. Bloqueo protege y Salto permite soltar el cable a tiempo.
 - Casas, molinos y faros cortan el paso. Se rodean o se sobrevuelan. El resto del decorado no choca.
 - Un borde brusco lanza al corredor por el aire.
-- Solo hay orbes en la práctica. En carrera suman los controles, el combate y las maniobras. Las flechas turquesa aceleran. Las rocas se saltan.
-- El puesto en carrera se ordena por vuelta, control y distancia restante al siguiente control.
+- Los controles dan 10 EXP. Cada orbe, aro o acelerador da 2 una vez por corredor. La primera vez que usas una ruta especial ganas 4. Un acierto da 5, el bloqueo 3 y la esquiva 2. El rebufo, las piruetas, las copas y el miniturbo suman hasta 6 por tramo. El exceso de experiencia pasa a la siguiente barra. Las rocas se saltan.
+- El puesto en carrera se ordena por control y distancia restante al siguiente control.
 
 ## Código
 
@@ -95,14 +95,14 @@ La carretera mide 1.786 m, 767 más que en Pre10. Puedes salir al campo y reinco
 - `scenery.gd`: terreno, agua, lava, carretera y objetos. `landscape.gd`: materiales, cielo y grupos repetidos. `props.gd`: vegetación, volcán, cascadas, puentes, pueblos y barcos.
 - `screen.gd` y `world.gd`: HUD y escena.
 - `score.gd`: música y efectos de la isla. Tres pistas de 38,4 s suenan a la vez y sube o baja cada una según la carrera. Los sonidos son originales y se generan con `node audio/isla/compose.js`.
-- `sheet.gd`: ficha del jugador. Divide la distancia a la meta en tres sectores y guarda su tiempo y su ruta principal, la velocidad máxima, las copas seguidas y los adelantamientos mantenidos medio segundo.
+- `sheet.gd`: ficha del jugador. Agrupa los controles en tres sectores y guarda su tiempo y su ruta principal, la velocidad máxima, las copas seguidas y los adelantamientos mantenidos medio segundo.
 
 Comparte con la raíz las especies (`species.gd`, `affinities.gd`), las criaturas (`runner.gd`, `adult_skin.gd`), el sonido, los ajustes y los controles. `kit.gd` reúne las piezas de malla por código. `props.gd` las cambia por los modelos de `private_art/escena` cuando existen.
 
 ## Pruebas
 
 - `tests/cup_test.gd` simula seis participantes en cada dificultad, mide tiempos y registra las evoluciones y rescates.
-- `tests/cup_rules_test.gd` comprueba las tres vueltas, los méritos, el cable y los permisos bajo tierra.
+- `tests/cup_rules_test.gd` comprueba que cada control sea único, los méritos, el cable y los permisos bajo tierra.
 - `tests/world_tour_test.gd` sigue dos carreras con la cámara y comprueba la ficha de resultados.
 - `tests/world_test.gd`, `tests/world_scene_test.gd` y `tests/world_feel_test.gd` comprueban el terreno, la escena, las maniobras, el sonido y la cámara.
 
@@ -112,7 +112,7 @@ Comparte con la raíz las especies (`species.gd`, `affinities.gd`), las criatura
 - En LAN, el servidor manda. Entre estados, cada equipo solo simula a los jugadores. Los rivales siguen su rumbo y se corrigen con suavidad.
 - La sala LAN no tiene contrarreloj, práctica ni grabación.
 - Se revisaron capturas con GPU de la salida, los cables, el combate y la playa al atardecer. Falta medir los FPS del ejecutable durante una carrera completa.
-- La escena tarda unos 3 s en construirse sin ventana en el equipo de desarrollo, con 2,1 millones de triángulos en total. La rejilla descarta por bloques los segmentos lejanos y pasó de 5,4 a 1,2 s.
+- Las partidas y marcas de Pre13 se guardan en carpetas separadas. La sala LAN requiere la versión 8 del protocolo.
 - La música y los efectos solo se han medido (picos y nivel medio). Falta escucharlos.
 - El decorado se ha guiado por las notas de `roadmap/referencia.md`. El vídeo privado no estaba accesible en esta sesión.
 - Los árboles, los farallones, los arcos, el túnel de la cornisa y las torres no chocan.

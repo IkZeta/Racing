@@ -28,7 +28,7 @@ func drive(trial, sim, effort: float) -> void:
 
 
 func records() -> void:
-	Trial.folder = "user://prueba_contrarreloj"
+	Trial.folder = "user://prueba_contrarreloj_%d" % OS.get_process_id()
 	var trial := Trial.new()
 	var sim = trial.start(2)
 	check(trial.ghost == null and trial.peek(2) == 0.0, "sin récord no hay fantasma")

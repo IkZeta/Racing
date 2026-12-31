@@ -8,7 +8,7 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La isla y las criaturas se genera
 
 ## La isla
 
-Elige una de las doce criaturas y corre contra cinco rivales. Cada vuelta une 18 controles por unos 4,85 km de caminos. Puedes recortar entre ellos. Las tres vueltas duran unos diez minutos. La carretera, el río, la lava, el vendaval, los cables, las copas de los árboles, los túneles y el cielo se cruzan por toda la isla. Cada criatura tiene acceso a unas rutas u otras según su tipo y su forma de desplazarse. Al evolucionar se abren más. [Mapa, reglas y límites](world/README.md).
+Elige una de las doce criaturas y corre contra cinco rivales. La travesía de Pre13 une la playa y el cabo norte por las dos penínsulas. Sigue los 25 controles de la ruta de 7,1 km o recorta entre ellos. La carrera dura unos cinco minutos. La carretera, el río, la lava, el vendaval, los cables, las copas de los árboles, los túneles y el cielo se cruzan por toda la isla. Cada criatura tiene acceso a unas rutas u otras según su tipo y su forma de desplazarse. Al evolucionar se abren más. [Mapa, reglas y límites](world/README.md).
 
 El circuito cerrado se retiró en T091 y su último código está en `157ea3f`. Sus modos útiles funcionan ahora en la isla.
 
@@ -49,9 +49,13 @@ Escape, Intro, R, M, Start y Back están reservados para los menús, la pausa y 
 
 ## Controles y pausa
 
-Empiezas como cría. Acertar ataques, bloquear, esquivar, aterrizar piruetas, encadenar copas, aprovechar el rebufo y derrapar con turbo dan energía. Cada control también suma y eleva el límite de energía acumulable. Pulsa **E** o **Y** al llegar al 100 % para pasar a juvenil y repite para alcanzar la forma adulta.
+Empiezas como cría. Cada control da 10 EXP, los orbes y los aceleradores dan 2 y estrenar una ruta especial da 4. También suman el combate, las piruetas bien aterrizadas, las copas, el rebufo y el miniturbo. Pulsa **E** o **Y** al llenar la barra para pasar a juvenil y repite para alcanzar la forma adulta.
 
-La brújula indica el próximo control. Sigue las flechas doradas para encontrar una ruta transitable. Al regreso, busca la arena firme junto a la orilla para acelerar. En un cable, un golpe al tendido puede derribarte. Bloquea al ver la alerta o salta antes del impacto.
+Mantén el **botón derecho** y mueve el ratón para mirar a los lados, hacia arriba o hacia abajo. Al soltarlo, la cámara vuelve detrás de tu criatura. La práctica conserva sus controles de ratón.
+
+Pulsa **F** o **X** para usar el ataque que figura en la ficha. Nilo, Brasa, Ocaso y Loto disparan. Brote, Coral, Risco y Cobre cargan de frente. Cala, Chispa, Nube y Sombra dan una patada giratoria que alcanza incluso a quien te sigue.
+
+La brújula indica el próximo control. Sigue las flechas doradas para encontrar una ruta transitable. En las playas, busca la arena firme junto a la orilla para acelerar. En un cable, un golpe al tendido puede derribarte. Bloquea al ver la alerta o salta antes del impacto.
 
 | Acción | Teclado | Mando estándar (Xbox) |
 |---|---|---|
@@ -80,8 +84,8 @@ Desde la raíz, con las plantillas oficiales de Godot 4.7.2 instaladas, ejecuta 
 ```sh
 tests/run.sh
 mkdir -p build
-godot --headless --export-release "Windows Desktop" build/Rafaga.exe
-godot --headless --main-pack build/Rafaga.pck --quit-after 10
+godot --headless --audio-driver Dummy --export-release "Windows Desktop" build/Rafaga.exe
+godot --headless --audio-driver Dummy --main-pack build/Rafaga.pck --quit-after 10
 ```
 
 Comprueba que cada prueba indique OK. Las autocomprobaciones fail_* deben devolver 1. Distribuye juntos Rafaga.exe y Rafaga.pck. Consulta [la prueba automatizada en Windows y el SHA-256 de la candidata 0.1](tests/windows/README.md). Los FPS requieren una prueba gráfica.

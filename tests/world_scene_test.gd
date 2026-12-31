@@ -44,12 +44,19 @@ func run() -> void:
 	await scene_changed
 	var game = current_scene
 	game.set_physics_process(false)
+	# Incluso en el escritorio inactivo Windows envía ejes del mando.
+	# La prueba inyecta cada pulsación y movimiento de ratón directamente.
+	game.set_process_input(false)
+	game.show_pad = false
 	game.effects.set_muted(true)
 	var preview: Vector2 = game.camera.unproject_position(game.actors[game.selected].position+Vector3.UP)
 	check(Rect2(900,90,320,460).has_point(preview),"vista del personaje a la derecha del menú")
 	for i in 40:
 		await process_frame
 	await capture("menu")
+	game.show_map = true
+	await capture("travesia")
+	game.show_map = false
 	game.show_pad = false
 	game._clear_controls()
 	key(KEY_D)
@@ -127,6 +134,8 @@ func run() -> void:
 					worst = q
 	check(gap > 0.0, "terreno %.3f m bajo el asfalto en %s" % [gap, worst.round()])
 	print("asfalto: %.3f m sobre el terreno en el punto más justo" % gap)
+	await view(1, "oeste", Vector2(-922, 233), -0.94, {"stage": 1, "gate": 7})
+	await view(2, "este", Vector2(791, 660), 1.38, {"stage": 2, "gate": 15})
 	await view(0, "horizonte", Vector2(-300, 420), -1.2, {"mode": "air", "y": 34.0})
 	await view(0, "ensenada", Vector2(60, 60), 1.35, {"mode": "air", "y": 24.0})
 	await view(2, "rio", Vector2(-230, 350), -0.45, {})

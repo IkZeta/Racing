@@ -52,8 +52,8 @@ func capture(label: String) -> void:
 
 
 func run() -> void:
-	Trial.folder = "user://prueba_modos/marcas"
-	Tape.folder = "user://prueba_modos/repeticiones"
+	Trial.folder = "user://prueba_modos_%d/marcas" % OS.get_process_id()
+	Tape.folder = "user://prueba_modos_%d/repeticiones" % OS.get_process_id()
 	root.size = Vector2i(1280, 720)
 	change_scene_to_file("res://world/world.tscn")
 	await scene_changed

@@ -44,7 +44,7 @@ func run() -> void:
 		for split in game.sheet.sectors:
 			total += split.time
 		check(game.sheet.sectors.size() == 3 and is_equal_approx(total, hero.finish), "los sectores suman el tiempo final")
-		check(game.sheet.top >= 20.0 and game.sheet.orbs == 0, "la ficha recoge velocidad sin orbes")
+		check(game.sheet.top >= 20.0 and game.sheet.orbs > 0, "la ficha recoge velocidad y orbes")
 		if drawn:
 			game.ui.queue_redraw()
 			await process_frame

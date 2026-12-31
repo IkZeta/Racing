@@ -674,9 +674,8 @@ func advance(orders: Dictionary) -> void:
 				and actors[race.racers[event.source].character].visible and actors[race.racers[event.target].character].visible):
 			var shown: Dictionary = event.duplicate()
 			shown.kind = "hit" if event.kind == "strike" else event.kind
-			if event.kind == "attack" and Combat.STYLE[race.racers[event.source].character] != Combat.SHOT:
-				shown.kind = "dash"
-			effects.event(shown, race.racers.map(func(r): return actors[r.character]), colors)
+			if event.kind != "attack":
+				effects.event(shown, race.racers.map(func(r): return actors[r.character]), colors)
 		if event.kind in ["attack", "strike", "block", "dodge"]:
 			_fight(event)
 			continue
@@ -816,6 +815,17 @@ func update_view(dt: float) -> void:
 		var style := travel_style(r, route)
 		actor.pose_travel("air" if style == "wire" else style, clock)
 		actor.action(r, clock)
+		if actor._shot.visible:
+			var target := race.racers.find_custom(func(other): return other.incoming.get("source", -1) == i)
+			if target >= 0:
+				var victim: Dictionary = race.racers[target]
+				var attack: Dictionary = victim.incoming
+				var goal := Map.world(victim.pos, victim.y + 1.2) if attack.has("cable") else Map.world(attack.at, attack.y + 1.2)
+				var fraction := clampf(1.0 - attack.remaining / (Combat.DELAY * 0.72), 0.0, 1.0)
+				actor._shot.global_position = actor._shot.global_position.lerp(goal, fraction)
+				actor._shot.global_position.y += 0.73 * sin(PI * fraction)
+			else:
+				actor._shot.hide()
 		wakes[i].transform = actor.transform
 		var wake := "lava" if route == "lava" and not r.airborne else style
 		# Sobre el agua, la espuma es una lámina a ras de la superficie.
@@ -827,12 +837,6 @@ func update_view(dt: float) -> void:
 		wakes[i].draw_travel("" if foams[i].visible else wake if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
 		if phase != "title":
 			_stretch(actor, body)
-			if r.cast > 0.0:
-				var thrust := sin(PI * (1.0 - r.cast / 0.46))
-				actor.rotate_object_local(Vector3.UP, 0.52 * thrust)
-				actor.position += actor.basis.z * (-0.65 * thrust)
-			if r.parry > 0.0:
-				actor.rotate_object_local(Vector3.RIGHT, 0.28 * sin(PI * r.parry / 0.6))
 		if i == 0:
 			_sounds(r, style, route, dt)
 	_show_ghost(hero)

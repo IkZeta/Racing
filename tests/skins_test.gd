@@ -40,8 +40,9 @@ func run() -> void:
 			actor.scale = Vector3.ONE * 0.7
 			check((actor._adult != null) == local, "selección automática del modelo")
 			var pose: String = POSES[index % POSES.size()] if shots else "quieto"
-			# Un salto de tiempo adopta la pose sin mezcla y avanza la fase 2,1 rad.
-			actor._phase = {"zancada": PI / 2, "paso": PI}.get(pose, 0.0) - 2.1
+			# El pie toca el suelo al comienzo del ciclo.
+			actor._phase = {"zancada": 2.6, "paso": 0.0}.get(pose, 0.0)
+			actor._previous_time = 1.0
 			actor.pose(1.0, 0.0 if pose == "quieto" else 28.0, pose in ["salto", "air"], 0.0, stage, false, false)
 			actor.pose_travel(pose if pose in ["air", "water", "dig"] else "", 1.0)
 			check(actor._rig.visible != local, "solo una representación visible")

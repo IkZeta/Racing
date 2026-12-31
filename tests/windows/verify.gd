@@ -56,7 +56,7 @@ func _steer(hero: Dictionary) -> void:
 	if not hero.incoming.is_empty() and hero.block_cd == 0.0:
 		_tap(KEY_C)
 	if game.race.tick % 3600 == 0:
-		print("T099 ",hero.lap,"/",hero.gate," paso ", waypoint," ",hero.pos," etapa ",hero.stage)
+		print("T100 control ",hero.gate," paso ", waypoint," ",hero.pos," etapa ",hero.stage)
 
 
 func _process(_delta: float) -> void:

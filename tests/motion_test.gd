@@ -243,7 +243,44 @@ func surf() -> void:
 		skin.free()
 
 
+# Ejercita la misma secuencia en el esqueleto y en el modelo procedural.
+func attack_poses() -> void:
+	var sim := preload("res://world/sim.gd").new()
+	var r: Dictionary = sim.racers[0]
+	for id in [1, 2, 4]:
+		for local in [false, true]:
+			var actor := creature(id)
+			if local:
+				actor._adult = skin_for()
+				actor._adult.reparent(actor)
+			r.character = id
+			sim._event("attack", 0, "", 1)
+			var delay: float = r.cast - SimCombat.RECOVERY
+			for i in 60:
+				var t := i * FRAME
+				r.cast = maxf(0.0, delay + SimCombat.RECOVERY - t)
+				actor.pose(t, 12.0, false, 0.0, 2, false, false)
+				actor.pose_travel("", t)
+				actor.action(r, t)
+				var body: Node3D = actor._adult if local else actor._rig
+				check(body.transform.is_finite(), "pose finita")
+				if i == 12:
+					check(actor._shot.visible == (id == 1), "solo el ataque a distancia dispara")
+				if absf(t - delay) < 0.008:
+					if id == 2:
+						check(absf(body.rotation.y) > 1.0, "la patada gira el cuerpo")
+					if id == 4:
+						check(body.position.z < -0.25, "la carga adelanta los hombros")
+				if i == 59:
+					check(not actor._shot.visible and absf(body.position.z) < 0.2, "recupera la posición")
+			actor.free()
+
+
+const SimCombat = preload("res://world/combat.gd")
+
+
 func run() -> void:
+	attack_poses()
 	for kind in 12:
 		footing(kind)
 	transitions("air", 0)

@@ -149,7 +149,7 @@ static func _fight(sim, r: Dictionary, brain: Dictionary, order: Dictionary) -> 
 			# Sin bloqueo, apartarse un momento de la trayectoria.
 			order.evade = 1.0 if _luck(brain, shot, 2) < 0.5 else -1.0
 		return
-	if r.attack_cd == 0.0 and _luck(brain, int(sim.elapsed), 3) < ATTACK[brain.level]:
+	if sim.elapsed >= 2.0 and r.attack_cd == 0.0 and _luck(brain, int(sim.elapsed), 3) < ATTACK[brain.level]:
 		order.attack = Combat.target(sim.racers, sim.racers.find(r)) >= 0
 
 
