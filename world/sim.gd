@@ -1,6 +1,7 @@
 extends RefCounted
 # Carrera en el mundo abierto: de la salida a la meta por donde permita el tipo.
 # Paso fijo y sin nodos. Un estado y las mismas órdenes dan siempre la misma carrera.
+const Cup = preload("res://world/cup.gd")
 const Map = preload("res://world/map.gd")
 const Species = preload("res://species.gd")
 const Pilot = preload("res://world/pilot.gd")
@@ -8,6 +9,7 @@ const Combat = preload("res://world/combat.gd")
 const State = preload("res://world/state.gd")
 
 const TICK := 1.0 / 60.0
+const REWARDS := {"strike": 2.8, "stick": 1.8, "block": 1.6, "dodge": 1.0, "turbo": 1.4, "canopy": 1.0, "draft": 0.7}
 const TURN := 1.9
 const GRAVITY := 23.0
 const DASH_COOLDOWN := 4.0
@@ -33,6 +35,9 @@ const PACE := {"land": 1.0, "water": 1.20, "lava": 1.23, "wind": 1.20, "air": 0.
 
 var racers := []
 var items := Map.items()
+var nearby := {}
+var obstacles := []
+var training := false
 var events := []
 var elapsed := 0.0
 var tick := 0
@@ -43,10 +48,29 @@ var difficulty := 1
 func _init(selected := 0, level := 1, race_seed := 0) -> void:
 	difficulty = clampi(level, 0, 2)
 	rng_seed = race_seed
-	for i in 12:
-		var at := Map.START + Vector2((i % 4 - 1.5) * 4.0, -4.0 * floorf(i / 4.0))
+	Cup.prepare()
+	# Índice espacial. Mantener el índice original para la red y las repeticiones.
+	for n in items.size():
+		var item: Dictionary = items[n]
+		if item.kind == "rock":
+			obstacles.append(item)
+		var cell := Vector2i((item.at / 32.0).floor())
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				var tile := cell + Vector2i(x, y)
+				if not nearby.has(tile):
+					nearby[tile] = []
+				nearby[tile].append(n)
+	selected = posmod(selected, 12)
+	var pool := range(12)
+	pool.erase(selected)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = race_seed
+	for i in Cup.SIZE:
+		var at := Map.START + Vector2(((i + 1) % 3 - 1) * 3.65, -4.5 * floorf(i / 3.0))
 		var r := {
-			"character": posmod(selected + i, 12), "stage": 1, "pos": at, "y": Map.probe(at).y,
+			"character": selected if i == 0 else pool.pop_at(rng.randi_range(0, pool.size() - 1)), "stage": 0,
+			"gate": 0, "lap": 0, "merit": 0.0, "award_cd": 0.0, "cast": 0.0, "parry": 0.0, "earned": 0.0, "spark": 0.0, "pos": at, "y": Map.probe(at).y,
 			"heading": 0.0, "speed": 0.0, "vertical": 0.0, "steer": 0.0, "boost": 0.0,
 			"stun": 0.0, "guard": 0.0, "energy": 0.0, "dash_cd": 0.0, "breath": 1.0,
 			"attack_cd": 0.0, "block_cd": 0.0, "incoming": {}, "blow": {},
@@ -112,11 +136,34 @@ static func solo(character: int) -> RefCounted:
 
 
 func _event(kind: String, i: int, note := "", target := -1) -> void:
+	# Los méritos se acreditan al acertar o aterrizar, nunca al pulsar el botón.
+	var who := target if kind in ["block", "dodge"] else i
+	var r: Dictionary = racers[who]
+	if kind == "attack":
+		r.cast = 0.46
+	elif kind == "block":
+		r.parry = 0.6
+	if r.stage < 2 and r.finish == 0.0:
+		var reward: float = REWARDS.get(kind, 0.0)
+		if kind == "gate":
+			r.merit += 4.1
+		elif reward > 0.0 and r.award_cd == 0.0:
+			r.merit += reward
+			r.award_cd = 2.0
+		if kind == "gate" or reward > 0.0:
+			var controls: int = r.lap * Cup.legs.size() + r.gate
+			# Límite acumulado para que repetir un truco no salte una etapa.
+			var ceiling := minf(controls * 7.4 + 3.0, controls * 6.0 + 14.0)
+			var before: float = r.energy
+			r.energy = clampf(minf(ceiling, r.merit) - r.stage * 100.0, 0.0, 100.0)
+			if r.energy > before:
+				r.earned = r.energy - before
+				r.spark = 1.15
 	events.append({"kind": kind, "source": i, "target": i if target < 0 else target, "note": note})
 
 
 func remaining(r: Dictionary) -> float:
-	return 0.0 if r.finish > 0.0 else maxf(0.0, r.pos.distance_to(Map.GOAL) - Map.GOAL_RADIUS)
+	return Cup.remaining(r)
 
 
 func rank_of(index: int) -> int:
@@ -150,10 +197,12 @@ static func route(r: Dictionary) -> String:
 
 # Si se puede pisar esa zona. Bajo tierra se atraviesan los muros.
 static func allowed(r: Dictionary, zone: int) -> bool:
+	if r.mode == "dig":
+		return true
 	match zone:
 		Map.LAND: return true
-		Map.WALL: return r.mode == "dig"
-		Map.WIND: return r.mode == "dig" or "wind" in routes(r)
+		Map.WALL: return false
+		Map.WIND: return "wind" in routes(r)
 	return Map.ZONE_ROUTE[zone] in routes(r)
 
 
@@ -164,11 +213,9 @@ static func can_wire(r: Dictionary) -> bool:
 func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
 	if not r.blow.is_empty():
 		Combat.advance_blow(r)
-	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd"]:
+	for key in ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd", "award_cd", "cast", "parry", "spark"]:
 		r[key] = maxf(0.0, r[key] - TICK)
-	r.steer = move_toward(r.steer, order.steer, 10.0 * TICK)
-	if r.stage < 2:
-		r.energy = minf(100.0, r.energy + (2.4 * TICK if r.speed > 2.0 else 0.0))
+	r.steer = move_toward(r.steer, order.steer, (9.5 if is_zero_approx(order.steer) else 6.5) * TICK)
 	if r.stun == 0.0:
 		_act(i, r, order)
 		if order.get("attack", false):
@@ -180,10 +227,8 @@ func _advance(i: int, r: Dictionary, order: Dictionary) -> void:
 		_drive(i, r, order)
 	_touch(i, r)
 	r.used[route(r)] = true
-	if r.finish == 0.0 and r.pos.distance_to(Map.GOAL) < Map.GOAL_RADIUS:
-		r.finish = elapsed + TICK
-		r.speed = 0.0
-		_event("finish", i)
+	if not training:
+		Cup.advance(self, i, r)
 
 
 func _act(i: int, r: Dictionary, order: Dictionary) -> void:
@@ -214,7 +259,7 @@ func _act(i: int, r: Dictionary, order: Dictionary) -> void:
 			return
 		if r.mode == "dig":
 			# Bajo la roca no hay salida: hay que llegar al otro lado.
-			if allowed({"mode": "", "character": r.character, "stage": r.stage}, Map.zone(r.pos)):
+			if allowed({"mode": "", "character": r.character, "stage": r.stage}, Map.zone(r.pos)) and not Map.built_at(r.pos, Map.probe(r.pos).y):
 				_surface(r)
 			else:
 				_event("denied", i, "Sigue: aquí no hay salida")
@@ -335,6 +380,8 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 	if r.stun > 0.0:
 		# Un golpe frena, pero no planta al corredor en seco. El rescate sí.
 		goal *= 0.4 if r.stun <= 0.8 else 0.0
+	if r.gate in [16, 17] and r.mode == "" and Map.shore(r.pos) < 33.0:
+		goal *= 1.27
 	if r.mode == "dig" and r.breath <= 0.0:
 		goal = minf(goal, 11.0)
 	r.speed = Combat.speed(r, goal, 33.0 if r.boost > 0.0 or r.stun > 0.0 else 17.0)
@@ -345,7 +392,7 @@ func _drive(i: int, r: Dictionary, order: Dictionary) -> void:
 		"dig":
 			r.y = move_toward(r.y, Map.tunnel(r.pos), 16.0 * TICK)
 			r.breath = maxf(0.0, r.breath - TICK / capacity(r))
-			if r.breath <= 0.0 and int(spot.x) in [Map.LAND]:
+			if r.breath <= 0.0 and int(spot.x) == Map.LAND and not Map.built_at(r.pos, ground):
 				_surface(r)
 		"air":
 			r.breath = maxf(0.0, r.breath - TICK / capacity(r))
@@ -506,7 +553,7 @@ func _rescue(i: int, r: Dictionary, zone: int) -> void:
 
 
 func _touch(i: int, r: Dictionary) -> void:
-	for n in items.size():
+	for n in nearby.get(Vector2i((r.pos / 32.0).floor()), []):
 		var item: Dictionary = items[n]
 		if absf(item.at.x - r.pos.x) > 6.0 or absf(item.at.y - r.pos.y) > 6.0:
 			continue
@@ -519,10 +566,8 @@ func _touch(i: int, r: Dictionary) -> void:
 					r.boost = maxf(r.boost, 1.0)
 					_event("pickup", i)
 			"orb":
-				if gap < 2.6 and r.mode != "dig" and absf(item.y - r.y) < 3.0 and not r.taken.has(n):
+				if training and gap < 2.6 and r.mode != "dig" and absf(item.y - r.y) < 3.0 and not r.taken.has(n):
 					r.taken[n] = true
-					if r.stage < 2:
-						r.energy = minf(100.0, r.energy + 15.0)
 					r.breath = minf(1.0, r.breath + 0.25)
 					_event("pickup", i)
 			"pad":

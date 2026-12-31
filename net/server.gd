@@ -2,7 +2,7 @@ extends "res://net/endpoint.gd"
 # Servidor autoritativo. Es el único que decide el estado y la clasificación.
 const Authority = preload("res://net/authority.gd")
 const STATE_EVERY := 6
-const MAX_TICKS := 12000
+const MAX_TICKS := 108000
 
 var authority
 var players := 2

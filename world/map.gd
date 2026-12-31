@@ -71,6 +71,8 @@ const CABLES := [
 	[Vector2(175, 482), Vector2(262, 505), Vector2(278, 610), Vector2(240, 760), Vector2(95, 862)],
 	[Vector2(-50, 58), Vector2(-205, 88), Vector2(-298, 235), Vector2(-298, 395), Vector2(-152, 478)],
 	[Vector2(28, 996), Vector2(104, 1052), Vector2(126, 1146), Vector2(76, 1222), Vector2(14, 1258)],
+	[Vector2(24, 226), Vector2(96, 266), Vector2(148, 347)],
+	[Vector2(-284, 387), Vector2(-242, 206), Vector2(-192, 78)],
 ]
 # Contorno de la isla, en sentido horario desde la playa de la salida.
 const COAST := [
@@ -105,6 +107,8 @@ const PEAKS := [
 ]
 # Puentes de piedra: cualquiera cruza por ellos el río o la lava.
 const CAUSEWAYS := [
+	[Vector2(-172, 37), Vector2(-80, 5)],
+	[Vector2(-116, 1285), Vector2(-24, 1254)],
 	[Vector2(-68, 63), Vector2(-150, 105)],
 	[Vector2(-282, 486), Vector2(-196, 494)],
 	[Vector2(68, 305), Vector2(122, 325)],
@@ -126,6 +130,8 @@ const TRAILS := [
 	[Vector2(222, 600), Vector2(160, 672), Vector2(122, 696), Vector2(92, 758), Vector2(105, 805)],
 	[Vector2(94, 498), Vector2(52, 526), Vector2(26, 572), Vector2(0, 625)],
 	[Vector2(20, 975), Vector2(108, 1002), Vector2(172, 1090), Vector2(158, 1200), Vector2(70, 1285)],
+	[GOAL, Vector2(-52, 1510), Vector2(-114, 1446), Vector2(-132, 1352), Vector2(-116, 1285), Vector2(-24, 1254), Vector2(0, 1250)],
+	[Vector2(-246, 270), Vector2(-210, 153), Vector2(-196, 74), Vector2(-172, 37), Vector2(-80, 5), Vector2(-31, -15), START],
 ]
 # Tramos de la isla: tipo y trazado. Los extremos son nudos. En cada nudo se puede
 # cambiar de elemento, y todos los de la carretera sirven a las doce especies.
@@ -726,9 +732,9 @@ static func solids() -> Array:
 		return _solids
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2207
-	var lanes := LEGS.map(func(leg): return PackedVector2Array(leg[1])) + [_road]
+	var lanes := LEGS.map(func(leg): return PackedVector2Array(leg[1])) + [_road] + _trails
 	for spot in [["lighthouse", Vector2(-268, 48)], ["lighthouse", Vector2(-346, 330)], ["lighthouse", Vector2(38, 934)],
-			["mill", Vector2(-190, 62)], ["mill", Vector2(-168, 262)], ["mill", Vector2(-150, 805)], ["mill", Vector2(268, 545)],
+			["mill", Vector2(-224, 66)], ["mill", Vector2(-168, 262)], ["mill", Vector2(-150, 805)], ["mill", Vector2(268, 545)],
 			["mill", Vector2(212, 800)], ["mill", Vector2(92, 268)], ["mill", Vector2(-292, 498)]]:
 		_raise_solid(spot[0], spot[1], rng.randf_range(-PI, PI), lanes)
 	# Pueblo de la plaza, puerto, aldea del lago, caserío de los cerezos y mirador.

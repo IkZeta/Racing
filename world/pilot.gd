@@ -1,12 +1,13 @@
 extends RefCounted
 # Rivales del mundo abierto. En cada nudo eligen el siguiente tramo según lo que
 # falta hasta la meta. Usan las mismas órdenes que una persona.
+const Cup = preload("res://world/cup.gd")
 const Map = preload("res://world/map.gd")
 const Combat = preload("res://world/combat.gd")
 
 # Error al estimar el tiempo de cada ruta y acelerador, por dificultad.
 const DOUBT := [0.35, 0.16, 0.05]
-const EFFORT := [0.88, 0.95, 1.0]
+const EFFORT := [0.91, 0.96, 1.0]
 # Por segundo con un rival a tiro, probabilidad de defenderse y segundos de reacción.
 const ATTACK := [0.05, 0.1, 0.18]
 const DEFEND := [0.2, 0.4, 0.6]
@@ -16,7 +17,8 @@ const SPEED := {"land": 23.0, "water": 26.5, "lava": 28.5, "wind": 26.0, "wire":
 
 static func begin(r: Dictionary, level: int, race_seed: int) -> Dictionary:
 	var brain := {"level": level, "seed": race_seed, "turns": 0, "node": Map.START, "bias": "", "route": "", "line": [], "next": 1, "still": 0.0, "away": 0.0}
-	choose(r, brain)
+	brain.route = "land"
+	brain.line = Map.LEGS[0][1]
 	return brain
 
 
@@ -45,25 +47,18 @@ static func outlook(open: Array, bias := "") -> Dictionary:
 	return _outlook[key]
 
 
-static func choose(r: Dictionary, brain: Dictionary) -> void:
-	var open := Map.routes_for(r.character, r.stage)
-	var left := outlook(open, brain.bias)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([brain.seed, brain.turns])
-	brain.turns += 1
+static func _rejoin(r: Dictionary, brain: Dictionary) -> void:
+	var line: Array = Cup.legs[r.gate]
+	brain.turns = r.lap * Cup.legs.size() + r.gate
+	brain.still = 0.0
+	brain.away = 0.0
 	var best := INF
-	for leg in Map.LEGS:
-		if leg[1][0] != brain.node:
-			continue
-		var luck: float = 1.0 + rng.randf_range(-1.0, 1.0) * DOUBT[brain.level]
-		if leg[0] not in open or not left.has(leg[1][-1]):
-			continue
-		var cost: float = price(leg, brain.bias) * luck + left[leg[1][-1]]
-		if cost < best:
-			best = cost
-			brain.route = leg[0]
-			brain.line = leg[1]
-	brain.next = 1
+	for k in range(1, line.size()):
+		var foot := Geometry2D.get_closest_point_to_segment(r.pos, line[k-1], line[k])
+		var gap: float = r.pos.distance_squared_to(foot)
+		if gap <= best:
+			best = gap
+			brain.next = k
 
 
 static func decide(sim, r: Dictionary) -> Dictionary:
@@ -72,70 +67,69 @@ static func decide(sim, r: Dictionary) -> Dictionary:
 	_fight(sim, r, brain, order)
 	if r.mode == "wire":
 		return order
-	if brain.route == "leaf":
-		_climb(r, brain)
-	var line: Array = brain.line
+	if r.gate in [1,15] and r.character in [5,11] and r.stun == 0.0:
+		var cable := 5 if r.gate == 1 else 6
+		if r.pos.distance_to(Map.CABLES[cable][0]) < 7.5 and Map.direction(r.heading).dot(Map.CABLES[cable][1]-Map.CABLES[cable][0]) > 0.0:
+			order.dash = true
+			return order
+	var line: Array = Cup.legs[r.gate]
+	if brain.turns != r.lap * Cup.legs.size() + r.gate:
+		brain.turns = r.lap * Cup.legs.size() + r.gate
+		brain.next = 1
+		brain.still = 0.0
+	brain.next = clampi(brain.next, 1, line.size() - 1)
 	var aim: Vector2 = line[brain.next]
-	# El punto cuenta al acercarse o al dejarlo atrás.
-	var passed: bool = brain.next > 0 and (r.pos - aim).dot(aim - line[brain.next - 1]) > 0.0 and r.pos.distance_to(aim) < 45.0
-	if (r.pos.distance_to(aim) < 11.0 or passed) and (brain.route != "leaf" or aim == line[-1]):
-		if brain.next < line.size() - 1:
-			brain.next += 1
-		elif aim != Map.GOAL:
-			brain.node = aim
-			choose(r, brain)
-		aim = brain.line[brain.next]
+	if brain.next < line.size() - 1 and r.pos.distance_to(aim) < 7.5:
+		brain.next += 1
+		aim = line[brain.next]
+	# Diferentes trazadas y ritmos, sin modificar la velocidad física de nadie.
+	var lane := (_luck(brain, brain.turns, 8) - 0.5) * 4.2
+	var axis: Vector2 = (aim - line[brain.next - 1]).normalized()
+	aim += Vector2(axis.y, -axis.x) * lane
+	order.throttle *= 0.976 + 0.024 * _luck(brain, brain.turns, 9)
+	# Tercer bosquecillo: el primer salto se toma al pasar por el arranque.
+	if r.gate == 4 and brain.next == 3 and _luck(brain, r.lap, 14) < 0.52:
+		var grove: Dictionary = Map.canopies()[2]
+		if not r.airborne and r.pos.y < grove.spring.y + 1.0:
+			aim = grove.spring
+		elif r.airborne and r.perch + 1 < grove.spots.size():
+			var top: Vector3 = grove.spots[r.perch + 1]
+			aim = Vector2(top.x,top.z)
 	var turn := wrapf(Map.bearing(r.pos, aim) - r.heading, -PI, PI)
-	order.steer = clampf(turn * 2.6, -1.0, 1.0)
-	if absf(turn) > 1.1:
-		order.throttle = 0.45
-	var ahead := Map.direction(r.heading)
-	match brain.route:
-		"wire":
-			if sim.can_wire(r) and absf(turn) < 2.0 and r.pos.distance_to(brain.line[-1]) > 120.0:
-				order.dash = true
-		"dig":
-			var close: bool = Map.zone(r.pos + ahead * 12.0) == Map.WALL or Map.zone(r.pos + ahead * 4.0) == Map.WALL
-			if r.mode == "" and close and r.breath > 0.6:
-				order.dash = true
-			elif r.mode == "dig" and not close and Map.zone(r.pos) == Map.LAND:
-				order.dash = true
-		"air":
-			_fly(r, order, ahead)
-	if brain.route != "air" and r.mode == "":
-		_leap(sim, r, order, ahead)
-	_unstick(r, brain, order)
+	order.steer = clampf(turn * 3.1, -1.0, 1.0)
+	if absf(turn) > 0.7:
+		order.throttle = 0.32
+	elif absf(turn) < 0.15 and r.dash_cd == 0.0 and Map.Species.travel_kind(r.character) == "water" and not sim.can_wire(r):
+		order.dash = _luck(brain, int(sim.elapsed), 7) < 0.22
+	# Recortar la curva de la colada desde arriba o bajo la roca.
+	if r.gate == 2 and r.breath > 0.65 and r.mode == "" and not r.airborne and Map.Species.travel_kind(r.character) in ["air", "dig"]:
+		order.dash = true
+	if r.mode in ["air","dig"]:
+		if r.gate == 2:
+			brain.next = line.size() - 1
+		elif Map.zone(r.pos) == Map.LAND:
+			order.dash = true
+	if r.mode == "" and r.gate != 4:
+		_leap(sim, r, order, Map.direction(r.heading))
+		if not r.airborne and r.speed > 18.0 and absf(turn) < 0.09 and r.trick_cd == 0.0 and _luck(brain, int(sim.elapsed), 11) < 0.04:
+			order.jump = true
 	if order.has("evade"):
 		order.steer = order.evade
 		order.erase("evade")
+	# Si un golpe lo deja contra una pared, retoma la entrada de ese tramo.
+	var gap: float = r.pos.distance_to(aim)
+	brain.still = brain.still + 1.0/60 if gap >= brain.away - 0.025 else 0.0
+	brain.away = gap
+	if brain.still > 2.8 and r.mode == "":
+		brain.still = 0.0
+		var point: Vector2 = line[brain.next - 1]
+		r.pos = point
+		r.y = Map.probe(point).y
+		r.heading = Map.bearing(point, aim)
+		r.airborne = false
+		r.speed = 0.0
+		sim._event("recover", sim.racers.find(r))
 	return order
-
-
-# Por las copas se apunta a la que sigue a la última pisada. Quien falla vuelve al camino.
-static func _climb(r: Dictionary, brain: Dictionary) -> void:
-	if r.perch >= 0:
-		brain.next = r.perch + 3
-	elif not r.airborne and brain.next > 1 and brain.next < brain.line.size() - 1:
-		_rejoin(r, brain)
-	elif not r.airborne and brain.next == 1:
-		var spring: Vector2 = brain.line[1]
-		if (r.pos - spring).dot(spring - brain.line[0]) > 0.0 and r.pos.distance_to(spring) > 4.0:
-			_rejoin(r, brain)
-	elif r.airborne and brain.next == 1 and r.vertical > 0.0 and r.pos.distance_to(brain.line[1]) < 4.0:
-		brain.next = 2
-
-
-# Vuelve a la carretera por el punto más próximo y la sigue hasta el final.
-static func _rejoin(r: Dictionary, brain: Dictionary) -> void:
-	var near := 0
-	for i in Map.HIGHWAY.size() - 1:
-		if r.pos.distance_to(Map.HIGHWAY[i]) < r.pos.distance_to(Map.HIGHWAY[near]):
-			near = i
-	if (r.pos - Map.HIGHWAY[near]).dot(Map.HIGHWAY[near + 1] - Map.HIGHWAY[near]) > 0.0:
-		near += 1
-	brain.route = "land"
-	brain.line = Map.HIGHWAY.slice(near)
-	brain.next = 0
 
 
 # Misma tirada durante todo el intervalo, para que no dependa de los pasos.
@@ -160,46 +154,15 @@ static func _fight(sim, r: Dictionary, brain: Dictionary, order: Dictionary) -> 
 		order.attack = Combat.target(sim.racers, sim.racers.find(r)) >= 0
 
 
-static func _fly(r: Dictionary, order: Dictionary, ahead: Vector2) -> void:
-	var top := 0.0
-	var landing := true
-	for k in 6:
-		var spot := Map.probe(r.pos + ahead * (k * 11.0))
-		top = maxf(top, spot.y)
-		# Con poco aire se apura más antes del siguiente muro para posarse y recargar.
-		if int(spot.x) != Map.LAND and (r.breath > 0.6 or k < 3):
-			landing = false
-	if r.mode == "air":
-		if landing:
-			order.dive = true
-		elif r.y < top + 5.0:
-			order.rise = true
-	elif not r.airborne and not landing and r.breath > 0.7:
-		order.dash = true
-
-
 # Salta las rocas que tiene delante.
 static func _leap(sim, r: Dictionary, order: Dictionary, ahead: Vector2) -> void:
-	for item in sim.items:
-		if item.kind != "rock" or absf(item.at.y - r.pos.y) > 12.0:
+	for item in sim.obstacles:
+		if absf(item.at.y - r.pos.y) > 12.0:
 			continue
 		var to: Vector2 = item.at - r.pos
 		var depth := to.dot(ahead)
 		if depth > 2.0 and depth < 7.5 and absf(to.cross(ahead)) < 2.4 and not r.airborne:
 			order.jump = true
 	# En difícil aprovechan algunos saltos para hacer una pirueta.
-	if r.brain.level == 2 and r.airborne and r.hop == 0 and r.vertical > 4.0 and r.trick_cd == 0.0:
-		order.jump = _luck(r.brain, int(sim.elapsed), 5) < 0.5
-
-
-# Si no avanza, retrocede un punto de la ruta. Si insiste, toma el camino de todos.
-static func _unstick(r: Dictionary, brain: Dictionary, order: Dictionary) -> void:
-	brain.still = brain.still + 1.0 / 60.0 if r.speed < 4.0 and r.stun == 0.0 else 0.0
-	if brain.still > 2.5:
-		brain.still = 0.0
-		brain.away += 1.0
-		brain.next = maxi(0, brain.next - 1)
-		if brain.away >= 3.0:
-			brain.away = 0.0
-			_rejoin(r, brain)
-		order.steer = 1.0
+	if r.airborne and r.hop == 0 and r.vertical > 4.0 and r.trick_cd == 0.0:
+		order.jump = _luck(r.brain, int(sim.elapsed), 5) < [0.35, 0.72, 0.95][r.brain.level]

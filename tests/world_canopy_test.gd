@@ -55,9 +55,9 @@ func run() -> void:
 	var used := 0
 	for n in 3:
 		var sim := Sim.new(n, 2, n + 3)
-		while sim.elapsed < 150.0 and sim.racers.any(func(r): return r.finish == 0.0):
+		while sim.elapsed < 110.0 and sim.racers.any(func(r): return r.gate < 5):
 			sim.step()
-		check(sim.racers.all(func(r): return r.finish > 0.0), "todos terminan")
+		check(sim.racers.all(func(r): return r.gate >= 5), "todos salen del bosque")
 		used += sim.racers.filter(func(r): return r.used.has("leaf")).size()
-	print("rivales por las copas: %d de 36" % used)
+	print("rivales por las copas: %d de 18" % used)
 	check(used >= 4, "algún rival sube a las copas")

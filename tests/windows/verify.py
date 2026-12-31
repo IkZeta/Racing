@@ -29,8 +29,8 @@ def verify(archive: Path):
         (folder / "override.cfg").write_text(f'[autoload]\nVerify="*{script}"\n', encoding="utf-8")
         log = folder / "test.log"
         cmd.extend(["--headless", "--audio-driver", "Dummy", "--fixed-fps", "60",
-                    "--quit-after", "17000", "--log-file", log.as_posix()])
-        run = subprocess.run(cmd, cwd=folder, timeout=180, stdout=subprocess.PIPE,
+                    "--quit-after", "65000", "--log-file", log.as_posix()])
+        run = subprocess.run(cmd, cwd=folder, timeout=420, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT)
         output = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         console = run.stdout.decode("utf-8", errors="replace")

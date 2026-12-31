@@ -43,6 +43,7 @@ func capture(label: String) -> void:
 
 
 func run() -> void:
+	time_limit = 180.0
 	# Archivo con unos pasos de una persona. El resto lo completa la IA.
 	Tape.folder = FOLDER
 	var sim := Sim.new(4, 1, 9)
@@ -81,7 +82,7 @@ func run() -> void:
 	check(playback.position() == at + 301, "cinco segundos adelante")
 	click(game.Overlay.BAR.get_center())
 	check(absi(playback.position() - playback.total / 2) <= 1 and game.phase == "paused", "clic en la línea de tiempo")
-	for hero in 12:
+	for hero in 6:
 		var r: Dictionary = playback.race.racers[hero]
 		check(game.hero == hero and game.race.racers[0].character == r.character and game.race.racers[0].pos == r.pos, "vista del corredor %d" % hero)
 		check(game.actors[r.character].visible, "modelo visible %d" % hero)

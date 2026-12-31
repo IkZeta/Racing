@@ -112,7 +112,7 @@ func grid(resolution: Vector2i) -> void:
 func start_check(device: String) -> void:
 	var hero: Dictionary = game.race.racers[0]
 	check(game.phase == "count" and game.pending == 3.0, device + " inicia la cuenta completa")
-	check(hero.character == 5 and hero.stage == 1 and game.race.difficulty == 2, device + " sale con Chispa juvenil en difícil")
+	check(hero.character == 5 and hero.stage == 0 and game.race.difficulty == 2, device + " sale con Chispa cría en difícil")
 	await draw()
 	for id in paints:
 		check(not game.ui._pieces[id].node.visible, device + " oculta " + id)

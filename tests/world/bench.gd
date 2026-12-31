@@ -5,21 +5,19 @@ const Sim = preload("res://world/sim.gd")
 const Map = preload("res://world/map.gd")
 
 
-# Carrera en solitario con preferencia por un elemento. Cuenta los cambios de terreno.
-static func forced(character: int, kind := "", limit := 120.0) -> Dictionary:
+# Carrera en solitario en el circuito de tres vueltas. Cuenta los cambios de terreno.
+static func solo_tour(character: int, limit := 850.0) -> Dictionary:
 	var sim := Sim.new(character, 2)
 	var r: Dictionary = sim.racers[0]
 	sim.racers = [r]
-	r.brain.bias = kind
 	r.brain.turns = 0
-	Sim.Pilot.choose(r, r.brain)
 	var rescues := 0
 	var switches := 0
 	var last := "land"
 	while r.finish == 0.0 and sim.elapsed < limit:
 		sim.step()
 		for event in sim.events:
-			rescues += int(event.kind == "rescue")
+			rescues += int(event.kind == "recover")
 		var now := Sim.route(r)
 		switches += int(now != last)
 		last = now
@@ -40,11 +38,8 @@ func _initialize() -> void:
 
 func _routes(first: int, last: int) -> void:
 	for character in range(first, last):
-		var line := "%2d " % character
-		for kind in Map.routes_for(character, 1):
-			var r := forced(character, kind)
-			line += "  %s %.1f (%d cambios)%s" % [kind, r.finish, r.switches, " RESCATES %d %s" % [r.rescues, r.pos.round()] if r.rescues or r.finish == 0.0 else ""]
-		print(line)
+		var r := solo_tour(character)
+		print("%2d %.1f s (%d cambios, %d rescates)" % [character, r.finish, r.switches, r.rescues])
 
 
 func _races(level: int, count: int) -> void:
@@ -54,13 +49,13 @@ func _races(level: int, count: int) -> void:
 	var start := Time.get_ticks_msec()
 	var ticks := 0
 	for n in count:
-		var sim := Sim.new(n, level, n + 1)
-		while sim.elapsed < 150.0 and sim.racers.any(func(r): return r.finish == 0.0):
+		var sim := Sim.new(n % 12, level, n + 1)
+		while sim.elapsed < 850.0 and sim.racers.any(func(r): return r.finish == 0.0):
 			sim.step()
 			ticks += 1
 		var times := sim.racers.map(func(r): return r.finish)
 		spread.append("%.0f-%.0f" % [times.min(), times.max()])
-		for i in 12:
+		for i in sim.racers.size():
 			var r: Dictionary = sim.racers[i]
 			if r.finish == 0.0:
 				print("SIN LLEGAR semilla %d especie %d %s %s modo '%s' y %.1f aire %.2f velocidad %.1f" % [n + 1, r.character, r.brain.route, r.pos, r.mode, r.y, r.breath, r.speed], r.brain)

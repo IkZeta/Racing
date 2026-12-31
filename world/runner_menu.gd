@@ -16,7 +16,7 @@ const START := Rect2(884, 647, 276, 52)
 const MODE := Rect2(566, 647, 304, 52)
 # Nombre, explicación y texto del botón de cada modo.
 const MODES := {
-	"race": ["Carrera", "Doce corredores hasta la meta", "Correr"],
+	"race": ["Carrera", "6 corredores · 3 vueltas · 14,5 km", "Correr"],
 	"trial": ["Contrarreloj", "Solo, contra tu mejor marca", "Correr"],
 	"practice": ["Práctica", "Aprende cada habilidad", "Entrar"],
 	"lan": ["Sala LAN", "Dos jugadores en la misma red", "Entrar"],
@@ -285,11 +285,11 @@ static func _form(ui, id: int, stage: int, extra: String) -> void:
 	var adult := stage == 2
 	var ink := Hud.WHITE if adult else DEEP
 	_box(ui, Rect2(x, 527, 326, 89), Color("10355e") if adult else PAPER, 14,
-		[Hud.WHITE, Hud.SUN, Hud.AQUA][stage], 3 if stage == 1 else 2)
+		[Hud.WHITE, Hud.SUN, Hud.AQUA][stage], 3 if stage == 0 else 2)
 	ui.portrait({"character": id, "stage": stage}, Vector2(x + 48, 571), 0.55 + stage * 0.085)
 	ui.text_at(x + 96, 567, Hud.FORMS[stage].capitalize(), 23, ink, Hud.SPEED)
 	ui.text_at(x + 96, 594, ui.type_label(id, stage), 16, Hud.AQUA if adult else Color("23578b"))
-	if stage == 1 or (adult and extra):
+	if stage == 0 or (adult and extra):
 		_box(ui, Rect2(x + 201, 542, 112, 31), Hud.AQUA if adult else Hud.SUN, 15)
 		ui.center(x + 257, 563, "+ " + extra if adult else "SALIDA", 15, DEEP)
 	if stage > 0:

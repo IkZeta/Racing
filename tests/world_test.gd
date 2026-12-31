@@ -36,6 +36,7 @@ func drive(sim: Sim, seconds: float, order := RUN) -> Array:
 
 
 func run() -> void:
+	time_limit = 180.0
 	_relief()
 	_network()
 	_access()
@@ -111,7 +112,7 @@ func _relief() -> void:
 	drive(sim, 2.0)
 	check(not Map.built_at(sim.racers[0].pos, sim.racers[0].y), "quien cae dentro puede salir")
 	# Los cables libran el terreno en todo el recorrido.
-	check(Map.wires().size() == 5, "cinco cables")
+	check(Map.wires().size() == 7, "siete cables")
 	for index in Map.wires().size():
 		for s in range(0, int(Map.wire_length(index)), 3):
 			var q := Map.wire_point(index, s)
@@ -257,8 +258,12 @@ func _digging() -> void:
 	check(r.mode == "" and r.pos.y > 370.0, "sin aire sigue más despacio y sale al otro lado")
 	var shore := placed(BROTE, Vector2(-215, 400), Vector2(-250, 400))
 	drive(shore, 1.0 / 60, {"throttle": 1.0, "dash": true})
-	drive(shore, 3.0)
-	check(Map.zone(shore.racers[0].pos) != Map.WATER, "bajo tierra tampoco se cruza el río")
+	drive(shore, 2.0)
+	check(Map.zone(shore.racers[0].pos) == Map.WATER and shore.racers[0].mode == "dig", "galería bajo el cauce")
+	drive(shore, 1.0/60, {"dash": true, "throttle": 1.0})
+	check(shore.racers[0].mode == "dig", "sin salida al agua prohibida")
+	drive(shore, 2.0)
+	check(shore.racers[0].pos.x < -270 and Map.zone(shore.racers[0].pos) == Map.LAND, "cruza el río bajo tierra")
 
 
 func _wire() -> void:
@@ -292,20 +297,17 @@ func _falls() -> void:
 
 
 func _routes_reach_goal() -> void:
-	# Quien prefiere un elemento lo alterna con los demás y llega sin rescates.
-	var who := {"land": NILO, "water": CALA, "lava": BRASA, "wind": NILO, "wire": CHISPA, "air": NILO, "dig": BROTE}
-	var times := {}
-	for key in who:
-		var r: Dictionary = Bench.forced(who[key], key)
-		check(r.finish > 0.0 and r.rescues == 0 and r.used.has(key), "ruta %s: meta %.1f s, %d rescates" % [key, r.finish, r.rescues])
-		check(key == "land" or r.switches >= 2, "la ruta %s cambia de terreno %d veces" % [key, r.switches])
-		times[key] = r.finish
-	var special := times.values().slice(1)
-	check(special.max() - special.min() < 6.0, "rutas de tipo parejas: %s" % times)
-	check(special.max() < times.land, "la ruta propia compensa frente al camino: %s" % times)
+	# Las doce especies comparten las mismas puertas y cada tramo enlaza con el siguiente.
+	Sim.Cup.prepare()
+	for i in Sim.Cup.legs.size():
+		var line: Array = Sim.Cup.legs[i]
+		check(line[0] == Sim.Cup.legs[i-1][-1], "circuito continuo en %d" % i)
+		for p in line:
+			check(Map.zone(p) == Map.LAND, "punto accesible %d %s" % [i,p])
 	for id in 12:
-		var r: Dictionary = Bench.forced(id)
-		check(r.finish > 0.0 and r.finish < times.land and r.switches >= 2, "la especie %d mejora la carretera: %.1f s y %d cambios" % [id, r.finish, r.switches])
+		var sim := Sim.new(id)
+		check(sim.racers[0].character == id and sim.racers[0].stage == 0, "sale la cría %d" % id)
+		check(sim.racers.size() == 6, "parrilla de seis")
 
 
 func _same_seed() -> void:
@@ -315,9 +317,9 @@ func _same_seed() -> void:
 		one.step()
 		two.step()
 	check(one.racers == two.racers, "misma semilla, misma carrera")
-	while one.elapsed < 150.0 and one.racers.any(func(r): return r.finish == 0.0):
+	while one.elapsed < 840.0 and one.racers.any(func(r): return r.finish == 0.0):
 		one.step()
-	check(one.racers.all(func(r): return r.finish > 0.0), "los doce llegan en fácil")
-	var ranks := range(12).map(func(i): return one.rank_of(i))
+	check(one.racers.all(func(r): return r.finish > 0.0), "los seis llegan en fácil")
+	var ranks := range(6).map(func(i): return one.rank_of(i))
 	ranks.sort()
-	check(ranks == range(1, 13), "puestos sin repetir")
+	check(ranks == range(1, 7), "puestos sin repetir")

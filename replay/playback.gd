@@ -4,7 +4,7 @@ extends RefCounted
 const Sim = preload("res://world/sim.gd")
 const KEY_EVERY := 120
 # Tras la última orden grabada, la IA termina la carrera durante un tiempo limitado.
-const TAIL := 12000
+const TAIL := 54000
 
 var tape
 var race

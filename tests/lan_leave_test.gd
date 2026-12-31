@@ -4,8 +4,7 @@ extends "res://tests/lan_tools.gd"
 
 # Metros hasta la meta por la carretera.
 func race_left(r: Dictionary) -> float:
-	var road: PackedVector2Array = Sim.Map.highway()
-	return Sim.Map.length_of(road) - Sim.Map.nearest(road, r.pos).y
+	return Sim.Cup.remaining(r)
 
 
 # Revancha, marcha a mitad de carrera, relevo y regreso al mismo puesto.

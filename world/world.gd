@@ -108,6 +108,7 @@ func _ready() -> void:
 		var actor = Runner.new()
 		add_child(actor)
 		actor.build(i)
+		actor.hide()
 		actor.scale = Vector3.ONE * RUNNER_SCALE
 		actors.append(actor)
 		var wake = Wake.new()
@@ -116,6 +117,8 @@ func _ready() -> void:
 		foams.append(Surge.wake())
 		add_child(foams[i])
 		shadows.append(_shadow())
+		shadows[-1].hide()
+		foams[i].hide()
 	add_child(surge)
 	add_child(effects)
 	# Solo los sonidos y destellos: los objetos los dibuja scenery.gd.
@@ -136,6 +139,30 @@ func _ready() -> void:
 	gallery.shoot(ui)
 
 
+var daylight: Environment
+var sky_light: ProceduralSkyMaterial
+var last_sun := -1.0
+
+
+func _sunset(hero: Dictionary) -> void:
+	var dusk := 0.0
+	if phase != "title" and mode != "practice":
+		dusk = smoothstep(0.25, 1.0, 1.0 - race.remaining(hero)/(Sim.Cup.total * Sim.Cup.LAPS))
+	if absf(dusk-last_sun) < 0.002:
+		return
+	last_sun = dusk
+	if scenery.landscape.dome.material_override is ShaderMaterial:
+		scenery.landscape.dome.material_override.set_shader_parameter("dusk", dusk)
+	sun.rotation_degrees = Vector3(-49+24*dusk, -35+76*dusk, 0)
+	sun.light_color = Color("fff0d6").lerp(Color("ffb289"), dusk)
+	sun.light_energy = 0.76 + 0.12*dusk
+	daylight.ambient_light_color = Color("cfddff").lerp(Color("d4c2fc"),dusk)
+	daylight.fog_light_color = Color("a8ddff").lerp(Color("ffc6b2"),dusk)
+	sky_light.sky_horizon_color = Color("a5e6ff").lerp(Color("ffa483"),dusk)
+	sky_light.sky_top_color = Color("1673d6").lerp(Color("554994"),dusk)
+	sky_light.ground_horizon_color = sky_light.sky_horizon_color
+
+
 func _light() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color("1673d6")
@@ -143,23 +170,29 @@ func _light() -> void:
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
 	sky_mat.ground_bottom_color = Color("34b3cf")
 	var env := Environment.new()
+	daylight = env
+	sky_light = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
 	env.sky.sky_material = sky_mat
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("cfddff")
-	env.ambient_light_energy = 0.56
+	env.ambient_light_energy = 0.48
 	env.ambient_light_sky_contribution = 0.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("a8ddff")
-	env.fog_density = 0.00125
+	env.fog_density = 0.00105
+	env.fog_sun_scatter = 0.38
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.025
 	env.fog_sky_affect = 0.0
 	var node := WorldEnvironment.new()
 	node.environment = env
 	add_child(node)
 	sun.rotation_degrees = Vector3(-49, -35, 0)
 	sun.light_color = Color("fff0d6")
-	sun.light_energy = 0.60
+	sun.light_energy = 0.76
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 80.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
@@ -186,7 +219,23 @@ func restart(state: String) -> void:
 	# Al cambiar de tarjeta se conserva la inclinación hasta soltar el stick.
 	if state != "title" or phase != "title":
 		show_map = false
+		# Conserva solo el acelerador preparado durante la selección.
+		var launch := phase == "title" and state == "count"
+		var buttons := pad_buttons.keys() if launch else []
+		var keys := held.keys() if launch else []
+		var analog := axes.duplicate() if launch else {}
 		_clear_controls()
+		for button in buttons:
+			if button in controls.maps.mando.run:
+				pad_buttons[button] = true
+		for key in keys:
+			if key in controls.maps.teclado.run:
+				held[key] = true
+		for axis in analog:
+			if controls.axis_code(axis, analog[axis]) in controls.maps.mando.run:
+				axes[axis] = analog[axis]
+	for actor in actors:
+		actor.hide()
 	race = _new_race(state)
 	_place_ghost()
 	colors = race.racers.map(func(r): return Screen.COLORS[r.character])
@@ -204,7 +253,7 @@ func restart(state: String) -> void:
 	hold = 0.0
 	pass_age = 9.0
 	chime_age = 9.0
-	feel = range(12).map(func(_i): return {"pitch": 0.0, "squash": 0.0, "pull": 0.0, "flip": 0.0, "yaw": 0.0})
+	feel = range(race.racers.size()).map(func(_i): return {"pitch": 0.0, "squash": 0.0, "pull": 0.0, "flip": 0.0, "yaw": 0.0})
 	speed_mix.stop()
 	effects.stop_audio()
 	speed_mix.stop()
@@ -291,6 +340,7 @@ func _show_ghost(hero: Dictionary) -> void:
 	ghost_actor.pose(clock, r.speed, r.airborne, r.steer, r.stage, r.boost > 0.0, r.stun > 0.0)
 	var style := travel_style(r, Sim.route(r))
 	ghost_actor.pose_travel("air" if style == "wire" else style, clock)
+	ghost_actor.action(r, clock)
 
 
 func leave() -> void:
@@ -415,7 +465,9 @@ func _pad(ev: InputEventJoypadButton) -> void:
 		["results", JOY_BUTTON_Y]: watch_replay()
 		["results", JOY_BUTTON_A], ["paused", JOY_BUTTON_BACK], ["racing", JOY_BUTTON_BACK]:
 			restart("count")
-		["title", JOY_BUTTON_B]: back_from_title()
+		["title", JOY_BUTTON_B]:
+			if show_map or JOY_BUTTON_B not in controls.maps.mando.run:
+				back_from_title()
 		["title", JOY_BUTTON_Y]: show_map = not show_map
 		["title", JOY_BUTTON_DPAD_LEFT]: choose(Vector2i.LEFT)
 		["title", JOY_BUTTON_DPAD_RIGHT]: choose(Vector2i.RIGHT)
@@ -555,7 +607,7 @@ func _physics_process(dt: float) -> void:
 			effects.sound("tick")
 	elif phase == "racing":
 		advance({0: command()})
-	elif phase == "results" and race.elapsed < 150.0:
+	elif phase == "results" and race.elapsed < hero.finish + 240.0:
 		race.step()
 	update_view(dt)
 
@@ -580,7 +632,7 @@ func advance(orders: Dictionary) -> void:
 		effects.sound("pass")
 	if split and hero.finish == 0.0:
 		effects.sound("sector")
-		notify("Sector %d    %.2f s    %s" % [sheet.sectors.size(), split.time, Map.ROUTES[split.route].name])
+		notify("Vuelta %d    %.2f s    %s" % [sheet.sectors.size(), split.time, Map.ROUTES[split.route].name])
 	if energy < 100.0 and hero.energy >= 100.0:
 		notify("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
 	if hero.boost > pushed + 0.2:
@@ -596,9 +648,14 @@ func advance(orders: Dictionary) -> void:
 		if event.kind in ["attack", "strike", "block", "dodge"]:
 			_fight(event)
 			continue
+		if event.kind == "short" and event.target == 0:
+			notify("¡Cortocircuito! Caída del cable")
+			shake = 1.0
 		if not mine:
 			continue
 		match event.kind:
+			"gate":
+				effects.sound("tick")
 			"denied":
 				if denied_left <= 0.0:
 					notify(event.note)
@@ -646,6 +703,9 @@ func _react(event: Dictionary) -> void:
 	var body: Dictionary = feel[event.source]
 	match event.kind:
 		"jump", "spring", "canopy": body.pull = 2.8
+		"attack": body.pull = 2.2
+		"strike": feel[event.target].pull = -4.8
+		"block": feel[event.target].pull = -2.6
 		"trick": body.flip = FLIP
 		"land":
 			var power := clampf(r.impact / 18.0, 0.4, 1.4)
@@ -687,12 +747,15 @@ func update_view(dt: float) -> void:
 	dip = lerpf(dip, 0.0, 1.0 - exp(-7.0 * dt))
 	var rush: float = clampf(hero.boost * 2.0, 0.0, 1.0) if phase == "racing" else 0.0
 	rush_mix = lerpf(rush_mix, rush, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else rush
+	_sunset(hero)
 	_follow(hero, dt)
 	scenery.landscape.follow(camera,hero,clock)
-	for i in 12:
+	for i in race.racers.size():
 		var r: Dictionary = race.racers[i]
 		var actor = actors[r.character]
 		var shown: bool = i == 0 or (phase != "title" and r.finish == 0.0 and r.pos.distance_to(hero.pos) < VIEW and (r.mode == "dig") == (hero.mode == "dig"))
+		if phase == "count" and i >= 3:
+			shown = false
 		if shown and i != 0:
 			# Despejar la línea de visión cuando un rival pasa entre la cámara y el jugador.
 			var focus := Map.world(hero.pos,hero.y+0.78)
@@ -700,7 +763,7 @@ func update_view(dt: float) -> void:
 			var nearest := Geometry3D.get_closest_point_to_segment(body,camera.position,focus)
 			var gap := nearest.distance_to(body)
 			if (body-focus).dot(camera.position-focus) > 0.0:
-				shown = gap > 1.7 and body.distance_to(camera.position) > 4.0
+				shown = gap > 1.7 and body.distance_to(camera.position) > 4.0 and (body-focus).dot((camera.position-focus).normalized()) < 4.0
 		actor.visible = shown
 		var spot := Map.probe(r.pos, false, r.y)
 		shadows[i].visible = shown and r.mode != "dig" and r.y - spot.y < 30.0
@@ -720,6 +783,7 @@ func update_view(dt: float) -> void:
 		var route := Sim.route(r)
 		var style := travel_style(r, route)
 		actor.pose_travel("air" if style == "wire" else style, clock)
+		actor.action(r, clock)
 		wakes[i].transform = actor.transform
 		var wake := "lava" if route == "lava" and not r.airborne else style
 		# Sobre el agua, la espuma es una lámina a ras de la superficie.
@@ -731,10 +795,17 @@ func update_view(dt: float) -> void:
 		wakes[i].draw_travel("" if foams[i].visible else wake if settings.values.trails and r.speed > 2.0 else "", clock, colors[i])
 		if phase != "title":
 			_stretch(actor, body)
+			if r.cast > 0.0:
+				var thrust := sin(PI * (1.0 - r.cast / 0.46))
+				actor.rotate_object_local(Vector3.UP, 0.52 * thrust)
+				actor.position += actor.basis.z * (-0.65 * thrust)
+			if r.parry > 0.0:
+				actor.rotate_object_local(Vector3.RIGHT, 0.28 * sin(PI * r.parry / 0.6))
 		if i == 0:
 			_sounds(r, style, route, dt)
 	_show_ghost(hero)
 	effects.sync(dt)
+	scenery.practice = mode == "practice" or phase == "title"
 	scenery.refresh(hero, clock, dt)
 	surge.evolve(evolution_age, actors[hero.character].position, colors[0])
 	surge.skid(int(hero.slide >= Sim.DRIFT_LEVELS[0]) + int(hero.slide >= Sim.DRIFT_LEVELS[1]), hero.drift if phase == "racing" else 0.0, Map.world(hero.pos, hero.y), hero.heading, clock)
@@ -807,7 +878,7 @@ func _follow(hero: Dictionary, dt: float) -> void:
 		camera.position = at + Vector3(2.48, 1.54, -4.4)
 		camera.look_at(at + Vector3(2.48, 0.76, 0))
 		return
-	follow = lerp_angle(follow, hero.heading, 1.0 - exp(-7.0 * dt)) if dt > 0.0 else hero.heading
+	follow = lerp_angle(follow, hero.heading + hero.steer * 0.095, 1.0 - exp(-9.0 * dt)) if dt > 0.0 else hero.heading
 	var near: bool = hero.mode == "dig"
 	var style := travel_style(hero, Sim.route(hero))
 	var pose: Array = SHOTS["" if style not in SHOTS else style]
@@ -816,14 +887,14 @@ func _follow(hero: Dictionary, dt: float) -> void:
 	# Al evolucionar, la cámara rodea a la criatura y vuelve detrás.
 	var orbit: float = sin(PI * clampf(evolution_age / 1.3, 0.0, 1.0)) * settings.values.zoom
 	var ahead := Map.direction(follow + 0.75 * orbit - 0.12 * feel[0].yaw)
-	var back: float = 5.6 + (settings.values.distance - 1) * 0.8 + shot.x - 1.3 * orbit
+	var back: float = 5.15 + 0.48 * rush_mix + (settings.values.distance - 1) * 0.8 + shot.x - 1.3 * orbit
 	var from: Vector2 = hero.pos - ahead * back
 	var y: float = hero.y + 2.2 + shot.y - 0.5 * orbit - dip * settings.values.zoom
 	if not near:
 		y += (1.0-smoothstep(0.0,12.0,hero.speed))*0.72
 		y = maxf(y, Map.probe(from, false, hero.y).y + 1.2)
 	camera.position = Map.world(from, y)
-	camera.look_at(Map.world(hero.pos + ahead * 7.0, hero.y + 0.65 + shot.z + 0.5 * orbit))
+	camera.look_at(Map.world(hero.pos + ahead * 7.0 + Map.direction(hero.heading+PI*0.5) * hero.steer * 0.44, hero.y + 0.65 + shot.z + 0.5 * orbit))
 	var bank: float = -hero.steer * (0.075 if style in ["air", "water"] else 0.03) * smoothstep(4.0, 20.0, hero.speed) * settings.values.roll
 	camera_bank = lerpf(camera_bank, bank, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else bank
 	camera.rotate_object_local(Vector3.BACK, camera_bank + 0.03 * shake * sin(clock * 60.0) * settings.values.roll)

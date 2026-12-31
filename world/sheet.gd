@@ -10,6 +10,7 @@ const ENOUGH := 25.0
 var sectors := []
 var top := 0.0
 var orbs := 0
+var strikes := 0
 var chain := 0
 var passes := 0
 var whole := 1.0
@@ -23,6 +24,7 @@ func start(race) -> void:
 	sectors = []
 	top = 0.0
 	orbs = 0
+	strikes = 0
 	chain = 0
 	passes = 0
 	whole = maxf(1.0, race.remaining(race.racers[0]))
@@ -45,7 +47,9 @@ func follow(race) -> Dictionary:
 	for event in race.events:
 		if event.source != 0:
 			continue
-		if event.kind == "pickup":
+		if event.kind == "strike":
+			strikes += 1
+		elif event.kind == "pickup":
 			orbs += 1
 		elif event.kind == "canopy":
 			chain = maxi(chain, r.hop)
@@ -60,7 +64,7 @@ func follow(race) -> Dictionary:
 	else:
 		_hold = 0
 		_rank = maxi(_rank, rank)
-	if sectors.size() >= SECTORS or race.remaining(r) > whole * (1.0 - float(sectors.size() + 1) / SECTORS):
+	if sectors.size() >= SECTORS or (r.finish == 0.0 and r.lap <= sectors.size()):
 		return {}
 	var done := {"time": (r.finish if r.finish > 0.0 else race.elapsed) - _began, "route": _main()}
 	_began += done.time

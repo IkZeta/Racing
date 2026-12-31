@@ -4,7 +4,8 @@ extends RefCounted
 # índice, para que ocupen poco y se puedan validar al leerlos.
 const Map = preload("res://world/map.gd")
 const Species = preload("res://species.gd")
-const VERSION := 1
+const VERSION := 2
+const Cup = preload("res://world/cup.gd")
 const MODES := ["", "air", "dig", "wire"]
 const TIMERS := ["boost", "stun", "guard", "dash_cd", "attack_cd", "block_cd", "trick_cd", "draft", "slide", "finish", "speed"]
 
@@ -89,6 +90,8 @@ static func _valid(r: Variant, model: Dictionary, sim) -> bool:
 	for key in TIMERS:
 		if r[key] < 0.0:
 			return false
+	if r.gate < 0 or r.gate >= Cup.legs.size() or r.lap < 0 or r.lap >= Cup.LAPS or r.merit < 0.0:
+		return false
 	if r.character < 0 or r.character > 11 or r.stage < 0 or r.stage > 2 or r.mode not in MODES \
 			or absf(r.steer) > 1.0 or r.energy < 0.0 or r.energy > 100.0 or r.breath < 0.0 or r.breath > 1.0 \
 			or not Map.BOUNDS.grow(1.0).has_point(r.pos) or not Map.BOUNDS.grow(1.0).has_point(r.safe) \
@@ -99,7 +102,7 @@ static func _valid(r: Variant, model: Dictionary, sim) -> bool:
 		return false
 	var brain: Dictionary = r.brain
 	if brain.level < 0 or brain.level > 2 or brain.line >= Map.LEGS.size() or -1 - brain.line >= Map.HIGHWAY.size() \
-			or brain.next < 0 or brain.next >= _line(brain.line).size() or not Map.ROUTES.has(brain.route):
+			or brain.next < 0 or brain.next >= Cup.legs[r.gate].size() or not Map.ROUTES.has(brain.route):
 		return false
 	var shot: Dictionary = r.incoming
 	if not shot.is_empty() and not (shot.get("source") is int and shot.source >= 0 and shot.source < sim.racers.size() \

@@ -18,7 +18,7 @@ var _max_hops := 0
 
 
 func run() -> void:
-	time_limit = 45.0
+	time_limit = 120.0
 	var previous_path := Practice.save_path
 	Practice.save_path = ""
 	game = PracticeScene.instantiate()

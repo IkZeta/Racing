@@ -67,15 +67,17 @@ func meet() -> void:
 # Lleva a todos cerca de la meta para no simular la carrera entera.
 func near_finish() -> void:
 	for racer in a.server.authority.race.racers:
-		racer.pos = Sim.Map.along(Sim.Map.HIGHWAY.slice(-3), 6.0 * (absi(racer.character) % 4))
+		racer.lap = 2
+		racer.gate = 16
+		racer.pos = Sim.Map.along(Sim.Cup.legs[16], Sim.Cup.lengths[16] - 64.0 + 4.0 * (absi(racer.character) % 4))
 		racer.y = Sim.Map.probe(racer.pos).y
-		racer.heading = Sim.Map.bearing(racer.pos, Sim.Map.HIGHWAY[-2])
+		racer.heading = Sim.Map.bearing(racer.pos, Sim.Cup.legs[16][-1])
 		racer.mode = ""
 		racer.wire = -1
 		racer.airborne = false
 		racer.vertical = 0.0
 		racer.safe = racer.pos
-		Sim.Pilot._rejoin(racer, racer.brain)
+		racer.brain.next = Sim.Cup.legs[16].size() - 1
 
 
 func ready_up() -> void:

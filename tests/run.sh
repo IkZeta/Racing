@@ -17,7 +17,7 @@ fi
 names=(); expected=(); pids=()
 start() { # script, código esperado
 	local log="$logs/${#names[@]}"
-	timeout 60 "$godot" --headless --audio-driver Dummy --script "$1" >"$log" 2>&1 &
+	timeout 300 "$godot" --headless --audio-driver Dummy --script "$1" >"$log" 2>&1 &
 	names+=("$1"); expected+=("$2"); pids+=("$!")
 }
 for file in tests/*_test.gd; do

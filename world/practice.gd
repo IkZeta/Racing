@@ -198,6 +198,7 @@ func _new_race(_state: String):
 					selected = id
 					break
 	var sim = Sim.solo(selected)
+	sim.training = true
 	if not _sites.has(data.id):
 		_sites[data.id] = _find_site(data.id, sim.items)
 	site = _sites[data.id]

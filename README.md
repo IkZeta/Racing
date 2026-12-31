@@ -8,7 +8,7 @@ Abre project.godot con Godot 4.7.2 y pulsa F5. La isla y las criaturas se genera
 
 ## La isla
 
-Doce corredores salen de la playa y corren hasta la meta por el camino que quieran. La carretera, el río, la lava, el vendaval, los cables, las copas de los árboles, los túneles y el cielo se cruzan por toda la isla. Cada criatura tiene acceso a unas rutas u otras según su tipo y su forma de desplazarse. Al evolucionar se abren más. [Mapa, reglas y límites](world/README.md).
+Elige una de las doce criaturas y corre contra cinco rivales. Cada vuelta une 18 controles por unos 4,85 km de caminos. Puedes recortar entre ellos. Las tres vueltas duran unos diez minutos. La carretera, el río, la lava, el vendaval, los cables, las copas de los árboles, los túneles y el cielo se cruzan por toda la isla. Cada criatura tiene acceso a unas rutas u otras según su tipo y su forma de desplazarse. Al evolucionar se abren más. [Mapa, reglas y límites](world/README.md).
 
 El circuito cerrado se retiró en T091 y su último código está en `157ea3f`. Sus modos útiles funcionan ahora en la isla.
 
@@ -18,11 +18,11 @@ En el título, T o X en el mando cambia de modo. También sirven las flechas jun
 
 | Modo | Qué hace |
 |---|---|
-| Carrera | Doce corredores. Al llegar a meta se guarda la repetición |
+| Carrera | Seis corredores. Al llegar a meta se guarda la repetición |
 | Contrarreloj | Solo, contra el fantasma de tu mejor marca con ese corredor |
 | Práctica | Once lecciones cortas en la isla, una por cada acción y ruta. Sustituye al tutorial y a los retos |
-| Sala LAN | Dos jugadores en la misma red y diez rivales. Cada uno elige un corredor distinto |
-| Repeticiones | Las carreras guardadas, desde cualquiera de los doce, con pausa, saltos y tres velocidades. En los resultados, V o Y abre la última |
+| Sala LAN | Dos jugadores en la misma red y cuatro rivales. Cada uno elige un corredor distinto |
+| Repeticiones | Las carreras guardadas, desde cualquiera de los seis, con pausa, saltos y tres velocidades. En los resultados, V o Y abre la última |
 
 La sala usa el puerto UDP 24542 y solo acepta direcciones privadas. Las dos copias deben ser de la misma versión. Las marcas y las repeticiones del circuito no sirven en la isla y no se borran.
 
@@ -49,7 +49,9 @@ Escape, Intro, R, M, Start y Back están reservados para los menús, la pausa y 
 
 ## Controles y pausa
 
-Las carreras empiezan en forma juvenil. Con la energía al 100 %, pulsa E o Y para pasar a adulta.
+Empiezas como cría. Acertar ataques, bloquear, esquivar, aterrizar piruetas, encadenar copas, aprovechar el rebufo y derrapar con turbo dan energía. Cada control también suma y eleva el límite de energía acumulable. Pulsa **E** o **Y** al llegar al 100 % para pasar a juvenil y repite para alcanzar la forma adulta.
+
+La brújula indica el próximo control. Sigue las flechas doradas para encontrar una ruta transitable. Al regreso, busca la arena firme junto a la orilla para acelerar. En un cable, un golpe al tendido puede derribarte. Bloquea al ver la alerta o salta antes del impacto.
 
 | Acción | Teclado | Mando estándar (Xbox) |
 |---|---|---|

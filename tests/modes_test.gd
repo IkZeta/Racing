@@ -36,9 +36,11 @@ func ready_scene() -> void:
 
 # Coloca al jugador en el último tramo para no correr la isla entera.
 func skip_ahead(r: Dictionary) -> void:
-	r.pos = Sim.Map.HIGHWAY[-2]
+	r.lap = 2
+	r.gate = 17
+	r.pos = Sim.Cup.legs[17][-2]
 	r.y = Sim.Map.probe(r.pos).y
-	r.heading = Sim.Map.bearing(r.pos, Sim.Map.GOAL)
+	r.heading = Sim.Map.bearing(r.pos, Sim.Map.START)
 
 
 func capture(label: String) -> void:
@@ -71,7 +73,7 @@ func run() -> void:
 	check(game.phase == "count" and game.trial.ghost == null and game.tape == null, "contrarreloj sin marca ni grabación")
 	game.phase = "racing"
 	# Una carrera completa: el récord se comprueba simulando sus órdenes.
-	while game.phase == "racing" and game.race.tick < 9000:
+	while game.phase == "racing" and game.race.tick < 60000:
 		game.advance({0: Pilot.drive(game.race, 0)})
 	check(game.phase == "results" and game.trial.new_record, "primera marca: %.2f" % game.race.racers[0].finish)
 	game.update_view(1.0 / 60.0)

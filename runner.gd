@@ -18,6 +18,10 @@ const PALETTES: = [
 	["e89938", "713a26", "ffde82", "a6f6ff", "267baa"]
 ]
 
+var _plumes := []
+var _arc: Node3D
+var _shield: Node3D
+var _shot: Node3D
 var _kind: int
 var _digger: bool
 var _flier: bool
@@ -167,6 +171,8 @@ func build(index: int) -> void :
 	for sign_x in [-1.0, 1.0]:
 		_build_side(sign_x)
 	_build_adult()
+	_build_signatures()
+	_build_actions()
 	pose(0.0, 0.0, false, 0.0, 0, false, false)
 	# La primera pose real se adopta sin transición desde la de construcción.
 	_previous_time = -1.0
@@ -492,6 +498,21 @@ func pose(time: float, speed: float, airborne: bool, steer: float, stage: int,
 	var run: = clampf(speed / 6.0, 0.0, 1.0)
 	var rush: = clampf(speed / 30.0, 0.0, 1.0)
 	_phase = fmod(_phase + dt * (10.0 + rush * 11.0), TAU)
+	_arc.hide()
+	_shield.hide()
+	_shot.hide()
+	_rig.visible = _adult == null
+	if _adult:
+		_adult.show()
+	for k in _plumes.size():
+		var pair: Array = _plumes[k]
+		var part: Node3D = pair[0]
+		part.visible = pair[1] == stage
+		if part.visible:
+			var side: float = pair[2]
+			part.rotation.z = side * (0.08 * sin(time*4.5 + _kind) + (0.45 if airborne else 0.09) * sin(_phase * 0.55) * run)
+			part.rotation.x = -0.22 * rush + 0.065 * cos(_phase)
+			part.rotation.y = -0.3 * steer
 	if _adult:
 		_adult.set_form(stage, dt, speed > 0.1)
 		_adult.gait(time, _phase, run, rush, steer, airborne, boosting, stunned)
@@ -640,3 +661,154 @@ func _blend_travel(mode: String, time: float, weight: float) -> void:
 		_hips[i].rotation.x = lerpf(_hips[i].rotation.x,
 			-0.4 + side * stroke * (0.08 if mode == "air" else 0.23), weight)
 		_knees[i].rotation.x = lerpf(_knees[i].rotation.x, knee, weight)
+
+# Apéndices articulados sobre el dorso. Cada familia cambia de perfil y de
+# número de piezas al evolucionar, con o sin los modelos locales.
+func _build_signatures() -> void:
+	for age in 3:
+		for side in [-1.0, 1.0]:
+			var h: float = [0.86, 1.12, 1.42][age]
+			var pivot := _joint(self, Vector3(side * (0.19 + age * 0.073), h, 0.21 + age * 0.065))
+			_plumes.append([pivot,age,side])
+			var s := float(side)
+			var n := age + 1
+			_begin()
+			match _kind:
+				0: # Nilo: plumas largas de albatros.
+					for j in n+1:
+						_leaf(Vector3.ZERO,Vector3(s*(0.39+age*0.52-j*0.105),0.28+0.21*age-j*0.2,0.27+j*0.19),0.16,0.065,_fur,_light,0.1)
+				1: # Brasa: lenguas de fuego con corazón dorado.
+					for j in n:
+						var tip := Vector3(s*(0.23+j*0.26),0.5+age*0.46-j*0.23,0.3+j*0.09)
+						_leaf(Vector3.ZERO,tip,0.19,0.13,_dark,_fur,0.11)
+						_leaf(Vector3(0,0,0.1),tip*0.77+Vector3.BACK*0.09,0.11,0.075,_light,_silk)
+				2: # Cala: aletas de manta, con dos cintas en la madurez.
+					_leaf(Vector3.ZERO,Vector3(s*(0.46+age*0.5),0.25,0.38+age*0.14),0.28,0.09,_fur,_light,-0.16)
+					for j in age:
+						_leaf(Vector3.ZERO,Vector3(s*(0.4+j*0.36),-0.21-j*0.2,1.08+age*0.22),0.095,0.065,_light,_silk,0.22)
+				3: # Ocaso: astas de luna con perlas.
+					var end := Vector3(s*(0.26+age*0.26),0.41+age*0.48,0.28)
+					_leaf(Vector3.ZERO,end,0.115,0.095,_dark,_silk,-0.08)
+					_oval(end,Vector3.ONE*0.112,_silk)
+					for j in age:
+						_leaf(end*(0.36+0.24*j),end*(0.45+0.24*j)+Vector3(0.35*s,0.29,0),0.09,0.07,_fur,_light)
+				4: # Brote: trébol que se abre en una copa de hojas.
+					for j in n+age:
+						var a := j*0.48
+						_leaf(Vector3.ZERO,Vector3(s*(0.34+age*0.37)*sin(a+0.35), (0.56+age*0.34)*cos(a),0.28+j*0.09),0.215,0.07,_dark,_light,0.1)
+				5: # Chispa: antenas en zigzag.
+					var elbow := Vector3(s*0.62,0.2,0.12)
+					_leaf(Vector3.ZERO,elbow,0.155,0.1,_trim,_silk)
+					for j in age:
+						var corner := elbow+Vector3(-s*0.24,0.18,0.06)
+						_leaf(elbow,corner,0.11,0.07,_silk,_light)
+						elbow = corner+Vector3(s*0.56,0.42,0.14)
+						_leaf(corner,elbow,0.15,0.065,_fur,_silk)
+					_oval(elbow,Vector3.ONE*0.095,_light)
+				6: # Coral: ramas de arrecife.
+					for j in n:
+						var b := Vector3(s*(0.25+j*0.3),0.44+age*0.325-j*0.24,0.28)
+						_leaf(Vector3.ZERO,b,0.13,0.105,_dark,_fur)
+						_oval(b,Vector3(0.125,0.19,0.12),_light)
+						_leaf(b*0.55,b+Vector3(s*0.21,-0.09,0.015),0.082,0.075,_fur,_silk)
+				7: # Nube: alas redondeadas, en capas.
+					for j in n+1:
+						_oval(Vector3(s*(0.22+j*0.26),0.21+0.24*age-0.115*j,0.19+0.10*j),Vector3(0.31,0.34-j*0.041,0.21),_light if j%2 else _fur)
+				8: # Risco: placas de basalto facetadas.
+					for j in n:
+						_loft(Vector3(0,-0.3,0.04),Vector3(s*(0.42+j*0.38),0.5+age*0.35-j*0.31,0.21+0.14*j),0.27,0.22,[Vector3.ZERO,Vector3(0.45,1,0),Vector3(0.8,0.82,0),Vector3.RIGHT],[_dark,_fur,_trim,_silk],5)
+				9: # Sombra: alas festoneadas de murciélago.
+					for j in n+1:
+						_leaf(Vector3.ZERO,Vector3(s*(0.45+0.62*age-j*0.27),0.13+0.38*age-j*0.26,0.37+j*0.21),0.24,0.085,_dark,_silk,0.32)
+				10: # Loto: flor radial, pétalos bicolores.
+					for j in 2*n:
+						var a := 0.14 + (j+0.3)*2.65/(2*n)
+						_leaf(Vector3.ZERO,Vector3(s*sin(a),cos(a),0.55)*(0.47+age*0.31),0.2,0.075,_trim if j%2 else _fur,_light,-0.12)
+				11: # Cobre: bobinas con dos púas conductoras.
+					for j in n:
+						_oval(Vector3(s*(0.29+0.18*j),j*0.22,0.2),Vector3(0.34,0.15,0.3),_fur if j%2 else _dark)
+					_leaf(Vector3(s*0.3,0,0.2),Vector3(s*(0.44+0.29*age),0.52+age*0.37,0.31),0.12,0.11,_trim,_silk)
+			_finish(pivot)
+
+
+func _energy(parent: Node3D, radius: float, color: Color, ring := false) -> MeshInstance3D:
+	var mesh := MeshInstance3D.new()
+	if ring:
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = radius * 0.945
+		hoop.outer_radius = radius
+		hoop.rings = 32
+		hoop.ring_segments = 5
+		mesh.mesh = hoop
+	else:
+		var core := SphereMesh.new()
+		core.radius = radius
+		core.height = radius*2
+		core.radial_segments = 20
+		core.rings = 10
+		mesh.mesh = core
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	if color.a < 1:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.material_override = mat
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh)
+	return mesh
+
+
+func _build_actions() -> void:
+	_arc = _joint(self, Vector3.UP*2.35)
+	_energy(_arc,0.75,Color("fff9bc"))
+	# Filamentos quebrados que giran con el núcleo.
+	_begin()
+	for k in 6:
+		var spin := Basis.from_euler(Vector3(k*0.41, k*TAU/6, k*0.83))
+		var last := spin*Vector3(0.0,0.5,0.0)
+		for point in [Vector3(0.36,1.14,0.11),Vector3(-0.02,1.17,0.21),Vector3(0.52,1.62,0.03)]:
+			var end: Vector3 = spin * point
+			_loft(last,end,0.066,0.046,[Vector3.ZERO,Vector3(0.25,1,0),Vector3(0.8,0.75,0),Vector3.RIGHT],[_silk,MILK,_light,_trim],5)
+			last = end
+	_finish(_arc)
+	_energy(_arc,0.92,Color(1,0.77,0.08,0.43))
+	for k in 4:
+		_energy(_arc,1.02+k*0.09,Color("51fcff") if k%2 else Color("ffed51"),true).rotation = Vector3(0.8+k,0.5*k,k)
+	_shield = _joint(self,Vector3.UP*1.25)
+	_energy(_shield,1.85,Color(0.2,0.95,1.0,0.20))
+	for k in 3:
+		_energy(_shield,1.86,Color("72faff"),true).rotation.z = PI*k/3
+	_shot = _joint(self, Vector3.ZERO)
+	_energy(_shot,0.27,Color("fff6db"))
+	_energy(_shot,0.46,Color(_silk,0.45))
+	_energy(_shot,0.58,_silk,true).rotation.x = PI/2
+
+
+func action(r: Dictionary, time: float) -> void:
+	_arc.visible = r.mode == "wire"
+	if _arc.visible:
+		_rig.hide()
+		if _adult:
+			_adult.hide()
+		for part in _plumes:
+			part[0].hide()
+		_arc.rotation = Vector3(time*5.0,time*9.0,time*3.0)
+		_arc.scale = Vector3.ONE*(1.0+0.085*sin(time*34.0))
+	_shield.visible = r.parry > 0.0
+	if _shield.visible:
+		_shield.rotation.y = time*7.0
+		_shield.scale = Vector3.ONE*(0.68+0.46*sin(PI*r.parry/0.6))
+	_shot.visible = r.cast > 0.0
+	var punch := sin(PI * r.cast / 0.46)
+	var brace := sin(PI * r.parry / 0.6)
+	if _shot.visible:
+		_shot.position = Vector3(-0.74*punch,1.25,-0.7-5.0*pow(1.0-r.cast/0.46,2))
+		_shot.rotation.y = time*12.0
+	if punch + brace > 0.0:
+		if _adult:
+			_adult._mix("ArmL",maxf(punch,brace),-1.42,0.4,0.7)
+			_adult._mix("ArmR",maxf(punch,brace),1.0-2.45*brace,-0.4,-0.7)
+			_adult._mix("Trunk",maxf(punch,brace),0.12,0.38*punch,0.0)
+		else:
+			_arms[0].rotation.x += 1.35*maxf(punch,brace)
+			_arms[1].rotation.x += 1.25*brace-0.66*punch

@@ -7,8 +7,8 @@ const Affinity = preload("res://affinities.gd")
 
 const TICK := 1.0 / 60.0
 const COOLDOWN := 3.5
-const RANGE := 30.0
-const DELAY := 0.7
+const RANGE := 35.0
+const DELAY := 0.80
 const DODGE := 3.0
 const BLOCK_COOLDOWN := 5.0
 const DEFENSE_GUARD := 0.8
@@ -53,7 +53,34 @@ static func target(racers: Array, i: int) -> int:
 		if absf(wrapf(Map.bearing(r.pos, rival.pos) - r.heading, -PI, PI)) < CONE:
 			nearest = gap
 			found = j
+	if found < 0:
+		# Un disparo al tramo tensado se propaga hasta el jinete, incluso por encima del alcance vertical.
+		for j in racers.size():
+			var rider: Dictionary = racers[j]
+			if j == i or rider.mode != "wire" or rider.finish > 0.0 or rider.guard > 0.0 or not rider.incoming.is_empty():
+				continue
+			var point := contact(r, rider.wire)
+			if point.is_finite() and point.distance_to(r.pos) < nearest:
+				nearest = point.distance_to(r.pos)
+				found = j
 	return found
+
+
+static func contact(r: Dictionary, cable: int) -> Vector2:
+	var line: PackedVector3Array = Map.wires()[cable]
+	var ray := Map.direction(r.heading)
+	var best := Vector2.INF
+	var gap := reach(r)
+	for k in line.size() - 1:
+		var a := Vector2(line[k].x, line[k].z)
+		var b := Vector2(line[k + 1].x, line[k + 1].z)
+		var cross = Geometry2D.segment_intersects_segment(r.pos, r.pos + ray * gap, a, b)
+		var point: Vector2 = cross if cross != null else Geometry2D.get_closest_point_to_segment(r.pos + ray * 12.0, a, b)
+		var delta: Vector2 = point - r.pos
+		if delta.length() < gap and delta.normalized().dot(ray) > cos(CONE):
+			best = point
+			gap = delta.length()
+	return best
 
 
 static func attack(sim, i: int) -> void:
@@ -67,11 +94,15 @@ static func attack(sim, i: int) -> void:
 	rival.incoming = {"source": i, "remaining": DELAY, "y": rival.y,
 		"element": element(r), "from": r.pos, "height": r.y,
 		"at": rival.pos + Map.direction(course) * rival.speed * DELAY}
+	if rival.mode == "wire":
+		rival.incoming.cable = rival.wire
 	sim._event("attack", i, "", j)
 
 
 # Metros entre el corredor y el punto al que va el tiro, contando lo que falta.
 static func miss(r: Dictionary) -> float:
+	if r.incoming.has("cable"):
+		return 0.0 if r.mode == "wire" and r.wire == r.incoming.cable else INF
 	var ahead: Vector2 = r.pos + Map.direction(r.heading) * r.speed * r.incoming.remaining
 	return Vector2(ahead.distance_to(r.incoming.at), maxf(0.0, absf(r.y - r.incoming.y) - 0.4) * 2.0).length()
 
@@ -112,7 +143,12 @@ static func resolve(sim, j: int, block: bool) -> void:
 	_blow(r, shot.element, power * (0.65 if r.character == 9 else 1.0))
 	r.guard = 2.2
 	r.boost = 0.0
-	# No derriba a quien vuela o va por el cable: solo le quita aire.
+	if r.mode == "wire":
+		sim._leave_wire(r)
+		r.stun = 1.25
+		r.vertical = -5.0
+		r.speed *= 0.32
+		sim._event("short", shot.source, "", j)
 	r.breath = maxf(0.0, r.breath - 0.15)
 	if attacker.finish == 0.0:
 		if _has(attacker, Affinity.FIRE):

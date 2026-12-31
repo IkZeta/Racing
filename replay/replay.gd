@@ -90,9 +90,9 @@ func _exit() -> void:
 
 
 func watch(slot: int) -> void:
-	hero = posmod(slot, 12)
+	hero = posmod(slot, view.racers.size())
 	view.hero = hero
-	colors = range(12).map(func(i): return Screen.COLORS[playback.race.racers[view.original(i)].character])
+	colors = range(view.racers.size()).map(func(i): return Screen.COLORS[playback.race.racers[view.original(i)].character])
 	message_left = 0.0
 	_refresh()
 
@@ -247,6 +247,6 @@ func _input(ev) -> void:
 			for i in SPEEDS.size():
 				if Overlay.speed_rect(i).has_point(ev.position):
 					set_speed(i)
-			for row in 12:
+			for row in view.racers.size():
 				if Overlay.row_rect(row).has_point(ev.position):
 					watch(ui.standings()[row])

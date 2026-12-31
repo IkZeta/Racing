@@ -8,7 +8,7 @@ var step := 0
 var paused_at := 0.0
 var start := Vector2.ZERO
 var first_race
-var road := PackedVector2Array()
+var progress := -1
 var waypoint := 0
 var stopped_at := 0
 
@@ -38,20 +38,30 @@ func _fail(reason: String) -> void:
 	set_process(false)
 	get_tree().quit(1)
 
-# Conducir por la carretera hasta la meta solo con el teclado.
+# La misma trazada indicada por las flechas, con órdenes de teclado.
 func _steer(hero: Dictionary) -> void:
-	if waypoint == 0:
-		road = game.Map.highway()
-	while waypoint < road.size() - 1 and hero.pos.distance_to(road[waypoint]) < 9.0:
+	var cup = game.Sim.Cup
+	var road: Array = cup.legs[hero.gate]
+	if progress != hero.gate:
+		progress = hero.gate
+		waypoint = 1
+	while waypoint < road.size()-1 and hero.pos.distance_to(road[waypoint]) < 8.0:
 		waypoint += 1
 	var turn := wrapf(game.Map.bearing(hero.pos, road[waypoint]) - hero.heading, -PI, PI)
-	_key(KEY_A, turn < -0.05)
-	_key(KEY_D, turn > 0.05)
+	_key(KEY_W, absf(turn)<0.85)
+	_key(KEY_A, turn < -0.035)
+	_key(KEY_D, turn > 0.035)
+	if hero.energy >= 100.0 and hero.stage < 2:
+		_tap(KEY_E)
+	if not hero.incoming.is_empty() and hero.block_cd == 0.0:
+		_tap(KEY_C)
+	if game.race.tick % 3600 == 0:
+		print("T099 ",hero.lap,"/",hero.gate," paso ", waypoint," ",hero.pos," etapa ",hero.stage)
 
 
 func _process(_delta: float) -> void:
 	frames += 1
-	if frames > 16000:
+	if frames > 62000 or (step == 10 and game.race.tick > 58000):
 		_fail("timeout step=%d" % step)
 		return
 	if frames < 3:
@@ -122,7 +132,7 @@ func _process(_delta: float) -> void:
 			step = 9
 		9:
 			if game.phase == "racing":
-				if game.race.racers.size() != 12:
+				if game.race.racers.size() != 6:
 					_fail("race configuration")
 					return
 				capture.clear_buffer()
@@ -132,17 +142,25 @@ func _process(_delta: float) -> void:
 		10:
 			var hero = game.race.racers[0]
 			_steer(hero)
+			# Muestrear la cámara cada diez pasos conservando la física a 60 Hz
+			# y las entradas de teclado en cada paso intermedio.
+			for i in 9:
+				if game.phase != "racing":
+					break
+				game.clock += 1.0 / 60.0
+				game.advance({0:game.command()})
+				_steer(hero)
 			if game.phase == "results":
 				_key(KEY_W, false)
 				_key(KEY_A, false)
 				_key(KEY_D, false)
-				if hero.finish <= 0 or game.race.racers.size() != 12:
+				if hero.finish <= 0 or hero.stage != 2 or game.race.racers.size() != 6:
 					_fail("results")
 					return
 				if peak < 0.0001 or not is_finite(peak):
 					_fail("silent or invalid audio")
 					return
-				print("T018 racers=12 meta=", hero.finish, " audio_peak=", peak)
+				print("T018 racers=6 meta=", hero.finish, " audio_peak=", peak)
 				step = 11
 			elif game.phase != "racing":
 				_fail("unexpected race interruption")

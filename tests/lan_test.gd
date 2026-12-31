@@ -58,8 +58,7 @@ func check_race() -> void:
 	ready_up()
 	var starts: Array = a.server.authority.race.racers.map(func(r): return r.pos)
 	var chars: Array = a.server.authority.race.racers.map(func(r): return r.character)
-	for id in 12:
-		check(chars.count(id) == 1, "doce personajes distintos")
+	check(chars.size() == 6 and chars.all(func(id): return chars.count(id) == 1), "seis personajes distintos")
 	for game in [a, b]:
 		check(game.race.racers[0].character == game.selected, "cada jugador se ve con su corredor")
 	check(a.client.slot != b.client.slot, "puestos distintos")

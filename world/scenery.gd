@@ -12,7 +12,14 @@ var _items := []
 var _rings := {}
 var _streaks: MultiMesh
 var _paths := []
+var _wind_samples := []
 var _tunnel: Node3D
+const Cup = preload("res://world/cup.gd")
+var marker := Node3D.new()
+var arrows := []
+var marked := -1
+var practice := false
+var gems := {}
 
 
 func build(items: Array) -> void:
@@ -297,6 +304,12 @@ func _wind() -> void:
 		transforms.append(Transform3D.IDENTITY)
 	_streaks = _batch(_box(Vector3(0.12, 0.12, 6.0), _flat(Color(0.88, 1.0, 0.96, 0.6), 1.0, true)), transforms)
 	_paths = Map.canyons()
+	# Muestrear una vez en vez de recorrer las curvas dos veces por ráfaga y fotograma.
+	for path in _paths:
+		var samples := PackedVector2Array()
+		for metre in floori(Map.length_of(path)):
+			samples.append(Map.along(path, metre))
+		_wind_samples.append(samples)
 
 
 # Puerta con el color y el nombre del elemento al empezar cada desvío.
@@ -314,20 +327,43 @@ func _gates() -> void:
 			continue
 		doors.append(at)
 		_arch(at, Map.bearing(line[0], line[1]), Map.ROUTES[leg[0]].color, "SENDERO" if leg[0] == "land" else Map.ROUTES[leg[0]].name, 4.6, 6.0)
-	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "SALIDA", 11.0, 8.0)
+	_arch(Map.START + Vector2(0, 5), 0.0, Color("55ffe2"), "ALBA   /   META", 11.0, 8.0)
 	_arch(Map.MIRADOR + Vector2(3, 14), 0.2, Color("38b6ff"), "BAHÍA", 11.0, 9.0)
-	_arch(Map.GOAL, 0.0, Color("ffdf45"), "META", 13.0, 10.0)
+	_arch(Map.GOAL, 0.0, Color("ffdf45"), "CABO NORTE", 13.0, 10.0)
+	add_child(marker)
+	var gold := _flat(Color("ffda39"), 1.0)
+	var ice := _flat(Color("fff7cd"), 1.0)
+	var ink := _flat(Color("12324e"))
+	# Dos agujas y banderolas a ambos lados del radio válido.
+	for side in [-1, 1]:
+		var edge: Vector3 = Vector3.RIGHT * side * Cup.RADIUS
+		_mesh(_box(Vector3(0.45, 28, 0.45), null), gold, edge + Vector3.UP * 5, marker)
+		for j in 4:
+			_mesh(_box(Vector3(2.5, 1.0, 0.35), null), ice if j%2 else ink, edge + Vector3(-side*1.35, 18-j, 0), marker)
+	var hoop := TorusMesh.new()
+	hoop.inner_radius = Cup.RADIUS - 0.48
+	hoop.outer_radius = Cup.RADIUS
+	_mesh(hoop, gold, Vector3.UP * 0.28, marker)
+	for n in 14:
+		var root := Node3D.new()
+		add_child(root)
+		arrows.append(root)
+		for side in [-1,1]:
+			for layer in 2:
+				var bar := _mesh(_box(Vector3(1.48,0.07,0.46) if layer == 0 else Vector3(1.32,0.08,0.26), null), ink if layer == 0 else gold, Vector3(side*0.49,layer*0.065,0), root)
+				bar.rotation.y = -side * 0.63
+				bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Columna de luz visible desde todo el mapa.
 	var beam := CylinderMesh.new()
-	beam.top_radius = 5.0
-	beam.bottom_radius = 5.0
+	beam.top_radius = 1.7
+	beam.bottom_radius = 0.6
 	beam.height = 220.0
 	beam.cap_top = false
 	beam.cap_bottom = false
-	_mesh(beam, _flat(Color(1.0, 0.88, 0.3, 0.28), 1.0, true), Map.world(Map.GOAL, 110.0 + Map.probe(Map.GOAL).y)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_mesh(beam, _flat(Color(1.0, 0.88, 0.3, 0.28), 1.0, true), Vector3.UP * 110.0, marker).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var disc := CylinderMesh.new()
-	disc.top_radius = Map.GOAL_RADIUS
-	disc.bottom_radius = Map.GOAL_RADIUS
+	disc.top_radius = 3.0
+	disc.bottom_radius = 3.0
 	disc.height = 0.1
 	_mesh(disc, _flat(Color("ffe98a")), Map.world(Map.GOAL, Map.probe(Map.GOAL).y + 0.12))
 
@@ -362,6 +398,7 @@ func _place(items: Array) -> void:
 		root.rotation.y = -item.get("heading", 0.0)
 		match item.kind:
 			"orb":
+				gems[_items.size()] = true
 				var gem := SphereMesh.new()
 				gem.radius = 0.52
 				gem.height = 1.04
@@ -424,20 +461,55 @@ void fragment() {
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _guide(hero: Dictionary, clock: float) -> void:
+	var line: Array = Cup.legs[hero.gate]
+	var enabled: bool = not practice and hero.mode != "dig" and hero.finish == 0.0
+	marker.visible = enabled
+	if marked != hero.gate:
+		marked = hero.gate
+		marker.position = Map.world(line[-1], Map.probe(line[-1]).y)
+		marker.rotation.y = -Map.bearing(line[-2], line[-1])
+	# Flechas colocadas en el suelo de la trazada sugerida, incluso en los cruces.
+	var length: float = Cup.lengths[hero.gate]
+	var nearest := INF
+	var start := 0.0
+	var offset := 0.0
+	for k in range(1, line.size()):
+		var foot := Geometry2D.get_closest_point_to_segment(hero.pos, line[k-1], line[k])
+		if foot.distance_to(hero.pos) < nearest:
+			nearest = foot.distance_to(hero.pos)
+			start = offset + foot.distance_to(line[k-1])
+		offset += line[k].distance_to(line[k-1])
+	for i in arrows.size():
+		var node: Node3D = arrows[i]
+		var s := floorf(start / 8.0) * 8.0 + 8.0 * (i+1)
+		node.visible = enabled and s < length and nearest < 95.0
+		if not node.visible:
+			continue
+		var point := Map.along(line,s)
+		var next := Map.along(line,s+2.0)
+		var h := Map.probe(point).y
+		node.position = Map.world(point,h+0.29+0.055*sin(s*0.18-clock*4.0))
+		node.rotation = Vector3(atan2(Map.probe(next).y-h,2.0), -Map.bearing(point,next), 0.0)
+
+
 func refresh(hero: Dictionary, clock: float, dt: float) -> void:
+	_guide(hero, clock)
 	for i in _items.size():
 		var root: Node3D = _items[i]
-		root.visible = not hero.taken.has(i) and absf(root.position.x - hero.pos.x) < 220.0 and absf(-root.position.z - hero.pos.y) < 220.0
+		root.visible = (practice or not gems.has(i)) and not hero.taken.has(i) and absf(root.position.x - hero.pos.x) < 220.0 and absf(-root.position.z - hero.pos.y) < 220.0
 		if root.visible and root.get_child_count() == 2:
 			root.get_child(1).rotation.y = clock*2.7
 		if root.visible and root.get_child_count() == 1 and _rings.has(i) == false:
 			root.get_child(0).rotation.y = clock * 2.0
 	for i in WIND_LINES:
-		var path: PackedVector2Array = _paths[i % _paths.size()]
-		var total := Map.length_of(path)
-		var s := fmod(i * 37.7 + clock * (26.0 + i % 7), total - 1.0)
-		var p := Map.along(path, s)
-		var ahead := (Map.along(path, s + 1.0) - p).normalized()
+		var samples: PackedVector2Array = _wind_samples[i % _paths.size()]
+		if absf(samples[0].y - hero.pos.y) > 370.0:
+			continue
+		var s := fmod(i * 37.7 + clock * (26.0 + i % 7), samples.size() - 1.0)
+		var k := int(s)
+		var p := samples[k].lerp(samples[k+1],s-k)
+		var ahead := (samples[k+1] - samples[k]).normalized()
 		p += Vector2(ahead.y, -ahead.x) * sin(i * 2.4) * 8.0
 		var facing := Basis(Vector3.UP, -atan2(ahead.x, ahead.y))
 		_streaks.set_instance_transform(i, Transform3D(facing, Map.world(p, Map.ramp(p.y) + 0.8 + fmod(i * 1.7, 9.0))))

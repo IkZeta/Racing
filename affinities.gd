@@ -5,7 +5,7 @@ const NAMES := ["VIENTO", "FUEGO", "AGUA", "RAYO"]
 const SECOND := {1: WIND, 2: WIND, 5: WATER, 9: FIRE, 11: FIRE}
 
 static func types(base: int, id: int, stage: int) -> Array:
-	var result := [ELECTRIC if id in [5, 11] and stage > 0 else base]
+	var result := [ELECTRIC if id in [5, 11] else base]
 	if stage == 2 and SECOND.has(id):
 		result.append(SECOND[id])
 	return result

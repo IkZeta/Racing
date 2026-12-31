@@ -20,7 +20,7 @@ func pilot(sim, mind: Dictionary) -> Dictionary:
 
 func drive(trial, sim, effort: float) -> void:
 	var mind: Dictionary = sim.racers[0].brain.duplicate(true)
-	while sim.racers[0].finish == 0.0 and sim.tick < 9000:
+	while sim.racers[0].finish == 0.0 and sim.tick < 60000:
 		var order := pilot(sim, mind)
 		order.throttle *= effort
 		sim.step({0: trial.take(order)})
@@ -67,7 +67,7 @@ func unwritable() -> void:
 	var trial := Trial.new()
 	var race = trial.start(4)
 	var mind: Dictionary = race.racers[0].brain.duplicate(true)
-	while race.racers[0].finish == 0.0 and race.tick < 9000:
+	while race.racers[0].finish == 0.0 and race.tick < 60000:
 		race.step({0: trial.take(pilot(race, mind))})
 		trial.follow(race)
 	check(trial.new_record and trial.unsaved, "se avisa de que no se ha guardado")
@@ -76,5 +76,6 @@ func unwritable() -> void:
 
 
 func run() -> void:
+	time_limit = 180.0
 	records()
 	unwritable()

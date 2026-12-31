@@ -30,13 +30,13 @@ func verify_road() -> void:
 		var hero: Dictionary = sim.racers[0]
 		sim.racers = [hero]
 		var index := 1
-		while hero.finish == 0.0 and sim.elapsed < 120:
+		while hero.pos.distance_to(Map.GOAL) > 15.0 and sim.elapsed < 120:
 			while index < road.size()-1 and hero.pos.distance_to(road[index]) < 9.0:
 				index += 1
 			var turn := wrapf(Map.bearing(hero.pos,road[index])-hero.heading,-PI,PI)
 			sim.step({0: {"throttle": 1.0, "steer": clampf(turn*3.2,-1.0,1.0)}})
 			worst = maxf(worst, Map.line_distance(road,hero.pos))
-		check(hero.finish > 0.0 and hero.used.keys() == ["land"],"meta solo con dirección y acelerador %d" % id)
+		check(hero.finish == 0.0 and hero.pos.distance_to(Map.GOAL) <= 15.0 and hero.used.keys() == ["land"],"cabo solo con dirección y acelerador %d" % id)
 	check(worst < 6.4, "los doce dentro de la calzada, desviación %.2f" % worst)
 	print("Carretera %.1f m, desvío máximo %.2f m" % [length,worst])
 

@@ -168,6 +168,7 @@ func _scene() -> void:
 		game._physics_process(1.0 / 60)
 	check(game.race.elapsed > before, "y continúa")
 	# Los orbes seguidos suben de tono.
+	game.race.training = true
 	game.chime_age = 9.0
 	var pitches := []
 	for i in 3:

@@ -60,6 +60,14 @@ func world_map(area: Rect2, open: Array, bold := false):
 		if mine:
 			draw_polyline(line, INK, 6.0 if bold else 3.0, true)
 		draw_polyline(line, Color(Map.ROUTES[leg[0]].color, 1.0 if mine else 0.22), 3.5 if bold else 1.5, true)
+	if bold:
+		for leg in Sim.Cup.legs:
+			var path := PackedVector2Array()
+			for node in leg:
+				path.append(spot(area, node))
+			draw_polyline(path, INK, 6, true)
+			draw_polyline(path, SUN, 3, true)
+			disc(path[-1], 4, WHITE)
 	disc(spot(area, Map.START), 6 if bold else 4, AQUA)
 	disc(spot(area, Map.GOAL), 9 if bold else 6, INK)
 	disc(spot(area, Map.GOAL), 7 if bold else 4.5, SUN)
@@ -80,8 +88,8 @@ func world_title():
 	var later := Map.routes_for(id, 2)
 	var area := Rect2(202, 70, 290, 580)
 	world_map(area, open, true)
-	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "META", 19, SUN, SPEED, 6)
-	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA", 17, AQUA, SPEED, 6)
+	center(spot(area, Map.GOAL).x, spot(area, Map.GOAL).y - 15, "CABO", 19, SUN, SPEED, 6)
+	center(spot(area, Map.START).x + 56, spot(area, Map.START).y + 6, "SALIDA / META", 17, AQUA, SPEED, 6)
 	text_at(581, 125, NAMES[id], 36, WHITE, SPEED, 6)
 	text_at(582, 156, type_label(id, 1), 18, COLORS[id])
 	for i in ORDER.size():
@@ -117,10 +125,10 @@ func world_dashboard():
 	else:
 		# El puesto crece un instante al adelantar.
 		center(980, 82, "%d.º" % sim.rank_of(0), 42 + roundi(16.0 * (1.0 - smoothstep(0.0, 0.5, game.pass_age))), WHITE if game.pass_age < 0.16 else SUN)
-		text_at(1017, 84, "/12", 17)
+		text_at(1017, 84, "/6", 17)
 	plate(1065, 26, 186, 82)
 	center(1158, 58, timer(sim.elapsed), 21, AQUA)
-	center(1158, 92, "%d/3   META %d m" % [game.sheet.current(), ceili(sim.remaining(p))], 18, SUN)
+	center(1158, 92, "VUELTA %d / %d" % [p.lap + 1, Sim.Cup.LAPS], 18, SUN)
 	_compass(p)
 	_minimap(sim, p)
 	_paths(p)
@@ -137,7 +145,7 @@ func world_dashboard():
 		_charge(p)
 	if game.phase == "count":
 		center(640, 258, str(ceili(game.pending)), 114, SUN, SPEED, 18)
-		center(640, 526, "Elige tu ruta. Mantén %s para correr" % key_of("run"), 25, WHITE, BOLD, 7)
+		center(640, 526, "Sigue las flechas doradas. Mantén %s para correr" % key_of("run"), 25, WHITE, BOLD, 7)
 		center(640, 560, "%s girando: derrape y miniturbo      %s en el aire: pirueta" % [key_of("brake"), key_of("jump")], 18, AQUA, BOLD, 6)
 	elif not p.incoming.is_empty():
 		_warning(p)
@@ -240,6 +248,8 @@ func _aim(p):
 	var rival: Dictionary = game.race.racers[index]
 	var actor = game.actors[rival.character]
 	var point: Vector3 = actor.position + Vector3.UP * 2.6
+	if rival.mode == "wire":
+		center(640, 284, "%s   DISPARAR AL CABLE" % key_of("attack"), 18, SUN, SPEED, 5)
 	if not actor.visible or not game.camera.is_position_in_frustum(point):
 		return
 	var tip: Vector2 = game.camera.unproject_position(point)
@@ -258,6 +268,19 @@ func _warning(p):
 	var tip: String = "Sigue así" if clear else game.controls.steer_label(game.show_pad) + "    Esquivar"
 	if not clear and p.block_cd <= 0.0:
 		tip += "       " + key_of("block") + "    Bloquear"
+	if shot.has("cable") and not clear:
+		tip = key_of("jump") + "   Soltar cable" + ("     " + key_of("block") + "   Bloquear" if p.block_cd <= 0.0 else "")
+	var f := clampf(shot.remaining / Combat.DELAY, 0.0, 1.0)
+	var pulse := 0.5 + 0.5 * sin(f * 20.0)
+	var bearing := wrapf(Map.bearing(p.pos, game.race.racers[shot.source].pos) - game.follow, -PI, PI)
+	var pivot := Vector2(640, 377)
+	var side := Vector2.UP.rotated(bearing)
+	var radius := 104.0 + 34.0 * f
+	var tip_at := pivot + side * radius
+	draw_arc(pivot, radius, bearing - 2.02, bearing - 1.12, 24, INK, 11, true)
+	draw_arc(pivot, radius, bearing - 2.02, bearing - 1.12, 24, tint, 5 + pulse * 3, true)
+	draw_colored_polygon([tip_at - side * 13, tip_at + side.orthogonal() * 12, tip_at - side.orthogonal() * 12], tint)
+	center(640, 245, "%.2f s" % shot.remaining, 20, tint, SPEED, 6)
 	plate(441, 142, 398, 77, GLASS, 13)
 	plate(441, 142, 19, 77, tint, 13)
 	center(640, 173, "FUERA DE ALCANCE" if clear else Combat.MOVES[shot.element] + " DE " + NAMES[game.race.racers[shot.source].character].to_upper(), 23, tint)
@@ -312,20 +335,34 @@ func _detour(p):
 
 # Flecha hacia la meta respecto al rumbo del corredor.
 func _compass(p):
-	var angle := wrapf(Map.bearing(p.pos, Map.GOAL) - game.follow, -PI, PI)
+	var angle := wrapf(Map.bearing(p.pos, Sim.Cup.goal(p)) - game.follow, -PI, PI)
 	var pivot := Vector2(640, 74)
 	disc(pivot, 40, GLASS)
 	draw_arc(pivot, 38, 0, TAU, 48, SUN, 2.5, true)
 	draw_set_transform(pivot, angle)
 	draw_colored_polygon([Vector2(0, -29), Vector2(15, 16), Vector2(0, 7), Vector2(-15, 16)], SUN)
 	draw_set_transform(Vector2.ZERO)
-	center(640, 134, "META", 15, SUN, SPEED, 5)
+	var name: String = Sim.Cup.NAMES[p.gate]
+	if p.gate == 17 and p.lap == 2:
+		name = "META"
+	center(640, 132, "%s  ·  %d m" % [name.to_upper(), roundi(p.pos.distance_to(Sim.Cup.goal(p)))], 16, SUN, SPEED, 5)
+	if p.spark > 0.0 and p.stage < 2:
+		center(440, 83, "+%.1f  EVOLUCIÓN" % p.earned, 17, AQUA, SPEED, 5)
+	if p.gate >= 16 and p.mode == "" and Map.shore(p.pos) < 33.0:
+		center(640, 233, "ARENA FIRME   +27 %", 20, AQUA, SPEED, 6)
 
 
 func _minimap(sim, p):
 	var area := Rect2(1105, 122, 110, 220)
 	world_map(area, Sim.routes(p))
-	for i in range(11, -1, -1):
+	var route := PackedVector2Array()
+	for node in Sim.Cup.legs[p.gate]:
+		route.append(spot(area, node))
+	draw_polyline(route, INK, 5, true)
+	draw_polyline(route, SUN, 2.8, true)
+	disc(route[-1], 6, INK)
+	disc(route[-1], 4, SUN)
+	for i in range(sim.racers.size()-1, -1, -1):
 		var r: Dictionary = sim.racers[i]
 		if i > 0 and r.finish > 0.0:
 			continue
@@ -364,6 +401,9 @@ func _paths(p):
 
 
 func _meter(p):
+	if p.mode == "wire":
+		center(640, 642, "CORRIENTE    ·    %s  SOLTAR" % key_of("jump"), 17, SUN, SPEED, 5)
+		return
 	if game.Species.travel_kind(p.character) not in ["air", "dig"]:
 		return
 	var tint := SUN if p.breath > 0.3 else Color("ff715b")
@@ -387,13 +427,13 @@ func world_results():
 	var sheet = game.sheet
 	var rank: int = sim.rank_of(0)
 	text_at(92, 82, "ISLA DEL ALBA", 30, WHITE, SPEED, 6)
-	text_at(1010, 78, LEVELS[game.difficulty] + "   /   3 SECTORES", 17, AQUA)
+	text_at(1010, 78, LEVELS[game.difficulty] + "   /   3 VUELTAS", 17, AQUA)
 	# Ficha propia: puesto, tiempo, sectores y cifras de la carrera.
 	plate(76, 104, 520, 470, GLASS, 26)
 	portrait(hero, Vector2(516, 184), 1.15)
 	text_at(120, 196, "%d.º" % rank, 82, SUN, SPEED, 8)
 	text_at(262, 160, "¡VICTORIA!" if rank == 1 else ("¡PODIO!" if rank <= 3 else "¡META!"), 32, SUN if rank <= 3 else WHITE, SPEED)
-	text_at(264, 192, "de 12   •   " + NAMES[hero.character], 18)
+	text_at(264, 192, "de 6   •   " + NAMES[hero.character], 18)
 	text_at(110, 268, timer(hero.finish), 54, WHITE, SPEED, 6)
 	var best: int = sheet.fastest()
 	for i in sheet.sectors.size():
@@ -407,7 +447,7 @@ func world_results():
 		if i == best and sheet.sectors.size() == sheet.SECTORS:
 			text_at(330, y + 29, "MEJOR", 15, SUN)
 		text_at(462, y + 30, "%.2f s" % split.time, 21, SUN if i == best else WHITE)
-	var facts := [["%d" % roundi(sheet.top * 3.6), "km/h máx."], [str(sheet.orbs), "orbes"], [str(sheet.chain), "copas seguidas"], [str(sheet.passes), "adelantamientos"]]
+	var facts := [["%d" % roundi(sheet.top * 3.6), "km/h máx."], [str(sheet.strikes), "aciertos"], [str(sheet.chain), "copas seguidas"], [str(sheet.passes), "adelantamientos"]]
 	for i in facts.size():
 		center(148 + i * 122, 500, facts[i][0], 32, AQUA, SPEED)
 		center(148 + i * 122, 528, facts[i][1], fit(facts[i][1], 15, 116), WHITE, BOLD)
@@ -415,10 +455,10 @@ func world_results():
 	plate(628, 104, 576, 470, GLASS, 26)
 	text_at(664, 142, "CLASIFICACIÓN", 22, WHITE, SPEED)
 	text_at(1030, 141, "Tiempo o distancia", 15, AQUA)
-	for i in 12:
+	for i in sim.racers.size():
 		var r: Dictionary = sim.racers[i]
 		var place: int = sim.rank_of(i)
-		var y: int = 120 + place * 34
+		var y: int = 112 + place * 64
 		if i == 0:
 			plate(646, y, 536, 32, SUN, 9)
 		var ink := INK if i == 0 else WHITE

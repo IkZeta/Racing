@@ -1,5 +1,5 @@
 extends "res://tests/harness.gd"
-# Grabaciones: archivo, saltos exactos y vista desde los doce.
+# Grabaciones: archivo, saltos exactos y vista desde los seis.
 const Sim = preload("res://world/sim.gd")
 const Pilot = preload("res://world/pilot.gd")
 const Trial = preload("res://world/trial.gd")
@@ -23,7 +23,7 @@ func tapes() -> void:
 	var tape = Tape.begin(sim)
 	var marks := {}
 	var mind: Dictionary = sim.racers[0].brain.duplicate(true)
-	while sim.racers[0].finish == 0.0 and sim.tick < 9000:
+	while sim.racers[0].finish == 0.0 and sim.tick < 60000:
 		var order := pilot(sim, mind)
 		order.steer = clampf(order.steer + 0.1 * sin(sim.tick * 0.05), -1.0, 1.0)
 		sim.step({0: order})
@@ -36,16 +36,17 @@ func tapes() -> void:
 	check(copy != null and Tape.from_bytes(bytes.slice(0, -5)) == null, "lee el archivo y rechaza uno cortado")
 	var playback = Playback.new(copy)
 	playback.prepare()
-	check(playback.mismatch == -1 and playback.finishes.size() == 12, "misma carrera y doce llegadas")
+	check(playback.mismatch == -1 and playback.finishes.size() == 6, "misma carrera y seis llegadas")
 	for at in [1500, 120, 121, 1, 119, 1500]:
 		playback.seek(at)
 		check(playback.race.snapshot() == marks[at], "salto exacto a %d" % at)
 	var view = Perspective.new()
-	for hero in 12:
+	for hero in 6:
 		view.hero = hero
 		view.copy(playback.race)
 		check(view.racers[0].character == playback.race.racers[hero].character and view.original(view.seen(3)) == 3, "vista desde %d" % hero)
 
 
 func run() -> void:
+	time_limit = 180.0
 	tapes()

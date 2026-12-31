@@ -2,8 +2,8 @@ extends RefCounted
 # Mensajes de la sala LAN. Las órdenes usan un formato fijo de 3 bytes por tick para que
 # el servidor no tenga que interpretar datos arbitrarios de un cliente.
 const Species = preload("res://species.gd")
-# 6: carreras de la isla. No se mezcla con las versiones del circuito.
-const VERSION := 6
+# 7: copa de la isla con seis puestos, vueltas, méritos e impactos sobre cables.
+const VERSION := 7
 const MAX_ORDERS := 10
 const MAX_STATE := 65536
 
@@ -58,6 +58,10 @@ static func _valid_seat(seat: Variant) -> bool:
 	return seat is Dictionary and seat.get("ready") is bool and _in_dozen(seat.get("character"))
 
 
+static func _slot(value: Variant) -> bool:
+	return value is int and value >= 0 and value < 6
+
+
 static func _in_dozen(value: Variant) -> bool:
 	return value is int and value >= 0 and value < 12
 
@@ -69,20 +73,20 @@ static func valid_events(raw: Variant) -> Array:
 
 static func _valid_event(event: Variant) -> bool:
 	return event is Dictionary and event.get("kind") is String and event.get("note") is String \
-		and _in_dozen(event.get("source")) and _in_dozen(event.get("target"))
+		and _slot(event.get("source")) and _slot(event.get("target"))
 
 
 # Puestos y órdenes que mantiene cada jugador. Vacía hasta que llega la primera.
 static func valid_held(raw: Variant) -> bool:
-	return raw is Dictionary and raw.keys().all(func(slot): return _in_dozen(slot) and (raw[slot] == {} or Species.valid_order(raw[slot])))
+	return raw is Dictionary and raw.keys().all(func(slot): return _slot(slot) and (raw[slot] == {} or Species.valid_order(raw[slot])))
 
 
 static func valid_result(raw: Variant) -> bool:
-	return raw is Array and raw.size() == 12 and raw.all(_valid_row)
+	return raw is Array and raw.size() == 6 and raw.all(_valid_row)
 
 
 static func _valid_row(row: Variant) -> bool:
-	return row is Dictionary and _in_dozen(row.get("slot")) and _in_dozen(row.get("character")) \
+	return row is Dictionary and _slot(row.get("slot")) and _in_dozen(row.get("character")) \
 		and row.get("rank") is int and row.get("time") is float
 
 

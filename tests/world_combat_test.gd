@@ -10,7 +10,8 @@ const RUN := {"throttle": 1.0}
 # Un atacante y un rival 12 m por delante, en campo abierto.
 func duel(attacker := 0, rival := 3) -> Sim:
 	var sim := Sim.new(attacker)
-	sim.racers = [sim.racers[0], sim.racers[posmod(rival - attacker, 12)]]
+	sim.racers.resize(2)
+	sim.racers[1].character = rival
 	for i in 2:
 		var r: Dictionary = sim.racers[i]
 		r.pos = Map.START + Vector2(0, 12.0 * i)
@@ -44,15 +45,15 @@ func balance(level: int) -> void:
 	for race_seed in 12:
 		var sim := Sim.new(race_seed, level, race_seed)
 		var finished := 0
-		while finished < 12 and sim.elapsed < 120.0:
+		while finished < 6 and sim.elapsed < 850.0:
 			sim.step()
 			for event in sim.events:
 				if event.kind == "finish":
 					finished += 1
 				elif event.kind == "strike":
 					hits[sim.racers[event.source].character] += 1
-		check(finished == 12, "nivel %d semilla %d, llegan %d" % [level, race_seed, finished])
-		for i in 12:
+		check(finished == 6, "nivel %d semilla %d, llegan %d" % [level, race_seed, finished])
+		for i in sim.racers.size():
 			places[sim.racers[i].character] += sim.rank_of(i)
 	print("nivel %d, suma de puestos en 12 carreras %s, aciertos %s" % [level, places, hits])
 

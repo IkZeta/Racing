@@ -5,12 +5,12 @@ extends RefCounted
 const Sim = preload("res://world/sim.gd")
 const Sheet = preload("res://world/sheet.gd")
 const Species = preload("res://species.gd")
-const VERSION := 1
-const MAX_TICKS := 36000
+const VERSION := 2
+const MAX_TICKS := 108000
 const BYTES := Species.ORDER_BYTES
 
 # Las pruebas usan otra carpeta para no tocar los récords del jugador.
-static var folder := "user://contrarreloj-isla"
+static var folder := "user://contrarreloj-copa12"
 var ghost = null
 var record := {}
 var new_record := false
@@ -85,14 +85,14 @@ func gap(race) -> float:
 
 # Metros ganados en línea recta hacia la meta.
 static func _progress(r: Dictionary) -> float:
-	return Sim.Map.START.distance_to(Sim.Map.GOAL) - r.pos.distance_to(Sim.Map.GOAL)
+	return Sim.Cup.total * Sim.Cup.LAPS - Sim.Cup.remaining(r)
 
 
 func _finish(time: float) -> void:
 	new_record = previous == 0.0 or time < previous
 	if not new_record or _orders.size() > MAX_TICKS * BYTES:
 		return
-	var data := {"version": VERSION, "character": _character, "time": time, "orders": _orders.duplicate()}
+	var data := {"version": VERSION, "character": _character, "time": time, "orders": _orders.duplicate(), "checksum": hash(_orders)}
 	var checked := _simulate(data)
 	if checked.is_empty():
 		push_warning("La contrarreloj no se puede repetir y no se guarda")
@@ -132,7 +132,7 @@ func _read(character: int) -> Dictionary:
 		return {}
 	var data: Variant = bytes_to_var(bytes)
 	if not data is Dictionary or data.get("version") != VERSION or data.get("character") != character \
-			or not data.get("time") is float or not data.get("orders") is PackedByteArray:
+			or not data.get("time") is float or not data.get("orders") is PackedByteArray or data.get("checksum") != hash(data.orders):
 		return {}
 	return data
 

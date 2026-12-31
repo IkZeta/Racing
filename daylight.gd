@@ -49,6 +49,7 @@ void fragment() {
 const SKY := """
 shader_type spatial;
 render_mode unshaded, cull_front, fog_disabled;
+uniform float dusk = 0.0;
 uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
 varying vec3 direction;
 void vertex() {
@@ -76,6 +77,9 @@ void fragment() {
 	float cover = smoothstep(0.48,0.596,density) * smoothstep(0.0,0.12,elevation);
 	float mist = smoothstep(0.52,0.77,field(p*vec2(0.7,3.8))*0.74+field(p*4.0)*0.26);
 	sky = mix(sky,vec3(0.93,0.99,1.0),mist*0.30);
+	vec3 sunset = mix(vec3(1.0,0.43,0.24),vec3(0.18,0.14,0.48),smoothstep(0.0,0.68,elevation));
+	sky = mix(sky,sunset,dusk*0.85);
+	cloud *= mix(vec3(1.0),vec3(1.0,0.70,0.59),dusk);
 	ALBEDO = mix(sky,cloud,cover) + vec3(1.0,0.91,0.68)*(0.18*pow(sun,9.0)+0.54*pow(sun,84.0));
 }
 """

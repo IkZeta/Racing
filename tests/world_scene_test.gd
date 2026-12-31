@@ -50,6 +50,8 @@ func run() -> void:
 	for i in 40:
 		await process_frame
 	await capture("menu")
+	game.show_pad = false
+	game._clear_controls()
 	key(KEY_D)
 	key(KEY_E)
 	check(game.selected == 1 and game.difficulty == 2, "elegir corredor y nivel")
@@ -129,7 +131,10 @@ func run() -> void:
 	# Aviso de ataque, impulso con desvío delante y evolución a mitad de giro.
 	var near: Vector2 = game.Map.along(game.Map.highway(), 60.0)
 	var way: float = game.Map.bearing(near, game.Map.along(game.Map.highway(), 70.0))
-	await view(1, "ataque", near, way, {"incoming": {"source": 3, "remaining": 0.5, "y": 0.0, "at": near}})
+	await view(1, "ataque", near, way, {"incoming": {"element": 1, "source": 3, "remaining": 0.5, "y": 0.0, "at": near}})
+	await view(8, "adulta", Vector2(20, 223), 0.3, {"stage": 2, "gate": 1})
+	await view(6, "defensa", near, way, {"stage": 1, "parry": 0.38})
+	await view(5, "playa", Vector2(-169,36), 1.91, {"stage": 2, "gate": 16, "lap": 2})
 	game.impulse_age = 0.12
 	game.rush_mix = 1.0
 	await view(1, "impulso_fuego", near, way, {"boost": 1.0})
@@ -160,7 +165,13 @@ func run() -> void:
 	await view(3, "cabo", Vector2(98, 1342), 0.4, {"drift": 1.0, "slide": 1.2})
 
 	hero = game.race.racers[0]
-	hero.pos = game.Map.GOAL - Vector2(0, 17)
+	hero.pos = game.Map.GOAL
+	game._physics_process(1.0 / 60)
+	check(hero.finish == 0.0, "el cabo no permite saltarse los controles")
+	hero.lap = 2
+	hero.gate = 17
+	hero.pos = game.Map.START - Vector2(0, 27)
+	hero.y = game.Map.probe(hero.pos).y
 	hero.heading = 0.0
 	hero.stun = 0.0
 	hero.mode = ""

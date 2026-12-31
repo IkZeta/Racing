@@ -33,7 +33,7 @@ func lobby_title():
 	var enter := "A" if pad else "ENTER"
 	match game.screen:
 		game.MENU:
-			text_at(66, 196, "Dos jugadores en la misma red y diez rivales.", 20)
+			text_at(66, 196, "Dos jugadores en la misma red y cuatro rivales.", 20)
 			text_at(66, 250, "Dificultad   %s" % LEVELS[game.difficulty], 20, AQUA)
 			text_at(330, 250, "LB / RB" if pad else "Q / E", 16)
 			text_at(66, 308, "B   Inicio" if pad else "ESC   Inicio", 17, AQUA)
