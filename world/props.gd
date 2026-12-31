@@ -15,6 +15,10 @@ const STONE := Color("b9b0a6")
 const FLAGS := [Color("ff5236"), Color("fff7dd"), Color("2fd0bd"), Color("ffc23d"), Color("7f6be0")]
 # Los árboles completos se cambian por copas de pocas caras a esta distancia.
 const DETAIL := 210.0
+# Altura del cerezo dibujado por código a tamaño 1.
+const TREE := 9.8
+# Altura de CasaMolino. Con 0,94 de ancho queda dentro del radio de 4,4 m de Map.solids().
+const COTTAGE := 9.2
 
 # Troncos y volumen interior de las copas, con la misma apertura que las hojas.
 const BARK := """
@@ -62,6 +66,8 @@ func build() -> void:
 	_rails()
 	_towns()
 	_cherry_road()
+	_orchard()
+	_ridge()
 	_crystals()
 	_fleet()
 	_skylift()
@@ -110,13 +116,22 @@ func swap(name: String, places: Array, far := 0.0, shadow := true) -> bool:
 	if shape == null:
 		return false
 	model._finish("Prop").free()
+	repeat(shape, places, far, shadow)
+	return true
+
+
+func repeat(shape: Mesh, places: Array, far := 0.0, shadow := true) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = shape
 	if not shadow:
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	land.batch(mesh, places, true, 0.0, far)
 	mesh.free()
-	return true
+
+
+# Los arcos de energía de Map.CHAINS reservan su sitio en el sendero.
+static func near_chain(p: Vector2, gap: float) -> bool:
+	return Map.CHAINS.any(func(chain): return chain[1].any(func(at): return at.distance_to(p) < gap))
 
 
 func glow() -> StandardMaterial3D:
@@ -195,6 +210,21 @@ func _woods() -> void:
 			sets.broad.append(place(p, turn, size))
 	_roadside(sets)
 	_canopies(sets)
+	var cherries := _grove(sets)
+	var cherry := local_mesh("Cerezo")
+	if cherry == null:
+		sets.pink.append_array(cherries)
+	else:
+		# El modelo mide un metro. De lejos y para la sombra basta una copa de pocas caras.
+		repeat(cherry, cherries.map(func(t): return t.scaled_local(Vector3.ONE * TREE)), DETAIL, false)
+		model._pole(-UP, UP * 6, 0.5, 0.3, WOOD, 5)
+		model._puff(UP * 6.4, Vector3(4.1, 3.4, 4.1), Color("fc9db2"), 7)
+		var simple: MeshInstance3D = model._finish("Prop")
+		simple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		land.batch(simple, cherries, false, 0.0, DETAIL * 0.6)
+		simple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		land.batch(simple, cherries, true, DETAIL)
+		simple.free()
 
 	var bark := ShaderMaterial.new()
 	bark.shader = Shader.new()
@@ -288,6 +318,33 @@ func _roadside(sets: Dictionary) -> void:
 		var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * 10.6
 		if Map.zone(foot) == Map.LAND and Map.shore(foot) > 6.0 and clear(foot, 10.0, 0.0) and not tops.any(func(line): return Map.line_distance(line, foot) < 13.0) and not lanes.any(func(line): return Map.line_distance(line, foot) < 6.0):
 			sets["pink" if pink else "broad"].append(place(foot, rng.randf_range(-PI, PI), rng.randf_range(1.45, 1.8), 0.2))
+
+
+# Cerezos de la arboleda, de 9 a 12 m, en dos hileras a cada lado de Map.ORCHARD.
+# La copa no entra en los 4,5 m de media anchura del sendero.
+func _grove(sets: Dictionary) -> Array:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 104
+	var trees := []
+	var feet := []
+	for s in range(32, int(Map.length_of(Map.ORCHARD)) - 46, 11):
+		var p := Map.along(Map.ORCHARD, s)
+		var ahead := (Map.along(Map.ORCHARD, s + 1.0) - p).normalized()
+		for side in [-1.0, 1.0]:
+			for row in 2:
+				var tall := dice.randf_range(9.0, 12.0)
+				var reach := 5.0 + 0.47 * tall + (dice.randf_range(8.0, 19.0) if row else dice.randf_range(0.0, 1.6))
+				var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * reach + ahead * dice.randf_range(-2.5, 2.5)
+				if Map.zone(foot) != Map.LAND or Map.shore(foot) < 7.0 or near_chain(foot, 5.0 + 0.47 * tall) or not clear(foot, 13.0, 4.6 + 0.47 * tall):
+					continue
+				if feet.any(func(other): return other.distance_to(foot) < 8.0):
+					continue
+				feet.append(foot)
+				trees.append(place(foot, dice.randf_range(-PI, PI), tall / TREE, 0.25))
+	# Despeja los árboles sueltos que caerían dentro de una copa.
+	for kind in ["broad", "pink", "pine", "boulder"]:
+		sets[kind] = sets[kind].filter(func(t): return t.origin.x > -440.0 or not feet.any(func(foot): return foot.distance_to(Vector2(t.origin.x, -t.origin.z)) < 6.5))
+	return trees
 
 
 # Todo el follaje va arriba: el tronco puede nacer muy por debajo de la calzada.
@@ -797,9 +854,14 @@ func _house(wall: Color, roof: Color, tall: float) -> void:
 
 func _towns() -> void:
 	var groups := {}
+	var cottages := []
 	var solids: Array = Map.solids()
 	for i in solids.size():
 		var item: Dictionary = solids[i]
+		# Los molinos del oeste son las casas de la arboleda.
+		if item.kind == "mill" and item.at.x < -440.0:
+			cottages.append(item)
+			continue
 		groups.get_or_add(item.kind + (str(i % 4) if item.kind == "house" else ""), []).append(place(item.at, item.heading))
 	var walls := [WHITE, Color("f7dfb4"), Color("e9f1ee"), Color("f5c9a8")]
 	var roofs := [Color("d8503a"), Color("2f8f9d"), Color("e28a34"), Color("7d5aa6")]
@@ -810,6 +872,7 @@ func _towns() -> void:
 	model._mill(Vector3.ZERO, Vector3.FORWARD)
 	if not swap("Molino", groups.get("mill", [])):
 		stamp(groups.get("mill", []))
+	_cottages(cottages)
 	model._pole(-UP * 3.0, UP * 0.5, 5.2, 4.6, STONE, 12)
 	model._tower(UP * 0.2)
 	if not swap("Faro", groups.get("lighthouse", [])):
@@ -847,6 +910,163 @@ func _towns() -> void:
 					model._pole(plank + side * s - UP * 6.0, plank + side * s + UP * 1.1, 0.2, 0.17, WOOD.darkened(0.3), 6)
 					model._pole(plank + side * s + UP * 0.9, plank + side * s + UP * 1.12, 0.22, 0.22, WHITE, 6)
 	stamp([Transform3D.IDENTITY], true, 0.0, 700.0)
+
+
+# CasaMolino mirando al sendero, sobre un zócalo que salva el desnivel. Sin el
+# modelo queda el molino de siempre.
+func _cottages(items: Array) -> void:
+	var homes := []
+	for item: Dictionary in items:
+		var front := Map.along(Map.ORCHARD, Map.nearest(Map.ORCHARD, item.at).y)
+		homes.append(place(item.at, Map.bearing(item.at, front)))
+	var shape := local_mesh("CasaMolino")
+	if shape == null:
+		model._mill(Vector3.ZERO, Vector3.FORWARD)
+	else:
+		repeat(shape, homes.map(func(t): return t.scaled_local(Vector3.ONE * COTTAGE)))
+		model._pole(-UP * 3.5, UP * 0.06, 4.4, 4.3, STONE, 14)
+	stamp(homes)
+
+
+# Sitios a los lados de un sendero, cada cierto paso y sin tapar cruces ni arcos.
+func beside(line: Array, step: int, reach: float, both: bool) -> Array:
+	var spots := []
+	var n := 0
+	for s in range(24, int(Map.length_of(line)) - 20, step):
+		var p := Map.along(line, s)
+		var ahead := (Map.along(line, s + 1.0) - p).normalized()
+		n += 1
+		for side in [-1.0, 1.0]:
+			if not both and (side > 0.0) != (n % 2 == 0):
+				continue
+			var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * reach
+			if Map.zone(foot) == Map.LAND and not near_chain(foot, 9.0) and clear(foot, 12.0, reach - 0.8):
+				spots.append({"at": foot, "heading": atan2(ahead.x, ahead.y)})
+	return spots
+
+
+# Apoya una pieza plana en la pendiente.
+func lay(p: Vector2, size: float) -> Transform3D:
+	var up := Vector3(Map.probe(p - Vector2(2, 0)).y - Map.probe(p + Vector2(2, 0)).y, 4.0, Map.probe(p + Vector2(0, 2)).y - Map.probe(p - Vector2(0, 2)).y).normalized()
+	var x := up.cross(Vector3.BACK).normalized()
+	return Transform3D(Basis(x, up, x.cross(up)) * Basis.from_scale(Vector3.ONE * size), Map.world(p, Map.probe(p).y + 0.1))
+
+
+# Arboleda del oeste: pétalos en el aire y en los bordes, y faroles de piedra.
+func _orchard() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1040
+	var pinks := [Color("ff9fbd"), Color("ffc4d6"), Color("ffe6ec")]
+	var air := []
+	for s in range(40, int(Map.length_of(Map.ORCHARD)) - 50, 15):
+		var p := Map.along(Map.ORCHARD, s)
+		air.append(place(p + Vector2(dice.randf_range(-5, 5), dice.randf_range(-5, 5)), dice.randf_range(-PI, PI)))
+	for k in 44:
+		var at := Vector3(dice.randf_range(-9, 9), dice.randf_range(0, 9), dice.randf_range(-9, 9))
+		var tint: Color = pinks[k % 3]
+		tint.a = dice.randf()
+		for corner: Vector3 in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+			model._v.append(at)
+			model._n.append(corner.normalized())
+			model._c.append(tint)
+	stamp(air, false, 0.0, 130.0, false, land.paint(land.PETALS))
+	var drifts := beside(Map.ORCHARD, 7, 5.9, true).map(func(spot): return lay(spot.at, dice.randf_range(0.7, 1.25)))
+	for k in 60:
+		var out := Vector2.from_angle(k * 2.4) * sqrt(k / 60.0) * 1.9
+		var ray := Vector2.from_angle(k * 1.7) * 0.1
+		var c := Vector3(out.x, 0.02 * (k % 3), out.y)
+		var u := Vector3(ray.x, 0.03, ray.y)
+		var v := Vector3(-ray.y, 0, ray.x) * 0.7
+		model._quad(c - u, c + v, c + u, c - v, pinks[k % 3])
+	stamp(drifts, false, 0.0, 95.0, false)
+	var lamps := beside(Map.ORCHARD, 26, 6.8, false).map(func(spot): return place(spot.at, spot.heading))
+	model._pole(-UP * 0.6, UP * 0.3, 0.62, 0.5, STONE.darkened(0.12), 6)
+	model._pole(UP * 0.3, UP * 1.35, 0.22, 0.2, STONE, 6)
+	model._pole(UP * 1.35, UP * 1.55, 0.26, 0.5, STONE, 6)
+	for x in [-0.32, 0.32]:
+		for z in [-0.32, 0.32]:
+			model._pole(Vector3(x, 1.55, z), Vector3(x, 2.15, z), 0.07, 0.07, STONE.darkened(0.1), 4)
+	model._pole(UP * 2.15, UP * 2.65, 0.82, 0.1, STONE.darkened(0.22), 6)
+	model._puff(UP * 2.72, Vector3.ONE * 0.14, STONE, 5)
+	stamp(lamps, false, 0.0, 200.0)
+	model._puff(UP * 1.85, Vector3.ONE * 0.27, Color("ffc072"), 6)
+	stamp(lamps, false, 0.0, 200.0, false, glow())
+
+
+# Cornisa del este: hitos con luz, estandartes al viento, agujas de roca y cordadas.
+func _ridge() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 1041
+	# Todos los estandartes ondean hacia el mismo lado.
+	var flags := beside(Map.RIDGE, 17, 7.4, true).map(func(spot): return place(spot.at, 0.55))
+	for k in 3:
+		var tints: Array = [[CORAL, WHITE], [Color("1fa79b"), SAND], [Color("6a57c9"), WHITE]][k]
+		model._pole(-UP * 0.6, UP * 6.4, 0.09, 0.06, NAVY, 5)
+		model._puff(UP * 6.5, Vector3.ONE * 0.16, SAND, 5)
+		for i in 3:
+			# Borde inferior cortado en diagonal.
+			var a := 0.12 + 0.36 * i
+			var b := a + 0.36
+			for j in 8:
+				var low := j / 8.0
+				var top := (j + 1) / 8.0
+				model._quad(Vector3(a, lerpf(2.0 + 0.9 * a, 6.2, low), 0), Vector3(b, lerpf(2.0 + 0.9 * b, 6.2, low), 0),
+					Vector3(b, lerpf(2.0 + 0.9 * b, 6.2, top), 0), Vector3(a, lerpf(2.0 + 0.9 * a, 6.2, top), 0), tints[1] if j in [2, 3, 6] else tints[0], Vector3.BACK)
+		stamp(range(k, flags.size(), 3).map(func(n): return flags[n]), true, 0.0, 260.0, true, land.paint(land.CLOTH))
+	var cairns := beside(Map.RIDGE, 23, 6.3, false).map(func(spot): return place(spot.at, spot.heading, 1.0, 0.1))
+	for k in 5:
+		var wide := 0.78 - 0.12 * k
+		model._puff(Vector3(0.07 * sin(k * 2.6), 0.2 + 0.36 * k, 0.07 * cos(k * 2.1)), Vector3(wide, 0.27, wide * 0.9), STONE.darkened(0.08 * (k % 3)), 7)
+	model._pole(UP * 1.8, UP * 2.0, 0.3, 0.34, NAVY, 6)
+	model._pole(UP * 2.5, UP * 2.75, 0.36, 0.05, NAVY, 6)
+	stamp(cairns, false, 0.0, 240.0)
+	model._pole(UP * 2.0, UP * 2.5, 0.2, 0.2, MINT, 6)
+	stamp(cairns, false, 0.0, 300.0, false, glow())
+	# Agujas de roca, separadas del borde del sendero según su tamaño.
+	var needles := []
+	for s in range(26, int(Map.length_of(Map.RIDGE)) - 20, 9):
+		var p := Map.along(Map.RIDGE, s)
+		var ahead := (Map.along(Map.RIDGE, s + 1.0) - p).normalized()
+		for side in [-1.0, 1.0]:
+			var size := dice.randf_range(1.3, 3.0)
+			var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * (9.0 + size * 1.7 + dice.randf_range(0.0, 13.0))
+			if dice.randf() < 0.25 or Map.zone(foot) != Map.LAND or near_chain(foot, 9.0 + size) or not clear(foot, 13.0, 7.5 + size * 1.7):
+				continue
+			var turn := Basis(UP, dice.randf() * TAU)
+			needles.append(Transform3D(turn * Basis.from_scale(Vector3(size, size * dice.randf_range(1.0, 1.9), size)), Map.world(foot, Map.probe(foot).y)))
+	for k in 5:
+		var out := Vector3(cos(k * 2.4), 0, sin(k * 2.4)) * (0.0 if k == 0 else 0.66)
+		var high := 1.7 - 0.24 * k
+		var lean := Vector3(0.16, 0, 0.08) * high
+		model._pole(out - UP * 0.8, out + lean * 0.5 + UP * high * 0.55, 0.62 - 0.05 * k, 0.46 - 0.04 * k, Color("a79c8d"), 7)
+		model._pole(out + lean * 0.5 + UP * high * 0.55, out + lean + UP * high, 0.46 - 0.04 * k, 0.16, Color("c2b49d"), 7)
+	stamp(needles, true, 0.0, 420.0, true, land.paint(land.ROCK))
+	# Cordadas de banderines sobre el paso. Lo más bajo queda a unos 6 m del suelo.
+	var last := -99
+	for s in range(38, int(Map.length_of(Map.RIDGE)) - 28, 6):
+		var p := Map.along(Map.RIDGE, s)
+		if near_chain(p, 13.0) or s < last + 34:
+			continue
+		var ahead := (Map.along(Map.RIDGE, s + 1.0) - p).normalized()
+		var masts := []
+		var level := Map.probe(p).y
+		for side in [-1.0, 1.0]:
+			var foot: Vector2 = p + Vector2(ahead.y, -ahead.x) * side * 8.4
+			if Map.zone(foot) == Map.LAND and clear(foot, 12.0, 7.4):
+				masts.append(Map.world(foot, Map.probe(foot).y))
+				level = maxf(level, masts[-1].y)
+		if masts.size() < 2:
+			continue
+		last = s
+		var tops := []
+		for foot: Vector3 in masts:
+			var top := Vector3(foot.x, level + 8.2, foot.z)
+			tops.append(top)
+			model._pole(foot - UP * 0.8, top + UP * 0.3, 0.16, 0.1, WOOD.darkened(0.2), 6)
+			model._puff(top + UP * 0.4, Vector3.ONE * 0.24, CORAL, 5)
+		_garland(tops[0], tops[1], 1.1, 15)
+	if last > 0:
+		stamp([Transform3D.IDENTITY], true, 0.0, 420.0)
 
 
 # Pórticos rojos y faroles en el tramo de cerezos.

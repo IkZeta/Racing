@@ -44,6 +44,16 @@ void fragment() {
 	float turf = smoothstep(0.40,0.62,tufts*0.6+blades*0.4);
 	base *= 1.0+meadow*(close*(tufts-0.5)*0.34+near*(turf-0.5)*0.26);
 	base += meadow*near*smoothstep(0.66,0.80,blades)*vec3(0.10,0.12,0.02);
+	// Calvas de tierra en los prados y flores sueltas junto a la cámara.
+	float bare = meadow*smoothstep(0.66,0.86,tufts*0.45+light*0.55)*(0.35+0.65*smoothstep(0.02,0.12,slope));
+	base = mix(base,vec3(0.46,0.35,0.20)*(0.75+0.45*blades),bare*0.55);
+	float bloom = meadow*near*smoothstep(0.86,0.94,grass)*smoothstep(0.45,0.7,clusters);
+	base = mix(base,mix(vec3(1.0,0.93,0.70),vec3(0.98,0.62,0.42),light),bloom*0.8);
+	// Bajo los cerezos asoma la hierba entre los pétalos caídos.
+	float fallen = smoothstep(0.02,0.07,COLOR.b-COLOR.g)*smoothstep(0.06,0.20,COLOR.r-COLOR.g);
+	float carpet = smoothstep(0.34,0.62,blades*0.55+tufts*0.45);
+	vec3 shade = mix(vec3(0.30,0.50,0.22),COLOR.rgb,mix(0.62,carpet,close));
+	base = mix(base,shade*(0.76+0.26*grass),fallen);
 	vec2 wall = vec2(p.x*0.87+p.y*0.66,at.y);
 	float stone = texture(pattern,wall*vec2(0.002,0.00067)).r;
 	float veins = texture(pattern,wall*vec2(0.0042,0.013)).r;
@@ -64,7 +74,7 @@ void fragment() {
 	rock = mix(rock,lawn*vec3(0.58,0.70,0.77)*(1.0+close*(turf-0.5)*0.3),moss);
 	// Roca en las montañas y en cualquier talud fuerte. La nieve conserva su color.
 	float snow = smoothstep(0.78,0.92,COLOR.b)*(1.0-smoothstep(0.55,0.8,slope));
-	float sand = smoothstep(0.16,0.27,COLOR.r-COLOR.b)*(1.0-meadow);
+	float sand = smoothstep(0.16,0.27,COLOR.r-COLOR.b)*(1.0-meadow)*(1.0-fallen);
 	float cliff = max(COLOR.a,smoothstep(0.13,0.30,slope)*(1.0-0.7*sand));
 	ALBEDO = mix(mix(base,rock,cliff),vec3(0.86,0.93,1.0)*(0.82+0.2*light),snow);
 }
@@ -123,20 +133,87 @@ void fragment() {
 }
 """
 
+# Tierra pisada: roderas, lomo con hierba, guijarros y manchas húmedas. La silueta
+# del borde no cambia. La arboleda suma pétalos y la cornisa, losas de piedra clara.
 const TRAIL := """
 shader_type spatial;
 render_mode specular_disabled, cull_disabled;
 uniform sampler2D pattern : repeat_enable, filter_linear_mipmap;
+uniform sampler2D stones : repeat_enable, filter_linear_mipmap;
 varying vec2 world;
+float area(vec2 p, vec2 low, vec2 high, float soft) {
+	vec2 a = smoothstep(low-vec2(soft),low+vec2(soft),p)*(vec2(1.0)-smoothstep(high-vec2(soft),high+vec2(soft),p));
+	return a.x*a.y;
+}
 void vertex() { world = VERTEX.xz; }
 void fragment() {
+	vec2 at = vec2(world.x,-world.y);
+	float orchard = area(at,vec2(-810.0,195.0),vec2(-535.0,312.0),18.0);
+	float ridge = area(at,vec2(808.0,678.0),vec2(960.0,764.0),14.0);
+	float close = 1.0-smoothstep(18.0,75.0,-VERTEX.z);
 	float soil = texture(pattern,world*0.013).r;
+	float broad = texture(pattern,world*0.0021).r;
 	float gravel = texture(pattern,world*0.15).r;
 	float edge = abs(UV.x)*2.0 + 0.5*(soil-0.5) + 0.22*(gravel-0.5);
-	float rut = smoothstep(0.17,0.0,abs(abs(UV.x)-0.19));
-	ALBEDO = mix(vec3(0.72,0.53,0.30),vec3(0.86,0.70,0.43),soil)*(0.72+0.38*gravel)*(1.0-0.2*rut);
+	float across = UV.x + 0.05*(broad-0.5);
+	float rut = 1.0-smoothstep(0.02,0.11,abs(abs(across)-0.19));
+	float crown = 1.0-smoothstep(0.02,0.12,abs(across));
+	vec3 earth = mix(vec3(0.68,0.47,0.25),vec3(0.88,0.71,0.44),soil*0.6+broad*0.4);
+	earth = mix(earth,mix(vec3(0.50,0.45,0.41),vec3(0.80,0.74,0.64),soil),ridge*0.75);
+	earth *= (0.74+0.34*gravel)*(1.0-0.24*rut);
+	earth = mix(earth,earth*vec3(0.66,0.61,0.60),smoothstep(0.55,0.85,broad)*(0.35+0.45*rut));
+	// Guijarros sueltos, con luz arriba y sombra en la junta.
+	vec2 grit = texture(stones,world*0.55).rg;
+	float lift = grit.r-texture(stones,world*0.55+vec2(0.0,0.014)).r;
+	float pebble = smoothstep(0.08,0.24,grit.r)*smoothstep(0.60,0.72,grit.g)*(1.0-0.75*rut)*close;
+	earth = mix(earth,mix(vec3(0.52,0.47,0.42),vec3(0.86,0.80,0.69),gravel)*(1.0+lift),pebble*0.8);
+	// Losas gastadas en la cornisa.
+	vec2 slab = texture(stones,world*0.10).rg;
+	float joint = 1.0-smoothstep(0.02,0.12,slab.r);
+	float paved = ridge*smoothstep(0.30,0.55,slab.g);
+	earth = mix(earth,vec3(0.70,0.67,0.61)*(0.72+0.30*slab.g+0.18*gravel)*(1.0-0.42*joint),paved*0.8);
+	// Hierba en el lomo y en los bordes.
+	float turf = smoothstep(0.60,0.82,soil*0.45+gravel*0.35+0.22*crown+0.42*smoothstep(0.58,0.92,edge)-0.25*paved);
+	earth = mix(earth,mix(vec3(0.20,0.40,0.14),vec3(0.52,0.66,0.22),gravel),turf*0.72);
+	// Pétalos posados, más densos lejos de las roderas.
+	float fleck = texture(pattern,world*0.071+vec2(0.37)).r;
+	float petals = orchard*smoothstep(0.70,0.82,fleck+0.16*(soil-0.5)+0.12*smoothstep(0.3,0.9,edge)-0.10*rut);
+	earth = mix(earth,mix(vec3(0.96,0.56,0.68),vec3(1.0,0.86,0.89),gravel),petals*0.88);
+	ALBEDO = earth;
 	ALPHA = 1.0-smoothstep(0.86,0.97,edge);
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+}
+"""
+
+# Pétalos en el aire. NORMAL lleva la esquina de cada uno y COLOR.a su fase. La caída
+# se calcula en la GPU y se repite cada nueve metros.
+const PETALS := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+void vertex() {
+	float phase = COLOR.a;
+	float turn = TIME*(1.3+1.9*phase)+phase*40.0;
+	float y = mod(VERTEX.y-TIME*(0.7+0.5*phase),9.0);
+	vec3 corner = NORMAL*0.13*smoothstep(0.0,0.5,y)*(1.0-smoothstep(8.2,9.0,y));
+	corner = vec3(corner.x,corner.z*sin(turn),corner.z*cos(turn));
+	VERTEX = vec3(VERTEX.x+1.2*sin(TIME*0.7+phase*31.0),y,VERTEX.z+0.9*cos(TIME*0.9+phase*23.0))+corner;
+	NORMAL = vec3(0.0,1.0,0.0);
+}
+void fragment() { ALBEDO = COLOR.rgb; }
+"""
+
+# Tela al viento. El mástil queda en x = 0 y no se mueve.
+const CLOTH := """
+shader_type spatial;
+render_mode specular_disabled, cull_disabled;
+void vertex() {
+	float loose = max(VERTEX.x-0.12,0.0);
+	float phase = TIME*4.6+MODEL_MATRIX[3].x*0.7;
+	VERTEX.z += loose*(0.30*sin(phase-VERTEX.x*2.4+VERTEX.y*0.9)+0.10*sin(phase*1.9+VERTEX.y*2.1));
+}
+void fragment() {
+	ALBEDO = pow(COLOR.rgb,vec3(2.2));
+	ROUGHNESS = 0.9;
 }
 """
 
@@ -308,8 +385,13 @@ static func ash(p: Vector2, hot: float) -> float:
 	return maxf(1.0 - smoothstep(6.0, 34.0, hot), 1.0 - smoothstep(112.0, 158.0, p.distance_to(Map.VOLCANO)))
 
 
-# Bosques de cerezos: el tramo norte de la isla y la última curva del cabo.
+# Bosques de cerezos: el tramo norte de la isla, la última curva del cabo y la
+# arboleda del desvío oeste.
 static func blossom(p: Vector2) -> float:
+	if p.x < -440.0:
+		if p.x < -900.0 or p.y < 130.0 or p.y > 370.0:
+			return 0.0
+		return (1.0 - smoothstep(30.0, 58.0, Map.line_distance(Map.ORCHARD, p))) * smoothstep(-850.0, -805.0, p.x) * (1.0 - smoothstep(-530.0, -500.0, p.x))
 	var cape := smoothstep(18.0, 50.0, p.x) * (1.0 - smoothstep(125.0, 160.0, p.x)) * smoothstep(1262.0, 1290.0, p.y) * (1.0 - smoothstep(1462.0, 1492.0, p.y))
 	return cape if p.y > 1000.0 else smoothstep(-70.0, -25.0, p.x) * smoothstep(590.0, 625.0, p.y) * (1.0 - smoothstep(815.0, 860.0, p.y)) * (1.0 - smoothstep(190.0, 235.0, p.x))
 
