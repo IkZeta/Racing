@@ -28,6 +28,10 @@ const RUNNER_SCALE := 0.9
 # Cámara por medio: distancia, altura y punto de mira.
 const SHOTS := {"": [0.0, 0.0, 0.0], "water": [0.5, -0.45, 0.1], "air": [1.5, 0.35, -0.5], "wire": [1.0, 0.2, -0.3], "dig": [0.0, 0.1, 0.55]}
 const VIEW := 190.0
+# Salida: ángulo inicial desde la espalda y parte de la cuenta que dura la órbita.
+const INTRO_TURN := 1.9
+const INTRO_SHARE := 0.8
+const KICK := 0.5
 
 var race := Sim.new()
 var sheet := preload("res://world/sheet.gd").new()
@@ -80,6 +84,12 @@ var evolution_age := 9.0
 var camera_bank := 0.0
 var shot := Vector3.ZERO
 var shake := 0.0
+# Peso de la vista de salida, aceleración suavizada y tiempo desde la última racha.
+var intro_hold := 1.0
+var thrust := 0.0
+var last_speed := 0.0
+var chain_age := 9.0
+var chains := 0
 # Tacto: inclinación y muelle de cada corredor, bajada de cámara, parón del golpe y cadenas.
 var feel := []
 var dip := 0.0
@@ -255,6 +265,11 @@ func restart(state: String) -> void:
 	evolution_age = 9.0
 	camera_bank = 0.0
 	shake = 0.0
+	intro_hold = 1.0
+	thrust = 0.0
+	last_speed = 0.0
+	chain_age = 9.0
+	chains = 0
 	dip = 0.0
 	hold = 0.0
 	pass_age = 9.0
@@ -667,13 +682,14 @@ func advance(orders: Dictionary) -> void:
 		notify("¡Listo!   %s   Evolucionar" % controls.label("evolve", show_pad))
 	if hero.boost > pushed + 0.2:
 		impulse_age = 0.0
+		feel[0].pull = maxf(feel[0].pull, 2.4)
 	for event in race.events:
 		var mine: bool = event.source == 0
 		_react(event)
 		if mine or event.target == 0 or (event.kind in ["dash", "evolve", "attack", "strike", "block", "dodge"] \
 				and actors[race.racers[event.source].character].visible and actors[race.racers[event.target].character].visible):
 			var shown: Dictionary = event.duplicate()
-			shown.kind = "hit" if event.kind == "strike" else event.kind
+			shown.kind = {"strike": "hit", "arch": "pickup", "chain": "evolve"}.get(event.kind, event.kind)
 			if event.kind != "attack":
 				effects.event(shown, race.racers.map(func(r): return actors[r.character]), colors)
 		if event.kind in ["attack", "strike", "block", "dodge"]:
@@ -702,11 +718,15 @@ func advance(orders: Dictionary) -> void:
 				effects.sound("evolve")
 				evolution_age = 0.0
 			"spring": effects.sound("jump")
-			"pickup":
+			"pickup", "arch":
 				chime = mini(chime + 1, CHIME.size() - 1) if chime_age < CHIME_GAP else 0
 				chime_age = 0.0
 				effects.sfx.pickup.pitch_scale = pow(2.0, CHIME[chime] / 12.0)
 				effects.sound("pickup")
+			"chain":
+				chain_age = 0.0
+				chains += 1
+				effects.sound("go")
 			"turbo":
 				effects.sound("turbo" + event.note)
 				if event.note == "2":
@@ -726,6 +746,9 @@ func advance(orders: Dictionary) -> void:
 				if tape:
 					saved_path = tape.save(Tape.folder)
 			_: effects.sound(event.kind)
+	# Al final, para que el aviso de la tercera acción no tape el premio.
+	if chain_age == 0.0 and hero.finish == 0.0:
+		notify("¡Racha de 3!   Impulso extra")
 
 
 # Respuesta del cuerpo a saltos y caídas. Vale para los doce.
@@ -772,6 +795,7 @@ func update_view(dt: float) -> void:
 	var hero: Dictionary = race.racers[0]
 	impulse_age += dt
 	evolution_age += dt
+	chain_age += dt
 	shake = maxf(0.0, shake - dt * 3.0)
 	pass_age += dt
 	chime_age += dt
@@ -907,6 +931,20 @@ func _sounds(r: Dictionary, style: String, route: String, dt: float) -> void:
 	speed_mix.update([twin] + race.racers.slice(1), zone, dt, phase)
 
 
+# Peso de la vista lateral: 1 al empezar la cuenta y 0 antes de poder correr.
+# Sin zoom de impulso o al mirar con el ratón, la cámara queda detrás.
+func intro_weight() -> float:
+	if phase != "count":
+		return 0.0
+	return (1.0 - smoothstep(0.0, INTRO_SHARE, 1.0 - pending / 3.0)) * intro_hold * settings.values.zoom
+
+
+# Tirón breve al recibir un impulso: sube rápido y se disipa.
+func kick() -> float:
+	var u := clampf(impulse_age / KICK, 0.0, 1.0)
+	return sin(PI * sqrt(u)) * (1.0 - u) * settings.values.zoom
+
+
 func _follow(hero: Dictionary, dt: float) -> void:
 	var at := Map.world(hero.pos, hero.y)
 	if phase == "title":
@@ -916,7 +954,9 @@ func _follow(hero: Dictionary, dt: float) -> void:
 		return
 	if phase not in ["count", "racing"]:
 		_release_look()
-	if not looking:
+	if looking:
+		intro_hold = move_toward(intro_hold, 0.0, dt * 4.0)
+	else:
 		look_offset *= exp(-7.0 * dt)
 	chase_heading = lerp_angle(chase_heading, hero.heading + hero.steer * 0.095, 1.0 - exp(-9.0 * dt)) if dt > 0.0 else hero.heading
 	follow = chase_heading + look_offset.x
@@ -925,12 +965,18 @@ func _follow(hero: Dictionary, dt: float) -> void:
 	var pose: Array = SHOTS["" if style not in SHOTS else style]
 	var wanted := Vector3(pose[0], pose[1], pose[2])
 	shot = shot.lerp(wanted, 1.0 - exp(-3.5 * dt)) if dt > 0.0 else wanted
+	# El corredor se adelanta a la cámara al acelerar y la cámara lo alcanza después.
+	if dt > 0.0:
+		thrust = lerpf(thrust, clampf((hero.speed - last_speed) / dt / 18.0, -0.5, 1.0), 1.0 - exp(-6.0 * dt))
+	last_speed = hero.speed
+	var push: float = thrust * 0.45 * settings.values.zoom + kick() * 0.95
+	var side := intro_weight()
 	# Al evolucionar, la cámara rodea a la criatura y vuelve detrás.
 	var orbit: float = sin(PI * clampf(evolution_age / 1.3, 0.0, 1.0)) * settings.values.zoom
-	var ahead := Map.direction(follow + 0.75 * orbit - 0.12 * feel[0].yaw)
-	var back: float = 5.15 + 0.48 * rush_mix + (settings.values.distance - 1) * 0.8 + shot.x - 1.3 * orbit
+	var ahead := Map.direction(follow + 0.75 * orbit - 0.12 * feel[0].yaw + INTRO_TURN * side)
+	var back: float = 5.15 + 0.48 * rush_mix + (settings.values.distance - 1) * 0.8 + shot.x - 1.3 * orbit + push - 0.7 * side
 	var from: Vector2 = hero.pos - ahead * back * cos(look_offset.y)
-	var y: float = hero.y + 2.2 + back * sin(look_offset.y) + shot.y - 0.5 * orbit - dip * settings.values.zoom
+	var y: float = hero.y + 2.2 + back * sin(look_offset.y) + shot.y - 0.5 * orbit - 1.25 * side - dip * settings.values.zoom
 	if not near:
 		y += (1.0-smoothstep(0.0,12.0,hero.speed))*0.72
 		y = maxf(y, Map.probe(from, false, hero.y).y + 1.2)
@@ -939,5 +985,5 @@ func _follow(hero: Dictionary, dt: float) -> void:
 	var bank: float = -hero.steer * (0.075 if style in ["air", "water"] else 0.03) * smoothstep(4.0, 20.0, hero.speed) * settings.values.roll
 	camera_bank = lerpf(camera_bank, bank, 1.0 - exp(-5.0 * dt)) if dt > 0.0 else bank
 	camera.rotate_object_local(Vector3.BACK, camera_bank + 0.03 * shake * sin(clock * 60.0) * settings.values.roll)
-	var target: float = 66.0 + minf(hero.speed * 0.25, 8.0) + (6.0 if hero.boost > 0.0 else 0.0) * settings.values.zoom + 5.0 * (settings.values.fov - 1)
+	var target: float = 66.0 + minf(hero.speed * 0.25, 8.0) + (6.0 if hero.boost > 0.0 else 0.0) * settings.values.zoom + 5.0 * (settings.values.fov - 1) + 5.0 * kick() - 8.0 * side
 	camera.fov = lerpf(camera.fov, target, 1.0 - exp(-8.0 * dt)) if dt > 0.0 else target

@@ -7,6 +7,8 @@ const Surge = preload("res://world/surge.gd")
 const Menu = preload("res://world/runner_menu.gd")
 const DETOUR := 130.0
 const REPLAY := Rect2(460, 604, 360, 62)
+# Variantes del trazado por control: nombre y camino.
+const VARIANTS := {6: ["Huerto", Map.ORCHARD], 15: ["Cresta", Map.RIDGE]}
 const ORDER := ["water", "lava", "wind", "wire", "air", "dig", "leaf", "land"]
 
 
@@ -132,6 +134,7 @@ func world_dashboard():
 	_compass(p)
 	_minimap(sim, p)
 	_paths(p)
+	_chain(p)
 	_meter(p)
 	var travel: String = game.Species.travel_kind(p.character)
 	var wire: bool = Sim.can_wire(p)
@@ -362,6 +365,15 @@ func _minimap(sim, p):
 		route.append(spot(area, node))
 	draw_polyline(route, INK, 5, true)
 	draw_polyline(route, SUN, 2.8, true)
+	if VARIANTS.has(p.gate):
+		var other := PackedVector2Array()
+		for node in VARIANTS[p.gate][1]:
+			other.append(spot(area, node))
+		draw_polyline(other, INK, 5, true)
+		draw_polyline(other, AQUA, 2.8, true)
+		plate(1055, 297, 210, 26, GLASS, 6)
+		draw_line(Vector2(1070, 310), Vector2(1088, 310), AQUA, 3.0, true)
+		text_at(1096, 315, "%s: ruta alternativa" % VARIANTS[p.gate][0], 14, AQUA)
 	disc(route[-1], 6, INK)
 	disc(route[-1], 4, SUN)
 	for i in range(sim.racers.size()-1, -1, -1):
@@ -400,6 +412,33 @@ func _paths(p):
 		plate(62, 122 + i * 30, 158, 26, info.color if active else GLASS, 6)
 		plate(62, 122 + i * 30, 10, 26, info.color, 3)
 		text_at(82, 141 + i * 30, info.name, 15, INK if active else WHITE, SPEED)
+
+
+# Racha en curso: tres marcas y el tiempo para la siguiente acción.
+# Hasta lograr la primera, los consejos explican cómo se encadena.
+func _chain(p):
+	var live: bool = p.chain_left > 0.0
+	var won: bool = live and p.chain == 3
+	var teach: bool = game.settings.values.tips and game.chains == 0 and (game.phase == "count" or game.race.elapsed < 25.0)
+	if not live and not teach:
+		return
+	var flash := 1.0 - smoothstep(0.0, 0.6, game.chain_age)
+	var tint := SUN if won else AQUA
+	plate(62, 392, 226, 60, GLASS.lerp(SUN, 0.35 * flash), 9)
+	text_at(82, 415, "¡RACHA!" if won else "RACHA", 17, SUN if live else WHITE, SPEED)
+	for k in 3:
+		var at := Vector2(204 + k * 26, 409)
+		disc(at, 9.0 + 3.0 * flash, INK)
+		disc(at, 6.5 + 3.0 * flash, tint if live and k < p.chain else Color("425579"))
+	var tip := "Une 3: arcos, orbes, piruetas"
+	if won:
+		tip = "Impulso y aliento extra"
+	elif live and p.chain == 2:
+		tip = "¡Una más y hay impulso!"
+	text_at(80, 436, tip, fit(tip, 14, 196), WHITE)
+	if live:
+		draw_rect(Rect2(80, 443, 192, 4), INK)
+		draw_rect(Rect2(80, 443, 192.0 * clampf(p.chain_left / Sim.CHAIN_TIME, 0.0, 1.0), 4), tint)
 
 
 func _meter(p):

@@ -37,6 +37,45 @@ func view(id: int, label: String, at: Vector2, heading: float, state: Dictionary
 	await capture(label)
 
 
+# Ángulo entre la cámara y la espalda del jugador.
+func _around(game) -> float:
+	var hero: Dictionary = game.race.racers[0]
+	var back: Vector3 = game.Map.world(hero.pos, 0.0) - game.camera.position
+	return absf(wrapf(atan2(back.x, -back.z) - hero.heading, -PI, PI))
+
+
+# Ajustes de movimiento, ratón durante la cuenta, tirón del impulso y rachas.
+func _feedback(game) -> void:
+	game.settings.values.zoom = 0
+	game.restart("count")
+	check(_around(game) < 0.02, "sin zoom de impulso la salida no gira")
+	game.impulse_age = 0.1
+	check(game.kick() == 0.0, "sin zoom no hay tirón")
+	game.settings.values.zoom = 1
+	check(game.kick() > 0.3, "tirón al recibir un impulso")
+	game.restart("count")
+	game.looking = true
+	for i in 30:
+		game.update_view(1.0 / 60)
+	check(_around(game) < 0.02, "el ratón toma el control de la salida")
+	game.looking = false
+	game.restart("racing")
+	check(game.kick() == 0.0 and game.chains == 0, "reiniciar limpia el tirón y las rachas")
+	var hero: Dictionary = game.race.racers[0]
+	var arches: Array = game.race.items.filter(func(item): return item.kind == "arch" and item.route == "land").slice(0, 3)
+	for n in arches.size():
+		game.race.events.clear()
+		hero.merge({"pos": arches[n].at, "y": arches[n].y, "heading": arches[n].heading, "stun": 0.0}, true)
+		game.advance({0: {}})
+		check(hero.chain == n + 1, "racha %d" % (n + 1))
+	check(game.chains == 1 and game.chain_age == 0.0 and game.message.begins_with("¡Racha"), "la tercera acción se celebra")
+	check(game.impulse_age == 0.0 and hero.boost > 1.5, "la racha da impulso")
+	for gate in game.Screen.VARIANTS:
+		var line: Array = game.Screen.VARIANTS[gate][1]
+		var leg: Array = game.Sim.Cup.legs[gate]
+		check(line[0] == leg[0] and line[-1] == leg[-1], "la variante del control %d une sus extremos" % gate)
+
+
 func run() -> void:
 	var first: String = ProjectSettings.get_setting("application/run/main_scene")
 	check(first == "res://world/world.tscn", "el juego abre en la isla")
@@ -65,8 +104,21 @@ func run() -> void:
 	key(KEY_ENTER)
 	check(game.phase == "count", "Intro empieza la cuenta")
 	check(not game.actors[game.race.racers[4].character].visible,"sin rivales delante de la cámara")
+	# La salida empieza de lado, gira sin saltos y queda detrás antes de correr.
+	var side: float = _around(game)
+	check(side > 1.2, "salida lateral: %.2f rad" % side)
 	await capture("salida")
-	for i in 185:
+	var jump := 0.0
+	for i in 150:
+		game._physics_process(1.0 / 60)
+		jump = maxf(jump, absf(_around(game) - side))
+		side = _around(game)
+		if i == 70:
+			await capture("salida_orbita")
+	check(game.phase == "count" and side < 0.02, "centrada antes de correr: %.3f rad" % side)
+	check(jump < 0.04, "órbita suave: %.3f rad por paso" % jump)
+	await capture("salida_centrada")
+	for i in 35:
 		game._physics_process(1.0 / 60)
 	check(game.phase == "racing", "la cuenta termina")
 	key(KEY_W)
@@ -118,6 +170,8 @@ func run() -> void:
 	key(KEY_ESCAPE)
 	check(game.phase == "racing", "Esc continúa")
 
+	_feedback(game)
+
 	# El terreno no asoma por el asfalto en ningún punto de la cinta.
 	var strip: Array = game.scenery.find_child("Highway", true, false).mesh.surface_get_arrays(0)
 	var corners: PackedVector3Array = strip[Mesh.ARRAY_VERTEX]
@@ -134,6 +188,13 @@ func run() -> void:
 					worst = q
 	check(gap > 0.0, "terreno %.3f m bajo el asfalto en %s" % [gap, worst.round()])
 	print("asfalto: %.3f m sobre el terreno en el punto más justo" % gap)
+	var arch: Vector2 = game.Map.CHAINS[0][1][0]
+	var start: Vector2 = game.Map.START
+	await view(1, "arco", arch - (arch - start).normalized() * 13.0, game.Map.bearing(start, arch), {"chain": 2, "chain_left": 3.2})
+	var orchard: Array = game.Map.ORCHARD
+	await view(4, "huerto", orchard[1].lerp(orchard[2], 0.2), game.Map.bearing(orchard[1], orchard[2]), {"stage": 1, "gate": 6, "chain": 3, "chain_left": 4.0})
+	var ridge: Array = game.Map.RIDGE
+	await view(8, "cresta", ridge[0].lerp(ridge[1], 0.3), game.Map.bearing(ridge[0], ridge[1]), {"stage": 1, "gate": 15})
 	await view(1, "oeste", Vector2(-922, 233), -0.94, {"stage": 1, "gate": 7})
 	await view(2, "este", Vector2(791, 660), 1.38, {"stage": 2, "gate": 15})
 	await view(0, "horizonte", Vector2(-300, 420), -1.2, {"mode": "air", "y": 34.0})
